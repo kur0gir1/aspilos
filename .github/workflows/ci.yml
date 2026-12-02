@@ -1,0 +1,79 @@
+name: CI Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    name: Secret & Key Hygiene Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Block forbidden secret & keystore files
+        run: |
+          FORBIDDEN=$(git ls-files | grep -iE '\.(jks|keystore|p12|p8|mobileprovision|pem|key)$|(^|/)key\.properties$|(^|/)\.env(\.|$)|google-services\.json$|GoogleService-Info\.plist$' || true)
+          if [ -n "$FORBIDDEN" ]; then
+            echo "::error::Forbidden secret/keystore files tracked in git:"
+            echo "$FORBIDDEN"
+            exit 1
+          fi
+          echo "OK: Zero forbidden secret files tracked."
+
+      - name: Scan git history with Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  flutter-checks:
+    name: Format, Analyze & Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for Flutter project
+        id: has_flutter
+        run: |
+          if [ -f "pubspec.yaml" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "No pubspec.yaml yet (docs-only stage); skipping Flutter checks."
+          fi
+
+      - name: Setup Flutter
+        if: steps.has_flutter.outputs.exists == 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        if: steps.has_flutter.outputs.exists == 'true'
+        run: flutter pub get
+
+      - name: Check formatting
+        if: steps.has_flutter.outputs.exists == 'true'
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Static analysis
+        if: steps.has_flutter.outputs.exists == 'true'
+        run: dart analyze --fatal-infos
+
+      - name: Run unit, DB & widget tests
+        if: steps.has_flutter.outputs.exists == 'true'
+        run: flutter test --reporter expanded
