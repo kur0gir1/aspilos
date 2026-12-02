@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Measured WCAG 2.1 colour tokens for ÁSPILOS (see docs/PALETTE.md §7).
+/// Measured WCAG 2.1 colour tokens for ÁSPILOS (see docs/PALETTE.md §1.4 & §7).
 @immutable
 class AspilosColors extends ThemeExtension<AspilosColors> {
   const AspilosColors({
@@ -15,7 +15,35 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     required this.statusDanger,
     required this.statusSuccess,
     required this.statusWarning,
+    this.rarityInk = lightRarityInk,
+    this.enemyDeathFlash = const Color(0xFFA61C1C),
   });
+
+  static const List<Color> lightRarityInk = <Color>[
+    Color(0xFFB01E1E), // R1 Red
+    Color(0xFFA34200), // R2 Orange
+    Color(0xFF785400), // R3 Yellow
+    Color(0xFF1D6138), // R4 Green
+    Color(0xFF144FA6), // R5 Blue
+    Color(0xFF3C30A6), // R6 Indigo
+    Color(0xFF6F269E), // R7 Violet
+    Color(0xFF1A1A1A), // R8 White
+    Color(0xFFFFFFFF), // R9 Black
+    Color(0xFF4B2A99), // R10 Rainbow
+  ];
+
+  static const List<Color> darkRarityInk = <Color>[
+    Color(0xFFF47171), // R1 Red
+    Color(0xFFF59E4C), // R2 Orange
+    Color(0xFFE8C547), // R3 Yellow
+    Color(0xFF6AD497), // R4 Green
+    Color(0xFF6BA8FF), // R5 Blue
+    Color(0xFF9A90FF), // R6 Indigo
+    Color(0xFFC98BFF), // R7 Violet
+    Color(0xFF111111), // R8 White
+    Color(0xFFF5F4F0), // R9 Black
+    Color(0xFFD4B3FF), // R10 Rainbow
+  ];
 
   final Color canvasBg;
   final Color surfaceRecessed;
@@ -28,6 +56,8 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
   final Color statusDanger;
   final Color statusSuccess;
   final Color statusWarning;
+  final List<Color> rarityInk;
+  final Color enemyDeathFlash;
 
   static const light = AspilosColors(
     canvasBg: Color(0xFFF5F4F0),
@@ -41,6 +71,8 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     statusDanger: Color(0xFFA61C1C),
     statusSuccess: Color(0xFF1F5C3A),
     statusWarning: Color(0xFF7A4F00),
+    rarityInk: lightRarityInk,
+    enemyDeathFlash: Color(0xFFA61C1C),
   );
 
   static const dark = AspilosColors(
@@ -55,7 +87,53 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     statusDanger: Color(0xFFF26D6D),
     statusSuccess: Color(0xFF6FD199),
     statusWarning: Color(0xFFE8B84B),
+    rarityInk: darkRarityInk,
+    enemyDeathFlash: Color(0xFFF26D6D),
   );
+
+  /// Returns the measured rarity ink colour for [tierIndex] clamped to `0..9`.
+  Color rarityInkAt(int tierIndex) {
+    if (rarityInk.isEmpty) {
+      return inkPrimary;
+    }
+    return rarityInk[tierIndex.clamp(0, rarityInk.length - 1)];
+  }
+
+  /// Returns the card surface fill for [tierIndex] (`0..9`):
+  /// White (`7`) uses `#FFFFFF`, Black (`8`) uses `#000000`, else [canvasBg].
+  Color rarityCardBgAt(int tierIndex) {
+    switch (tierIndex.clamp(0, 9)) {
+      case 7:
+        return const Color(0xFFFFFFFF);
+      case 8:
+        return const Color(0xFF000000);
+      default:
+        return canvasBg;
+    }
+  }
+
+  /// Returns the frame border ink for [tierIndex] (`0..9`):
+  /// White (`7`) uses [inkPrimary], Black (`8`) uses `#FFFFFF`,
+  /// Rainbow (`9`) uses `rarityInkAt(9)`, else `rarityInkAt(tierIndex)`.
+  Color rarityBorderAt(int tierIndex) {
+    final idx = tierIndex.clamp(0, 9);
+    switch (idx) {
+      case 7:
+        return inkPrimary;
+      case 8:
+        return const Color(0xFFFFFFFF);
+      case 9:
+        return rarityInkAt(9);
+      default:
+        return rarityInkAt(idx);
+    }
+  }
+
+  /// Measured ROYGBIV ink stops for the R10 Rainbow prismatic border gradient.
+  List<Color> get rainbowSweepColors => List<Color>.unmodifiable(<Color>[
+    for (var i = 0; i < 7; i++) rarityInkAt(i),
+    rarityInkAt(0),
+  ]);
 
   @override
   AspilosColors copyWith({
@@ -70,6 +148,8 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     Color? statusDanger,
     Color? statusSuccess,
     Color? statusWarning,
+    List<Color>? rarityInk,
+    Color? enemyDeathFlash,
   }) {
     return AspilosColors(
       canvasBg: canvasBg ?? this.canvasBg,
@@ -83,6 +163,8 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
       statusDanger: statusDanger ?? this.statusDanger,
       statusSuccess: statusSuccess ?? this.statusSuccess,
       statusWarning: statusWarning ?? this.statusWarning,
+      rarityInk: rarityInk ?? this.rarityInk,
+      enemyDeathFlash: enemyDeathFlash ?? this.enemyDeathFlash,
     );
   }
 
@@ -101,6 +183,11 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
       statusDanger: Color.lerp(statusDanger, other.statusDanger, t)!,
       statusSuccess: Color.lerp(statusSuccess, other.statusSuccess, t)!,
       statusWarning: Color.lerp(statusWarning, other.statusWarning, t)!,
+      rarityInk: <Color>[
+        for (var i = 0; i < 10; i++)
+          Color.lerp(rarityInkAt(i), other.rarityInkAt(i), t)!,
+      ],
+      enemyDeathFlash: Color.lerp(enemyDeathFlash, other.enemyDeathFlash, t)!,
     );
   }
 }
