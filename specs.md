@@ -247,7 +247,7 @@ $$\text{Value} = m \times 10^e \quad \text{where } 1.0 \le m < 10.0 \text{ and }
 | **Mob Health** | $\text{HP}(F) = 100 \times 1.14^F \times F^{1.25}$ | $F \ge 1$. Evaluated in `BigNum` to avoid overflow past $F \approx 5200$. |
 | **Boss Health** | $\text{HP}_{\text{Boss}}(F) = \text{HP}(F) \times 10$ | Triggered when $F \bmod 10 = 0$. |
 | **Boss Armor Mitigation** | $\text{Armor}(F) = \min\left(0.60,\ 0.05 \times \lfloor F / 50 \rfloor\right)$ | Bosses reduce incoming non-DoT damage by $\text{Armor}(F)$; eroded by Scribe's Armor Shred stat. |
-| **Path EXP Required** | $\text{EXP}(L) = 50 \times 1.085^L$ | $L \in [1..99]$ to reach $L+1$. Total Lv. 1→100 $\approx 2.45 \times 10^6$. |
+| **Path EXP Required** | $\text{EXP}(L) = 50 \times 1.085^L$ | $L \in [1..99]$ to reach $L+1$. Total Lv. 1→100 $\approx 2.05 \times 10^6$. |
 | **Mob EXP Drop** | $\text{EXP}_{\text{drop}}(F) = 12 \times F^{1.10}$ | Bosses grant $5\times \text{EXP}_{\text{drop}}(F)$. Overflow EXP at Lv. 100 is discarded. |
 | **Material Drop** | $\text{Drop}(F) = \max\left(1, \left\lfloor \frac{F^{0.95}}{3} \right\rfloor\right) \times \text{MatMult}$ | Drops the active Path's dedicated material. Bosses drop $5\times$. |
 | **Stat Upgrade Cost** | $\text{Cost}(N) = \text{BaseCost} \times 1.12^N \times \text{CostMult}$ | $\text{BaseCost} = 5$ dedicated materials. $N \ge 0$ persists permanently per Path. |

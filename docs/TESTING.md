@@ -15,7 +15,7 @@ All three commands must exit `0` with zero warnings or skipped tests.
 ### Tier 1: Pure Dart Domain & Math Unit Tests (`test/domain/`)
 Runs in milliseconds with zero Flutter bindings:
 - `bignum_test.dart`: Normalization, zero handling, addition precision cutoff (`|e1 - e2| > 15`), multiplication/division, `pow` at Floor 10,000+ (no `double` overflow), `NaN`/`Infinity` rejection.
-- `formulas_test.dart`: `HP(F)`, `BossHP(F)`, `Armor(F)` cap at 60%, `EXP(L)` Lv. 1→100 sum ($\approx 2.45 \times 10^6$), `Drop(F)`, `Cost(N)`, `Resonance(M)`.
+- `formulas_test.dart`: `HP(F)`, `BossHP(F)`, `Armor(F)` cap at 60%, `EXP(L)` Lv. 1→100 sum ($\approx 2.05 \times 10^6$), `Drop(F)`, `Cost(N)`, `Resonance(M)`.
 - `combat_engine_test.dart`: Fixed 50ms tick determinism, 10-kill floor advance, Farm Lock, 30.0s boss win & timeout fallback (`F - 1`, `autoAdvance = false`), all 6 Path basic profiles & Ultimates (including Mage's 10% baseline burn on non-Mage Paths and Blacksmith's `-20%` cost / `+35%` drop), socket unlocks at Floors 100/200/300/400/500.
 - `offline_projection_test.dart`: $\Delta t < 30\text{s}$ (no modal), normal projection, algebraic multi-floor & boss DPS-check progression, boss-wall fallback to `F - 1` continuous farming (`autoAdvance = false`), 12h cap (`43,200s`), negative $\Delta t$ clock rollback (zero gains, timestamp reset), zero Gold awarded.
 
