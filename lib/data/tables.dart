@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
 
-/// Single-row global progression & offline projection cache (`id = 1`).
+/// Single-row global progression, currencies, preferences & offline cache (`id = 1`).
 class PlayerProfiles extends Table {
   IntColumn get id => integer().withDefault(const Constant(1))();
   IntColumn get currentFloor => integer().withDefault(const Constant(1))();
@@ -19,6 +19,18 @@ class PlayerProfiles extends Table {
   BoolColumn get hapticsEnabled =>
       boolean().withDefault(const Constant(true))();
   TextColumn get themeMode => text().withDefault(const Constant('light'))();
+
+  // v2.0 economy & onboarding columns
+  RealColumn get goldMantissa => real().withDefault(const Constant(0.0))();
+  IntColumn get goldExponent => integer().withDefault(const Constant(0))();
+  RealColumn get inkDustMantissa => real().withDefault(const Constant(0.0))();
+  IntColumn get inkDustExponent => integer().withDefault(const Constant(0))();
+  IntColumn get bossSeals => integer().withDefault(const Constant(0))();
+  IntColumn get reforgeStones => integer().withDefault(const Constant(0))();
+  IntColumn get autoSalvageRarity =>
+      integer().withDefault(const Constant(-1))();
+  BoolColumn get tutorialCompleted =>
+      boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -66,4 +78,42 @@ class EquippedStrokes extends Table {
 
   @override
   Set<Column> get primaryKey => {strokeId};
+}
+
+/// 5-piece class equipment artifacts (equipped or in 100-slot bag).
+@DataClassName('ArtifactRecord')
+class ArtifactItems extends Table {
+  TextColumn get id => text()();
+  TextColumn get setPathId => text()();
+  TextColumn get slotId => text()();
+  TextColumn get rarityId => text()();
+  IntColumn get itemFloor => integer()();
+  IntColumn get enhanceLevel => integer().withDefault(const Constant(0))();
+  BoolColumn get isLocked => boolean().withDefault(const Constant(false))();
+  TextColumn get equippedSlotId => text().nullable()();
+  TextColumn get mainStatType => text()();
+  RealColumn get mainStatValue => real()();
+  TextColumn get substatsJson => text()();
+  TextColumn get uniqueEffectId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Gold-funded universal base stat levels (`BaseStatType`).
+class BaseStatUpgrades extends Table {
+  TextColumn get statId => text()();
+  IntColumn get level => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {statId};
+}
+
+/// Boss Seal-funded permanent account shrines (`ShrineType`).
+class BossShrineUpgrades extends Table {
+  TextColumn get shrineId => text()();
+  IntColumn get level => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {shrineId};
 }

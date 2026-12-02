@@ -1,8 +1,12 @@
+import 'artifact.dart';
 import 'bignum.dart';
+import 'currencies.dart';
+import 'floating_damage_number.dart';
 import 'formulas.dart';
 import 'path_id.dart';
 
 const int kMaxCombatLogEntries = 40;
+const int kMaxFloatingDamages = 16;
 
 enum StatBuyMode { x1, x10, max }
 
@@ -81,8 +85,8 @@ class StrokeLayerState {
   }
 }
 
-/// Complete immutable snapshot of progression, loadout, preferences, and
-/// live 20 Hz combat simulation state (`specs.md §4–§5`).
+/// Complete immutable snapshot of progression, 5 currencies, 5-piece artifacts,
+/// loadout, preferences, and live 20 Hz combat simulation state (`specs.md §4–§5`).
 class CombatState {
   const CombatState({
     required this.currentFloor,
@@ -112,6 +116,39 @@ class CombatState {
     required this.tickCount,
     required this.lastCritTick,
     required this.combatLog,
+    this.gold = BigNum.zero,
+    this.inkDust = BigNum.zero,
+    this.bossSeals = 0,
+    this.reforgeStones = 0,
+    this.autoSalvageRarity = -1,
+    this.tutorialCompleted = false,
+    this.baseStatLevels = const <BaseStatType, int>{
+      BaseStatType.strike: 0,
+      BaseStatType.attackSpeed: 0,
+      BaseStatType.critChance: 0,
+      BaseStatType.critMultiplier: 0,
+      BaseStatType.goldGain: 0,
+    },
+    this.shrineLevels = const <ShrineType, int>{
+      ShrineType.artifactDrop: 0,
+      ShrineType.bossTimer: 0,
+      ShrineType.offlineCap: 0,
+      ShrineType.goldMultiplier: 0,
+      ShrineType.salvageYield: 0,
+    },
+    this.equippedArtifacts = const <ArtifactSlot, ArtifactItem?>{
+      ArtifactSlot.weapon: null,
+      ArtifactSlot.inkstone: null,
+      ArtifactSlot.seal: null,
+      ArtifactSlot.scroll: null,
+      ArtifactSlot.mantle: null,
+    },
+    this.artifactBag = const <ArtifactItem>[],
+    this.floatingDamages = const <FloatingDamageNumber>[],
+    this.enemyDeathProgress = 0.0,
+    this.hitShakeIntensity = 0.0,
+    this.nextArtifactSeq = 1,
+    this.nextDamageSeq = 1,
   });
 
   factory CombatState.initial({int? nowEpochMs}) {
@@ -185,6 +222,17 @@ class CombatState {
   final bool hapticsEnabled;
   final String themeMode;
 
+  final BigNum gold;
+  final BigNum inkDust;
+  final int bossSeals;
+  final int reforgeStones;
+  final int autoSalvageRarity;
+  final bool tutorialCompleted;
+  final Map<BaseStatType, int> baseStatLevels;
+  final Map<ShrineType, int> shrineLevels;
+  final Map<ArtifactSlot, ArtifactItem?> equippedArtifacts;
+  final List<ArtifactItem> artifactBag;
+
   final BigNum enemyMaxHp;
   final BigNum enemyCurrentHp;
   final bool isBossEncounter;
@@ -199,8 +247,17 @@ class CombatState {
   final int tickCount;
   final int lastCritTick;
   final List<CombatLogEntry> combatLog;
+  final List<FloatingDamageNumber> floatingDamages;
+  final double enemyDeathProgress;
+  final double hitShakeIntensity;
+  final int nextArtifactSeq;
+  final int nextDamageSeq;
 
   int get masteredCount => paths.values.where((p) => p.isMastered).length;
+
+  /// Cumulative level-ups across all 6 Paths (`0..594`), granting permanent base stats.
+  int get totalPathLevelUps =>
+      paths.values.fold<int>(0, (sum, p) => sum + (p.level - 1));
 
   Set<PathId> get equippedUltimates => sockets.whereType<PathId>().toSet();
 
@@ -209,21 +266,24 @@ class CombatState {
   BigNum get activeMaterialAmount =>
       materials[activePath.materialId] ?? BigNum.zero;
 
+  PlayerStatSummary get statSummary => PlayerStatSummary.compute(
+    totalPathLevelUps: totalPathLevelUps,
+    baseStatLevels: baseStatLevels,
+    shrineLevels: shrineLevels,
+    equippedArtifacts: equippedArtifacts,
+    masteredCount: masteredCount,
+    activePath: activePath,
+    activePathStatLevel: activePathProgress.statLevel,
+    equippedUltimates: equippedUltimates,
+  );
+
   /// Blacksmith Masterwork Alloy cuts upgrade costs by 20% across all Paths.
   double get costMultiplier =>
       equippedUltimates.contains(PathId.blacksmith) ? 0.80 : 1.0;
 
-  /// Active Blacksmith extraction stat (`+4%` per N) combined multiplicatively
-  /// with equipped Masterwork Alloy (`+35%` global drops).
-  double get materialMultiplier {
-    final activeFactor = activePath == PathId.blacksmith
-        ? 1.0 + 0.04 * activePathProgress.statLevel
-        : 1.0;
-    final ultFactor = equippedUltimates.contains(PathId.blacksmith)
-        ? 1.35
-        : 1.0;
-    return activeFactor * ultFactor;
-  }
+  double get materialMultiplier => statSummary.materialMultiplier;
+
+  double get goldMultiplier => statSummary.goldMultiplier;
 
   /// Boss armor shred from active Scribe (`-1.5%` per N) or Blacksmith minor
   /// concussive armor crack (`-5%`).
@@ -269,6 +329,16 @@ class CombatState {
     bool? reduceFlash,
     bool? hapticsEnabled,
     String? themeMode,
+    BigNum? gold,
+    BigNum? inkDust,
+    int? bossSeals,
+    int? reforgeStones,
+    int? autoSalvageRarity,
+    bool? tutorialCompleted,
+    Map<BaseStatType, int>? baseStatLevels,
+    Map<ShrineType, int>? shrineLevels,
+    Map<ArtifactSlot, ArtifactItem?>? equippedArtifacts,
+    List<ArtifactItem>? artifactBag,
     BigNum? enemyMaxHp,
     BigNum? enemyCurrentHp,
     bool? isBossEncounter,
@@ -283,6 +353,11 @@ class CombatState {
     int? tickCount,
     int? lastCritTick,
     List<CombatLogEntry>? combatLog,
+    List<FloatingDamageNumber>? floatingDamages,
+    double? enemyDeathProgress,
+    double? hitShakeIntensity,
+    int? nextArtifactSeq,
+    int? nextDamageSeq,
   }) {
     return CombatState(
       currentFloor: currentFloor ?? this.currentFloor,
@@ -298,6 +373,16 @@ class CombatState {
       reduceFlash: reduceFlash ?? this.reduceFlash,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       themeMode: themeMode ?? this.themeMode,
+      gold: gold ?? this.gold,
+      inkDust: inkDust ?? this.inkDust,
+      bossSeals: bossSeals ?? this.bossSeals,
+      reforgeStones: reforgeStones ?? this.reforgeStones,
+      autoSalvageRarity: autoSalvageRarity ?? this.autoSalvageRarity,
+      tutorialCompleted: tutorialCompleted ?? this.tutorialCompleted,
+      baseStatLevels: baseStatLevels ?? this.baseStatLevels,
+      shrineLevels: shrineLevels ?? this.shrineLevels,
+      equippedArtifacts: equippedArtifacts ?? this.equippedArtifacts,
+      artifactBag: artifactBag ?? this.artifactBag,
       enemyMaxHp: enemyMaxHp ?? this.enemyMaxHp,
       enemyCurrentHp: enemyCurrentHp ?? this.enemyCurrentHp,
       isBossEncounter: isBossEncounter ?? this.isBossEncounter,
@@ -312,6 +397,11 @@ class CombatState {
       tickCount: tickCount ?? this.tickCount,
       lastCritTick: lastCritTick ?? this.lastCritTick,
       combatLog: combatLog ?? this.combatLog,
+      floatingDamages: floatingDamages ?? this.floatingDamages,
+      enemyDeathProgress: enemyDeathProgress ?? this.enemyDeathProgress,
+      hitShakeIntensity: hitShakeIntensity ?? this.hitShakeIntensity,
+      nextArtifactSeq: nextArtifactSeq ?? this.nextArtifactSeq,
+      nextDamageSeq: nextDamageSeq ?? this.nextDamageSeq,
     );
   }
 }

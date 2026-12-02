@@ -1,21 +1,25 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/bignum.dart';
-import '../domain/combat_engine.dart';
 import '../domain/combat_state.dart';
 import '../domain/formulas.dart';
-import '../domain/path_catalog.dart';
-import '../domain/path_id.dart';
 import '../state/game_controller.dart';
 import '../theme/aspilos_colors.dart';
 import 'canvas/crit_flash_controller.dart';
 import 'canvas/stickman_painter.dart';
+import 'widgets/brush_frame.dart';
+import 'widgets/brush_icons.dart';
 import 'widgets/offline_summary_dialog.dart';
 import 'widgets/sheets.dart';
+import 'widgets/tutorial_overlay.dart';
+import 'windows/equipment_window.dart';
+import 'windows/paths_window.dart';
+import 'windows/sockets_window.dart';
+import 'windows/stats_window.dart';
+import 'windows/upgrades_window.dart';
+import 'windows/wardrobe_window.dart';
 
 class AspilosHomeScreen extends ConsumerStatefulWidget {
   const AspilosHomeScreen({super.key});
@@ -26,7 +30,7 @@ class AspilosHomeScreen extends ConsumerStatefulWidget {
 
 class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
     with WidgetsBindingObserver {
-  StatBuyMode _buyMode = StatBuyMode.x1;
+  int _selectedWindow = 0;
   final CritFlashController _critFlash = CritFlashController();
   int _lastObservedCritTick = -1;
   bool _critFlashActive = false;
@@ -107,11 +111,23 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
     });
   }
 
+  Widget _buildActiveWindow() {
+    return switch (_selectedWindow) {
+      0 => const UpgradesWindow(),
+      1 => const EquipmentWindow(),
+      2 => const SocketsWindow(),
+      3 => const PathsWindow(),
+      4 => const WardrobeWindow(),
+      _ => const StatsWindow(),
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
     final uiState = ref.watch(gameControllerProvider);
     final combat = uiState.combat;
+    final controller = ref.read(gameControllerProvider.notifier);
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
     ref.listen<GameUiState>(gameControllerProvider, (previous, next) {
@@ -123,45 +139,230 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
     final hpFraction = combat.enemyMaxHp.isZero
         ? 0.0
         : combat.enemyCurrentHp.ratioTo(combat.enemyMaxHp).clamp(0.0, 1.0);
-    final dps = CombatEngine.estimateEffectiveDps(combat);
-    final resonance = globalResonance(combat.masteredCount);
+    final bossLimit = combat.statSummary.bossTimerSeconds;
+    final showRetryBoss =
+        !combat.autoAdvance &&
+        isBossFloor(combat.currentFloor + 1) &&
+        combat.highestFloor >= combat.currentFloor + 1;
 
     return Scaffold(
       backgroundColor: colors.canvasBg,
       body: SafeArea(
-        child: Column(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Column(
+              children: [
+                // 1. TOP CURRENCY & SETTINGS BAR
+                _TopCurrencyBar(
+                  combat: combat,
+                  colors: colors,
+                  onOpenSettings: () => showSettingsSheet(context),
+                ),
+                Divider(height: 1, thickness: 1, color: colors.borderControl),
+
+                // 2. UPPER COMBAT ARENA (Floating Damage, Red Death Flash/Fade, Per-Class VFX)
+                Expanded(
+                  flex: 4,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _CanvasSection(
+                        combat: combat,
+                        colors: colors,
+                        hpFraction: hpFraction,
+                        bossLimit: bossLimit,
+                        disableAnimations: disableAnimations,
+                        critFlashActive: _critFlashActive,
+                      ),
+                      Positioned(
+                        bottom: 6,
+                        left: 8,
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            BrushButton(
+                              label: combat.autoAdvance ? 'AUTO' : 'FARMING',
+                              icon: combat.autoAdvance
+                                  ? BrushIconType.play
+                                  : BrushIconType.lock,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              enableHaptics: combat.hapticsEnabled,
+                              onPressed: controller.toggleAutoAdvance,
+                            ),
+                            if (showRetryBoss)
+                              BrushButton(
+                                label: 'BOSS F${combat.currentFloor + 1}',
+                                icon: BrushIconType.boss,
+                                isPrimary: true,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                enableHaptics: combat.hapticsEnabled,
+                                onPressed: controller.retryBoss,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                if (!combat.tutorialCompleted)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight * 0.42,
+                    ),
+                    child: SingleChildScrollView(
+                      child: TutorialOverlay(
+                        onNavigateWindow: (idx) =>
+                            setState(() => _selectedWindow = idx),
+                      ),
+                    ),
+                  ),
+
+                Divider(height: 1, thickness: 1, color: colors.borderControl),
+
+                // 3. LOWER SEGREGATED GAME WINDOW
+                Expanded(flex: 5, child: _buildActiveWindow()),
+
+                Divider(height: 1, thickness: 1, color: colors.borderControl),
+
+                // 4. BOTTOM 6-ICON WINDOW NAVIGATION BAR
+                _BottomNavBar(
+                  selectedIndex: _selectedWindow,
+                  onSelect: (idx) => setState(() => _selectedWindow = idx),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _TopCurrencyBar extends StatelessWidget {
+  const _TopCurrencyBar({
+    required this.combat,
+    required this.colors,
+    required this.onOpenSettings,
+  });
+
+  final CombatState combat;
+  final AspilosColors colors;
+  final VoidCallback onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: colors.surfaceRecessed,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _CurrencyChip(
+                    icon: BrushIconType.gold,
+                    value: combat.gold.formatCompact(),
+                    semanticLabel: 'Gold ${combat.gold.formatCompact()}',
+                    colors: colors,
+                  ),
+                  const SizedBox(width: 6),
+                  _CurrencyChip(
+                    icon: BrushIconType.material,
+                    value: combat.activeMaterialAmount.formatCompact(),
+                    semanticLabel:
+                        '${combat.activePath.materialName} ${combat.activeMaterialAmount.formatCompact()}',
+                    colors: colors,
+                  ),
+                  const SizedBox(width: 6),
+                  _CurrencyChip(
+                    icon: BrushIconType.dust,
+                    value: combat.inkDust.formatCompact(),
+                    semanticLabel: 'Ink Dust ${combat.inkDust.formatCompact()}',
+                    colors: colors,
+                  ),
+                  const SizedBox(width: 6),
+                  _CurrencyChip(
+                    icon: BrushIconType.seal,
+                    value: '${combat.bossSeals}',
+                    semanticLabel: 'Boss Seals ${combat.bossSeals}',
+                    colors: colors,
+                  ),
+                  const SizedBox(width: 6),
+                  _CurrencyChip(
+                    icon: BrushIconType.reforge,
+                    value: '${combat.reforgeStones}',
+                    semanticLabel: 'Reforge Stones ${combat.reforgeStones}',
+                    colors: colors,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Semantics(
+            button: true,
+            label: 'Settings',
+            child: Tooltip(
+              message: 'Settings',
+              child: BrushButton(
+                label: '',
+                semanticLabel: 'Settings',
+                icon: BrushIconType.settings,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                onPressed: onOpenSettings,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CurrencyChip extends StatelessWidget {
+  const _CurrencyChip({
+    required this.icon,
+    required this.value,
+    required this.semanticLabel,
+    required this.colors,
+  });
+
+  final BrushIconType icon;
+  final String value;
+  final String semanticLabel;
+  final AspilosColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: semanticLabel,
+      child: DryBrushFrame(
+        backgroundColor: colors.canvasBg,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // TOP 40%: THE PROCEDURAL CANVAS
-            Expanded(
-              flex: 4,
-              child: _CanvasSection(
-                combat: combat,
-                colors: colors,
-                hpFraction: hpFraction,
-                disableAnimations: disableAnimations,
-                critFlashActive: _critFlashActive,
-              ),
-            ),
-            Divider(height: 1, thickness: 1, color: colors.borderControl),
-            // MIDDLE 20%: TELEMETRY COMBAT LOG
-            Expanded(
-              flex: 2,
-              child: _TelemetrySection(
-                combat: combat,
-                colors: colors,
-                dps: dps,
-                resonance: resonance,
-              ),
-            ),
-            Divider(height: 1, thickness: 1, color: colors.borderControl),
-            // BOTTOM 40%: THE DOCKET (CONTROLS)
-            Expanded(
-              flex: 4,
-              child: _DocketSection(
-                combat: combat,
-                colors: colors,
-                buyMode: _buyMode,
-                onBuyModeChanged: (mode) => setState(() => _buyMode = mode),
+            BrushIcon(type: icon, size: 14, color: colors.inkPrimary),
+            const SizedBox(width: 4),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: colors.inkPrimary,
               ),
             ),
           ],
@@ -176,6 +377,7 @@ class _CanvasSection extends StatelessWidget {
     required this.combat,
     required this.colors,
     required this.hpFraction,
+    required this.bossLimit,
     required this.disableAnimations,
     required this.critFlashActive,
   });
@@ -183,11 +385,12 @@ class _CanvasSection extends StatelessWidget {
   final CombatState combat;
   final AspilosColors colors;
   final double hpFraction;
+  final double bossLimit;
   final bool disableAnimations;
   final bool critFlashActive;
 
   String _formatBossTimer(double seconds) {
-    final clamped = seconds.clamp(0.0, kBossTimerSeconds);
+    final clamped = seconds.clamp(0.0, bossLimit);
     final whole = clamped.floor();
     final tenths = ((clamped - whole) * 10).floor();
     final secStr = whole.toString().padLeft(2, '0');
@@ -203,7 +406,7 @@ class _CanvasSection extends StatelessWidget {
 
     return Semantics(
       label:
-          'Combat canvas. Floor ${combat.currentFloor}, '
+          'Combat arena. Floor ${combat.currentFloor}, '
           '${combat.activePath.displayName} level ${activeProgress.level}. '
           '${combat.isBossEncounter ? "Boss encounter, ${combat.bossTimerRemaining.toStringAsFixed(1)} seconds left, " : ""}'
           'Enemy health $hpPct percent.',
@@ -222,13 +425,17 @@ class _CanvasSection extends StatelessWidget {
                 disableAnimations: disableAnimations,
                 critFlashActive: critFlashActive,
                 visibleMasteredStrokes: combat.visibleMasteredStrokes,
+                activePath: combat.activePath,
+                enemyDeathProgress: combat.enemyDeathProgress,
+                floatingDamages: combat.floatingDamages,
+                hitShakeIntensity: combat.hitShakeIntensity,
               ),
             ),
           ),
           Positioned(
             top: 8,
-            left: 12,
-            right: 12,
+            left: 10,
+            right: 10,
             child: Wrap(
               spacing: 8,
               runSpacing: 4,
@@ -236,10 +443,11 @@ class _CanvasSection extends StatelessWidget {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'F${combat.currentFloor}  •  '
-                  '${combat.isBossEncounter ? "BOSS" : "${combat.floorKills}/$kKillsPerFloor"}',
+                  'F${combat.currentFloor} • '
+                  '${combat.isBossEncounter ? "BOSS" : "${combat.floorKills}/$kKillsPerFloor"} '
+                  '• ${combat.activePath.displayName.toUpperCase()} Lv.${activeProgress.level}',
                   style: TextStyle(
-                    fontSize: 14,
+                    fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: colors.inkPrimary,
                   ),
@@ -263,7 +471,7 @@ class _CanvasSection extends StatelessWidget {
                       '${bossCritical ? "[!] " : ""}'
                       '[ ${_formatBossTimer(combat.bossTimerRemaining)} ]',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: bossCritical
                             ? colors.statusDanger
@@ -316,447 +524,46 @@ class _CanvasSection extends StatelessWidget {
   }
 }
 
-class _TelemetrySection extends StatelessWidget {
-  const _TelemetrySection({
-    required this.combat,
-    required this.colors,
-    required this.dps,
-    required this.resonance,
-  });
+class _BottomNavBar extends StatelessWidget {
+  const _BottomNavBar({required this.selectedIndex, required this.onSelect});
 
-  final CombatState combat;
-  final AspilosColors colors;
-  final BigNum dps;
-  final BigNum resonance;
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  static const List<(String label, BrushIconType icon)> _tabs =
+      <(String, BrushIconType)>[
+        ('UPGRADES', BrushIconType.upgrade),
+        ('GEAR', BrushIconType.artifact),
+        ('SOCKETS', BrushIconType.socket),
+        ('PATHS', BrushIconType.paths),
+        ('WARDROBE', BrushIconType.wardrobe),
+        ('STATS', BrushIconType.stats),
+      ];
 
   @override
   Widget build(BuildContext context) {
-    final logs = combat.combatLog;
+    final colors = Theme.of(context).extension<AspilosColors>()!;
     return Container(
       color: colors.surfaceRecessed,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: ListView(
-        children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 2,
-            children: [
-              Text(
-                'DPS: ${dps.formatCompact()}',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: colors.inkPrimary,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var i = 0; i < _tabs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 6),
+              BrushButton(
+                label: _tabs[i].$1,
+                icon: _tabs[i].$2,
+                isPrimary: selectedIndex == i,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
                 ),
-              ),
-              Text(
-                'RES: ${resonance.formatCompact()}x',
-                style: TextStyle(fontSize: 12, color: colors.inkBody),
-              ),
-              Text(
-                '${combat.activePath.materialName}: '
-                '${combat.activeMaterialAmount.formatCompact()}',
-                style: TextStyle(fontSize: 12, color: colors.inkBody),
+                onPressed: () => onSelect(i),
               ),
             ],
-          ),
-          const SizedBox(height: 4),
-          if (logs.isEmpty)
-            Text(
-              'Awaiting first brush stroke...',
-              style: TextStyle(fontSize: 11, color: colors.inkMuted),
-            )
-          else
-            for (final entry in logs.reversed)
-              Text(
-                entry.message,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight:
-                      entry.tag == LogTag.crit ||
-                          entry.tag == LogTag.exec ||
-                          entry.tag == LogTag.mastery
-                      ? FontWeight.w700
-                      : FontWeight.w400,
-                  color: switch (entry.tag) {
-                    LogTag.warning => colors.statusDanger,
-                    LogTag.mastery => colors.statusSuccess,
-                    LogTag.crit || LogTag.exec => colors.inkPrimary,
-                    _ => colors.inkBody,
-                  },
-                ),
-              ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DocketSection extends ConsumerWidget {
-  const _DocketSection({
-    required this.combat,
-    required this.colors,
-    required this.buyMode,
-    required this.onBuyModeChanged,
-  });
-
-  final CombatState combat;
-  final AspilosColors colors;
-  final StatBuyMode buyMode;
-  final ValueChanged<StatBuyMode> onBuyModeChanged;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.read(gameControllerProvider.notifier);
-    final activePath = combat.activePath;
-    final spec = kPathCatalog[activePath]!;
-    final progress = combat.activePathProgress;
-
-    final double expFraction;
-    if (progress.isMastered || progress.level >= kMaxPathLevel) {
-      expFraction = 1.0;
-    } else {
-      final req = pathExpRequired(progress.level);
-      expFraction = progress.exp.ratioTo(req).clamp(0.0, 1.0);
-    }
-
-    final bulk = CombatEngine.computeStatBulkBuy(
-      currentStatLevel: progress.statLevel,
-      availableMaterial: combat.activeMaterialAmount,
-      costMultiplier: combat.costMultiplier,
-      mode: buyMode,
-    );
-    final nextSingleCost = CombatEngine.nextStatCost(combat);
-    final canAfford = bulk.levels > 0;
-    final displayCost = canAfford ? bulk.totalCost : nextSingleCost;
-    final showRetryBoss =
-        !combat.autoAdvance && isBossFloor(combat.currentFloor + 1);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Active Path Level Bar
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${activePath.displayName.toUpperCase()}  '
-                  '[ Lv. ${progress.level} / $kMaxPathLevel ]',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: colors.inkPrimary,
-                  ),
-                ),
-              ),
-              if (progress.isMastered)
-                Text(
-                  '[MASTERED]',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: colors.statusSuccess,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Semantics(
-            label:
-                '${activePath.displayName} experience ${(expFraction * 100).round()} percent',
-            child: LinearProgressIndicator(
-              value: expFraction,
-              minHeight: 8,
-              backgroundColor: colors.surfaceRecessed,
-              valueColor: AlwaysStoppedAnimation<Color>(colors.inkPrimary),
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // Stat Buy Mode Selector + Primary Stat Upgrade Button
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final mode in StatBuyMode.values)
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    backgroundColor: buyMode == mode
-                        ? colors.inkPrimary
-                        : colors.canvasBg,
-                    foregroundColor: buyMode == mode
-                        ? colors.onInkPrimary
-                        : colors.inkPrimary,
-                    side: BorderSide(color: colors.inkPrimary, width: 1.5),
-                    shape: const RoundedRectangleBorder(),
-                  ),
-                  onPressed: () => onBuyModeChanged(mode),
-                  child: Text(switch (mode) {
-                    StatBuyMode.x1 => '1x',
-                    StatBuyMode.x10 => '10x',
-                    StatBuyMode.max => 'MAX',
-                  }),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Semantics(
-            button: true,
-            enabled: canAfford,
-            label:
-                'Upgrade ${spec.statName} to level '
-                '${progress.statLevel + (canAfford ? bulk.levels : 1)}. '
-                'Cost: ${displayCost.formatCompact()} ${activePath.materialName}. '
-                '${canAfford ? "Affordable" : "Insufficient materials"}.',
-            child: canAfford
-                ? FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      backgroundColor: colors.inkPrimary,
-                      foregroundColor: colors.onInkPrimary,
-                      shape: const RoundedRectangleBorder(),
-                    ),
-                    onPressed: () {
-                      if (combat.hapticsEnabled) {
-                        HapticFeedback.lightImpact();
-                      }
-                      controller.upgradeActiveStat(buyMode);
-                    },
-                    child: Text(
-                      'UPGRADE ${spec.statName.toUpperCase()} '
-                      '(+${bulk.levels}) — ${displayCost.formatCompact()} '
-                      '${activePath.materialName}',
-                    ),
-                  )
-                : OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      foregroundColor: colors.inkBody,
-                      disabledForegroundColor: colors.inkMuted,
-                      side: BorderSide(color: colors.borderControl, width: 1.5),
-                      shape: const RoundedRectangleBorder(),
-                    ),
-                    onPressed: null,
-                    child: Text(
-                      'NEED ${displayCost.formatCompact()} '
-                      '${activePath.materialName.toUpperCase()} '
-                      '(${spec.statName} Lv.${progress.statLevel})',
-                    ),
-                  ),
-          ),
-          const SizedBox(height: 8),
-
-          // Floor Controls (Auto-Advance / Farm Lock + Retry Boss)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: combat.autoAdvance
-                      ? colors.inkPrimary
-                      : colors.statusWarning,
-                  side: BorderSide(
-                    color: combat.autoAdvance
-                        ? colors.borderControl
-                        : colors.statusWarning,
-                    width: 1.5,
-                  ),
-                  shape: const RoundedRectangleBorder(),
-                ),
-                onPressed: () {
-                  if (combat.hapticsEnabled) {
-                    HapticFeedback.selectionClick();
-                  }
-                  controller.toggleAutoAdvance();
-                },
-                icon: Icon(
-                  combat.autoAdvance ? Icons.fast_forward : Icons.lock,
-                  size: 16,
-                ),
-                label: Text(
-                  combat.autoAdvance ? 'AUTO-ADVANCE' : 'FARMING FLOOR',
-                ),
-              ),
-              if (showRetryBoss)
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    backgroundColor: colors.inkPrimary,
-                    foregroundColor: colors.onInkPrimary,
-                    shape: const RoundedRectangleBorder(),
-                  ),
-                  onPressed: () {
-                    if (combat.hapticsEnabled) {
-                      HapticFeedback.lightImpact();
-                    }
-                    controller.retryBoss();
-                  },
-                  child: Text('RETRY BOSS F${combat.currentFloor + 1}'),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Discipline Socket Tray (5 slots: F100..F500)
-          Text(
-            'DISCIPLINE SOCKETS',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: colors.inkMuted,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (var i = 0; i < kSocketUnlockFloors.length; i++)
-                _SocketChip(
-                  socketIndex: i,
-                  unlockFloor: kSocketUnlockFloors[i],
-                  unlocked: isSocketUnlocked(i, combat.highestFloor),
-                  equipped: combat.sockets[i],
-                  colors: colors,
-                  onTap: () => showSocketPickerSheet(context, i),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Bottom Navigation Actions (Paths / Wardrobe / Settings)
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: colors.inkPrimary,
-                  side: BorderSide(color: colors.inkPrimary, width: 1.5),
-                  shape: const RoundedRectangleBorder(),
-                ),
-                onPressed: () => showPathsLedgerSheet(context),
-                icon: const Icon(Icons.menu_book, size: 16),
-                label: const Text('PATHS'),
-              ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: colors.inkPrimary,
-                  side: BorderSide(color: colors.inkPrimary, width: 1.5),
-                  shape: const RoundedRectangleBorder(),
-                ),
-                onPressed: () => showWardrobeSheet(context),
-                icon: const Icon(Icons.brush, size: 16),
-                label: const Text('WARDROBE'),
-              ),
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 48),
-                  foregroundColor: colors.inkPrimary,
-                  side: BorderSide(color: colors.inkPrimary, width: 1.5),
-                  shape: const RoundedRectangleBorder(),
-                ),
-                onPressed: () => showSettingsSheet(context),
-                icon: const Icon(Icons.tune, size: 16),
-                label: const Text('SETTINGS'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SocketChip extends StatelessWidget {
-  const _SocketChip({
-    required this.socketIndex,
-    required this.unlockFloor,
-    required this.unlocked,
-    required this.equipped,
-    required this.colors,
-    required this.onTap,
-  });
-
-  final int socketIndex;
-  final int unlockFloor;
-  final bool unlocked;
-  final PathId? equipped;
-  final AspilosColors colors;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final semanticLabel = !unlocked
-        ? 'Socket ${socketIndex + 1}, locked until Floor $unlockFloor'
-        : (equipped == null
-              ? 'Socket ${socketIndex + 1}, empty, double tap to equip'
-              : 'Socket ${socketIndex + 1}, equipped with '
-                    '${kPathCatalog[equipped!]!.ultimateName}');
-
-    return Semantics(
-      button: true,
-      label: semanticLabel,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minWidth: 68, minHeight: 48),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: equipped != null
-                ? colors.inkPrimary
-                : (unlocked ? colors.canvasBg : colors.surfaceRecessed),
-            border: Border.all(
-              color: equipped != null
-                  ? colors.inkPrimary
-                  : colors.borderControl,
-              width: equipped != null ? 2 : 1.5,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!unlocked) ...[
-                Icon(Icons.lock_outline, size: 14, color: colors.inkMuted),
-                const SizedBox(width: 4),
-                Text(
-                  'F$unlockFloor',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: colors.inkMuted,
-                  ),
-                ),
-              ] else if (equipped == null) ...[
-                Text(
-                  'EMPTY',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: colors.inkBody,
-                  ),
-                ),
-              ] else ...[
-                Text(
-                  equipped!.displayName.substring(0, 3).toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: colors.onInkPrimary,
-                  ),
-                ),
-              ],
-            ],
-          ),
+          ],
         ),
       ),
     );

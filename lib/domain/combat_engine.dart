@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 
+import 'artifact.dart';
 import 'bignum.dart';
 import 'combat_state.dart';
+import 'currencies.dart';
+import 'floating_damage_number.dart';
 import 'formulas.dart';
 import 'path_catalog.dart';
 import 'path_id.dart';
@@ -12,12 +15,14 @@ class TickResult {
     this.didCrit = false,
     this.didMilestone = false,
     this.didLevelUp = false,
+    this.droppedArtifact,
   });
 
   final CombatState state;
   final bool didCrit;
   final bool didMilestone;
   final bool didLevelUp;
+  final ArtifactItem? droppedArtifact;
 }
 
 /// Pure, deterministic 20 Hz combat simulation and state reducer (`specs.md §5`).
@@ -26,6 +31,7 @@ class CombatEngine {
 
   static const double _maxTickDt = 0.25;
   static const double _tickEpsilon = 1e-9;
+  static const double _deathFadeDurationSec = 0.25;
   static const double _warriorExecuteThreshold = 0.18;
   static const double _scribeBossHpFactor = 0.75;
   static const double _cookRampPerHit = 0.012;
@@ -33,7 +39,6 @@ class CombatEngine {
   static const int _maxCookRampStacks = 200;
   static const double _cookSurgeDuration = 12.0;
   static const double _cookSurgeApsMult = 1.75;
-  static const double _rogueBaseApsMult = 1.4;
   static const double _rogueFlurryCritMult = 4.0;
   static const int _rogueFlurryInterval = 5;
   static const double _mageNonMageBurnRatio = 0.10;
@@ -45,7 +50,8 @@ class CombatEngine {
 
   /// Spawns a fresh enemy or boss for `state.currentFloor`.
   ///
-  /// Applies Scribe's Palimpsest Scrape (`-25%` boss max HP) at encounter start.
+  /// Applies Scribe's Palimpsest Scrape (`-25%` boss max HP) at encounter start
+  /// and Boss Timer Shrine extensions.
   static CombatState spawnEnemyForFloor(
     CombatState state, {
     bool resetFloorTimers = false,
@@ -58,11 +64,12 @@ class CombatEngine {
       maxHp = maxHp.scale(_scribeBossHpFactor);
     }
 
+    final bossLimit = state.statSummary.bossTimerSeconds;
     return state.copyWith(
       enemyMaxHp: maxHp,
       enemyCurrentHp: maxHp,
       isBossEncounter: boss,
-      bossTimerRemaining: boss ? kBossTimerSeconds : 0.0,
+      bossTimerRemaining: boss ? bossLimit : 0.0,
       bossElapsedSeconds: 0.0,
       floorCombatSeconds: resetFloorTimers ? 0.0 : state.floorCombatSeconds,
       attackAccumulator: resetFloorTimers ? 0.0 : state.attackAccumulator,
@@ -72,39 +79,16 @@ class CombatEngine {
     );
   }
 
-  /// Estimates sustained effective DPS (excluding boss-only opening surge and
-  /// boss armor mitigation so cached DPS composes cleanly with offline projection).
+  /// Estimates sustained effective DPS combining Path level-up growth, Gold
+  /// upgrades, equipped artifacts, 2pc/4pc sets, shrines, and Resonance.
   static BigNum estimateEffectiveDps(CombatState state) {
-    final ultimates = state.equippedUltimates;
-    final strikeBase = _strikeBase(state);
-    final resonance = globalResonance(state.masteredCount);
-    final aps = _sustainedAps(state);
-    final critMult = _critMultiplier(state);
-
-    final normalCritEv = (1.0 - kBaseCritChance) + kBaseCritChance * critMult;
-    final critEv = ultimates.contains(PathId.rogue)
-        ? ((_rogueFlurryInterval - 1) * normalCritEv +
-                  _rogueFlurryCritMult * critMult) /
-              _rogueFlurryInterval
-        : normalCritEv;
-
-    final directDps = (strikeBase * resonance).scale(aps * critEv);
-
-    final BigNum dotDps;
-    if (state.activePath == PathId.mage) {
-      final dotRate = 1.0 + 0.15 * state.activePathProgress.statLevel;
-      final dotRamp = ultimates.contains(PathId.mage)
-          ? (1.0 + _mageDotRampPerSec * state.floorCombatSeconds)
-          : 1.0;
-      dotDps = (strikeBase * resonance).scale(dotRate * dotRamp);
-    } else if (ultimates.contains(PathId.mage)) {
-      final dotRamp = 1.0 + _mageDotRampPerSec * state.floorCombatSeconds;
-      dotDps = (strikeBase * resonance).scale(_mageNonMageBurnRatio * dotRamp);
-    } else {
-      dotDps = BigNum.zero;
+    final summary = state.statSummary;
+    if (state.activePath != PathId.cook || state.cookRampStacks <= 0) {
+      return summary.effectiveDps;
     }
-
-    return directDps + dotDps;
+    final perHit = _cookRampPerHit * (1 + state.activePathProgress.statLevel);
+    final rampBonus = math.min(_cookRampCap, state.cookRampStacks * perHit);
+    return summary.effectiveDps.scale(1.0 + rampBonus);
   }
 
   /// Material cost for the next single stat level on the active Path.
@@ -146,7 +130,6 @@ class CombatEngine {
         return (levels: 0, totalCost: BigNum.zero);
 
       case StatBuyMode.max:
-        // Solve cN * (1.12^k - 1) / 0.12 <= A in log10 space without double overflow.
         final scaledRatio = (availableMaterial / firstCost).scale(
           _statCostGrowthDelta,
         );
@@ -173,6 +156,7 @@ class CombatEngine {
     double dtSeconds = 0.05,
     int? nowEpochMs,
     bool Function(double chance)? critRoll,
+    double Function()? dropRoll,
   }) {
     final dt = dtSeconds.isFinite ? dtSeconds.clamp(0.0, _maxTickDt) : 0.0;
     if (dt <= 0.0) {
@@ -182,9 +166,17 @@ class CombatEngine {
     final nextTick = state.tickCount + 1;
     final epochMs = nowEpochMs ?? state.lastEpochMs;
     final ultimates = state.equippedUltimates;
-    final strikeBase = _strikeBase(state);
-    final resonance = globalResonance(state.masteredCount);
-    final critMult = _critMultiplier(state);
+    final summary = state.statSummary;
+
+    final scaledStrike = summary.totalFlatStrike.scale(
+      1.0 + summary.strikePercentBonus,
+    );
+    final resonance = summary.globalResonance;
+    final bossBonusFactor = state.isBossEncounter
+        ? summary.bossDamageMult
+        : 1.0;
+    final critChance = summary.critChance;
+    final critMult = summary.critMultiplier;
     final effectiveArmor = state.isBossEncounter
         ? (bossArmorMitigation(state.currentFloor) - state.armorShred).clamp(
             0.0,
@@ -206,6 +198,7 @@ class CombatEngine {
 
     final aps = _liveAps(
       state,
+      baseSummaryAps: summary.attackSpeed,
       bossElapsedAtTickStart: state.bossElapsedSeconds,
     );
     var attackAccumulator = state.attackAccumulator + dt * aps;
@@ -216,11 +209,55 @@ class CombatEngine {
     var enemyCurrentHp = state.enemyCurrentHp;
     final enemyMaxHp = state.enemyMaxHp;
     var lastCritTick = state.lastCritTick;
+    var nextDamageSeq = state.nextDamageSeq;
+    var nextArtifactSeq = state.nextArtifactSeq;
+
+    var deathProgress = state.enemyDeathProgress;
+    if (deathProgress > 0.0) {
+      deathProgress += dt / _deathFadeDurationSec;
+      if (deathProgress >= 1.0) {
+        deathProgress = 0.0;
+      }
+    }
+
+    var hitShake = math.max(0.0, state.hitShakeIntensity - dt * 6.0);
+
+    // Age existing floating damage numbers and drop expired ones.
+    final damages = <FloatingDamageNumber>[
+      for (final d in state.floatingDamages)
+        if (d.ageSeconds + dt < FloatingDamageNumber.maxLifetimeSeconds)
+          d.copyWith(ageSeconds: d.ageSeconds + dt),
+    ];
+
+    void addFloatingDamage(
+      String text, {
+      bool isCrit = false,
+      bool isDot = false,
+      bool isExecute = false,
+    }) {
+      final seq = nextDamageSeq++;
+      final jitter = ((seq * 37) % 19 - 9) / 9.0; // deterministic [-1.0..1.0]
+      damages.add(
+        FloatingDamageNumber(
+          id: seq,
+          text: text,
+          isCrit: isCrit,
+          isDot: isDot,
+          isExecute: isExecute,
+          ageSeconds: 0.0,
+          horizontalJitter: jitter,
+        ),
+      );
+      if (damages.length > kMaxFloatingDamages) {
+        damages.removeRange(0, damages.length - kMaxFloatingDamages);
+      }
+    }
 
     var didCrit = false;
     var didMilestone = false;
     var didLevelUp = false;
     var enemyKilled = false;
+    ArtifactItem? droppedArtifact;
 
     final log = List<CombatLogEntry>.of(state.combatLog);
 
@@ -242,9 +279,9 @@ class CombatEngine {
       final isCrit =
           isFlurry ||
           (critRoll != null
-              ? critRoll(kBaseCritChance)
+              ? critRoll(critChance)
               : _defaultCritRoll(
-                  kBaseCritChance,
+                  critChance,
                   nextTick,
                   hitCounter,
                   state.currentFloor,
@@ -253,17 +290,23 @@ class CombatEngine {
       final mult = isFlurry
           ? critMult * _rogueFlurryCritMult
           : (isCrit ? critMult : 1.0);
-      final damage = (strikeBase * resonance).scale(mult * armorFactor);
+      final damage = (scaledStrike * resonance).scale(
+        mult * armorFactor * bossBonusFactor,
+      );
       enemyCurrentHp = enemyCurrentHp - damage;
 
       if (isCrit) {
         didCrit = true;
         lastCritTick = nextTick;
+        hitShake = 1.0;
+        addFloatingDamage('${damage.formatCompact()}!', isCrit: true);
         appendLog(
           LogTag.crit,
           '${isFlurry ? 'FLURRY CRIT' : 'CRIT'} ${damage.formatCompact()}',
         );
       } else {
+        hitShake = math.max(hitShake, 0.45);
+        addFloatingDamage(damage.formatCompact());
         final attackName = kPathCatalog[state.activePath]!.basicAttackName;
         appendLog(LogTag.hit, '$attackName ${damage.formatCompact()}');
       }
@@ -281,6 +324,7 @@ class CombatEngine {
           ultimates.contains(PathId.warrior) &&
           enemyCurrentHp < enemyMaxHp.scale(_warriorExecuteThreshold)) {
         enemyCurrentHp = BigNum.zero;
+        addFloatingDamage('EXEC!', isExecute: true);
         appendLog(
           LogTag.exec,
           "Executioner's Weight executes target (<18% HP)",
@@ -310,14 +354,18 @@ class CombatEngine {
         final dotRamp = ultimates.contains(PathId.mage)
             ? (1.0 + _mageDotRampPerSec * floorCombatSeconds)
             : 1.0;
-        final dotDamage = (strikeBase * resonance).scale(baseRatio * dotRamp);
+        final dotDamage = (scaledStrike * resonance).scale(
+          baseRatio * dotRamp * bossBonusFactor,
+        );
         enemyCurrentHp = enemyCurrentHp - dotDamage;
+        addFloatingDamage(dotDamage.formatCompact(), isDot: true);
         appendLog(LogTag.dot, 'Ink Burn ${dotDamage.formatCompact()}');
 
         if (!enemyCurrentHp.isZero &&
             ultimates.contains(PathId.warrior) &&
             enemyCurrentHp < enemyMaxHp.scale(_warriorExecuteThreshold)) {
           enemyCurrentHp = BigNum.zero;
+          addFloatingDamage('EXEC!', isExecute: true);
           appendLog(
             LogTag.exec,
             "Executioner's Weight executes target (<18% HP)",
@@ -345,9 +393,13 @@ class CombatEngine {
       tickCount: nextTick,
       lastCritTick: lastCritTick,
       combatLog: List<CombatLogEntry>.unmodifiable(log),
+      floatingDamages: List<FloatingDamageNumber>.unmodifiable(damages),
+      enemyDeathProgress: deathProgress,
+      hitShakeIntensity: hitShake,
+      nextDamageSeq: nextDamageSeq,
     );
 
-    // 3. Kill resolution: drops, EXP/mastery, floor advancement, next spawn
+    // 3. Kill resolution: drops, currencies, artifact loot, EXP/mastery, floor advancement
     if (enemyKilled) {
       final wasBoss = state.isBossEncounter;
       final killedFloor = state.currentFloor;
@@ -356,11 +408,67 @@ class CombatEngine {
       final matDrop = floorMaterialDrop(
         killedFloor,
         isBoss: wasBoss,
-        materialMultiplier: state.materialMultiplier,
+        materialMultiplier: summary.materialMultiplier,
       );
       final updatedMaterials = Map<String, BigNum>.of(state.materials);
       updatedMaterials[activePath.materialId] =
           (updatedMaterials[activePath.materialId] ?? BigNum.zero) + matDrop;
+
+      final earnedGold = goldDrop(
+        killedFloor,
+        isBoss: wasBoss,
+        goldMultiplier: summary.goldMultiplier,
+      );
+      var updatedGold = state.gold + earnedGold;
+      var updatedDust = state.inkDust;
+      var updatedSeals = state.bossSeals;
+      var updatedReforge = state.reforgeStones;
+
+      if (wasBoss) {
+        updatedSeals += 1;
+        if (killedFloor >= 100 || killedFloor % 20 == 0) {
+          updatedReforge += 1;
+        }
+      }
+
+      // Deterministic artifact drop check
+      final updatedBag = List<ArtifactItem>.of(state.artifactBag);
+      final effectiveDropChance =
+          (wasBoss
+                  ? summary.artifactDropChance * 2.5
+                  : summary.artifactDropChance)
+              .clamp(0.0, 1.0);
+      final roll = dropRoll != null
+          ? dropRoll()
+          : _deterministicRoll(nextTick, hitCounter, killedFloor);
+
+      if (roll < effectiveDropChance) {
+        final seq = nextArtifactSeq++;
+        final seed =
+            (killedFloor * 0x9E3779B1) ^
+            (seq * 0x85EBCA6B) ^
+            (nextTick * 0xC2B2AE35);
+        final rolled = ArtifactGenerator.rollFromFloor(
+          floor: killedFloor,
+          random: math.Random(seed),
+          id: 'art_${epochMs}_$seq',
+        );
+        droppedArtifact = rolled;
+
+        final autoSalvage =
+            state.autoSalvageRarity >= 0 &&
+            rolled.rarity.tierIndex < state.autoSalvageRarity;
+        if (autoSalvage || updatedBag.length >= kMaxArtifactBagCapacity) {
+          final reward = ArtifactEnhancer.salvageReward(
+            rolled,
+            yieldMultiplier: summary.salvageYieldMultiplier,
+          );
+          updatedDust = updatedDust + reward.dust;
+          updatedReforge += reward.reforgeStones;
+        } else {
+          updatedBag.add(rolled);
+        }
+      }
 
       final expDrop = mobExpDrop(killedFloor, isBoss: wasBoss);
       final updatedPaths = Map<PathId, PathProgressState>.of(state.paths);
@@ -453,6 +561,13 @@ class CombatEngine {
         floorKills: floorKills,
         paths: Map<PathId, PathProgressState>.unmodifiable(updatedPaths),
         materials: Map<String, BigNum>.unmodifiable(updatedMaterials),
+        gold: updatedGold,
+        inkDust: updatedDust,
+        bossSeals: updatedSeals,
+        reforgeStones: updatedReforge,
+        artifactBag: List<ArtifactItem>.unmodifiable(updatedBag),
+        nextArtifactSeq: nextArtifactSeq,
+        enemyDeathProgress: 0.01,
         combatLog: List<CombatLogEntry>.unmodifiable(log),
       );
       nextState = spawnEnemyForFloor(
@@ -460,7 +575,7 @@ class CombatEngine {
         resetFloorTimers: resetFloorTimers,
       );
     } else if (state.isBossEncounter && bossTimerRemaining <= 0.0) {
-      // 4. Boss 30s timer expired -> fallback to F - 1 and Farm Lock
+      // 4. Boss timer expired -> fallback to F - 1 and Farm Lock
       final failedFloor = state.currentFloor;
       final fallbackFloor = math.max(1, failedFloor - 1);
       appendLog(
@@ -482,6 +597,7 @@ class CombatEngine {
       didCrit: didCrit,
       didMilestone: didMilestone,
       didLevelUp: didLevelUp,
+      droppedArtifact: droppedArtifact,
     );
   }
 
@@ -525,12 +641,284 @@ class CombatEngine {
     );
   }
 
+  /// Upgrades a universal Gold Base Stat (`BaseStatType`).
+  static CombatState upgradeBaseStat(CombatState state, BaseStatType stat) {
+    final currentLevel = state.baseStatLevels[stat] ?? 0;
+    final cost = stat.costForLevel(currentLevel);
+    if (cost.isZero || state.gold < cost) return state;
+
+    final updatedLevels = Map<BaseStatType, int>.of(state.baseStatLevels);
+    updatedLevels[stat] = currentLevel + 1;
+
+    return state.copyWith(
+      gold: state.gold - cost,
+      baseStatLevels: Map<BaseStatType, int>.unmodifiable(updatedLevels),
+    );
+  }
+
+  /// Upgrades a permanent Boss Seal account shrine (`ShrineType`).
+  static CombatState upgradeShrine(CombatState state, ShrineType shrine) {
+    final currentLevel = state.shrineLevels[shrine] ?? 0;
+    final cost = shrine.sealCostForLevel(currentLevel);
+    if (cost <= 0 || state.bossSeals < cost) return state;
+
+    final updated = Map<ShrineType, int>.of(state.shrineLevels);
+    updated[shrine] = currentLevel + 1;
+
+    return state.copyWith(
+      bossSeals: state.bossSeals - cost,
+      shrineLevels: Map<ShrineType, int>.unmodifiable(updated),
+    );
+  }
+
+  /// Equips an artifact from the bag into its slot (swapping any displaced piece back to bag).
+  static CombatState equipArtifact(CombatState state, String artifactId) {
+    final bagIdx = state.artifactBag.indexWhere((a) => a.id == artifactId);
+    if (bagIdx < 0) return state;
+
+    final item = state.artifactBag[bagIdx];
+    final nextBag = List<ArtifactItem>.of(state.artifactBag)..removeAt(bagIdx);
+    final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(
+      state.equippedArtifacts,
+    );
+
+    final displaced = nextEquipped[item.slot];
+    if (displaced != null) {
+      nextBag.add(displaced.copyWith(clearEquippedSlot: true));
+    }
+    nextEquipped[item.slot] = item.copyWith(equippedSlot: item.slot);
+
+    return state.copyWith(
+      equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
+        nextEquipped,
+      ),
+      artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
+    );
+  }
+
+  /// Unequips an artifact from [slot] into the bag when space remains.
+  static CombatState unequipArtifact(CombatState state, ArtifactSlot slot) {
+    final item = state.equippedArtifacts[slot];
+    if (item == null || state.artifactBag.length >= kMaxArtifactBagCapacity) {
+      return state;
+    }
+
+    final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(
+      state.equippedArtifacts,
+    );
+    nextEquipped[slot] = null;
+    final nextBag = List<ArtifactItem>.of(state.artifactBag)
+      ..add(item.copyWith(clearEquippedSlot: true));
+
+    return state.copyWith(
+      equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
+        nextEquipped,
+      ),
+      artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
+    );
+  }
+
+  /// Enhances an equipped or bagged artifact by `+1` (up to `+20`) using Ink Dust.
+  static CombatState enhanceArtifact(CombatState state, String artifactId) {
+    for (final slot in ArtifactSlot.values) {
+      final item = state.equippedArtifacts[slot];
+      if (item != null && item.id == artifactId) {
+        final cost = ArtifactEnhancer.enhanceCost(item);
+        if (cost.isZero || state.inkDust < cost) return state;
+        final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(
+          state.equippedArtifacts,
+        );
+        nextEquipped[slot] = ArtifactEnhancer.enhance(item);
+        return state.copyWith(
+          inkDust: state.inkDust - cost,
+          equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
+            nextEquipped,
+          ),
+        );
+      }
+    }
+
+    final bagIdx = state.artifactBag.indexWhere((a) => a.id == artifactId);
+    if (bagIdx < 0) return state;
+    final item = state.artifactBag[bagIdx];
+    final cost = ArtifactEnhancer.enhanceCost(item);
+    if (cost.isZero || state.inkDust < cost) return state;
+    final nextBag = List<ArtifactItem>.of(state.artifactBag);
+    nextBag[bagIdx] = ArtifactEnhancer.enhance(item);
+    return state.copyWith(
+      inkDust: state.inkDust - cost,
+      artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
+    );
+  }
+
+  /// Reforges substats & unique effect on an unlocked White/Black/Rainbow item (`1` Reforge Stone).
+  static CombatState reforgeArtifact(
+    CombatState state,
+    String artifactId, {
+    math.Random? random,
+  }) {
+    if (state.reforgeStones <= 0) return state;
+    final rng =
+        random ??
+        math.Random(
+          state.tickCount ^ artifactId.hashCode ^ state.reforgeStones,
+        );
+
+    for (final slot in ArtifactSlot.values) {
+      final item = state.equippedArtifacts[slot];
+      if (item != null && item.id == artifactId) {
+        if (item.isLocked || !item.rarity.hasUniqueEffect) return state;
+        final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(
+          state.equippedArtifacts,
+        );
+        nextEquipped[slot] = ArtifactEnhancer.reforge(item, rng);
+        return state.copyWith(
+          reforgeStones: state.reforgeStones - 1,
+          equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
+            nextEquipped,
+          ),
+        );
+      }
+    }
+
+    final bagIdx = state.artifactBag.indexWhere((a) => a.id == artifactId);
+    if (bagIdx < 0) return state;
+    final item = state.artifactBag[bagIdx];
+    if (item.isLocked || !item.rarity.hasUniqueEffect) return state;
+    final nextBag = List<ArtifactItem>.of(state.artifactBag);
+    nextBag[bagIdx] = ArtifactEnhancer.reforge(item, rng);
+    return state.copyWith(
+      reforgeStones: state.reforgeStones - 1,
+      artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
+    );
+  }
+
+  /// Toggles lock protection on an equipped or bagged artifact.
+  static CombatState toggleArtifactLock(CombatState state, String artifactId) {
+    for (final slot in ArtifactSlot.values) {
+      final item = state.equippedArtifacts[slot];
+      if (item != null && item.id == artifactId) {
+        final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(
+          state.equippedArtifacts,
+        );
+        nextEquipped[slot] = item.copyWith(isLocked: !item.isLocked);
+        return state.copyWith(
+          equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
+            nextEquipped,
+          ),
+        );
+      }
+    }
+
+    final bagIdx = state.artifactBag.indexWhere((a) => a.id == artifactId);
+    if (bagIdx < 0) return state;
+    final nextBag = List<ArtifactItem>.of(state.artifactBag);
+    nextBag[bagIdx] = nextBag[bagIdx].copyWith(
+      isLocked: !nextBag[bagIdx].isLocked,
+    );
+    return state.copyWith(
+      artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
+    );
+  }
+
+  /// Salvages a single unlocked bag artifact for Ink Dust (+ Violet+ Reforge Stones).
+  static CombatState salvageArtifact(CombatState state, String artifactId) {
+    final bagIdx = state.artifactBag.indexWhere((a) => a.id == artifactId);
+    if (bagIdx < 0) return state;
+    final item = state.artifactBag[bagIdx];
+    if (item.isLocked) return state;
+
+    final reward = ArtifactEnhancer.salvageReward(
+      item,
+      yieldMultiplier: state.statSummary.salvageYieldMultiplier,
+    );
+    final nextBag = List<ArtifactItem>.of(state.artifactBag)..removeAt(bagIdx);
+    return state.copyWith(
+      inkDust: state.inkDust + reward.dust,
+      reforgeStones: state.reforgeStones + reward.reforgeStones,
+      artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
+    );
+  }
+
+  /// Salvages every unlocked artifact currently in the bag.
+  static CombatState salvageAllUnlocked(CombatState state) {
+    final yieldMult = state.statSummary.salvageYieldMultiplier;
+    var dust = state.inkDust;
+    var stones = state.reforgeStones;
+    final kept = <ArtifactItem>[];
+    var salvagedAny = false;
+
+    for (final item in state.artifactBag) {
+      if (item.isLocked) {
+        kept.add(item);
+      } else {
+        salvagedAny = true;
+        final reward = ArtifactEnhancer.salvageReward(
+          item,
+          yieldMultiplier: yieldMult,
+        );
+        dust = dust + reward.dust;
+        stones += reward.reforgeStones;
+      }
+    }
+    if (!salvagedAny) return state;
+
+    return state.copyWith(
+      inkDust: dust,
+      reforgeStones: stones,
+      artifactBag: List<ArtifactItem>.unmodifiable(kept),
+    );
+  }
+
+  /// Sets the Auto-Salvage threshold (`-1` off, or `0..9` rarity tier index).
+  static CombatState setAutoSalvageRarity(CombatState state, int tierIndex) {
+    final normalized = tierIndex < 0 ? -1 : tierIndex.clamp(0, 9);
+    if (state.autoSalvageRarity == normalized) return state;
+    return state.copyWith(autoSalvageRarity: normalized);
+  }
+
+  /// Grants a starter Red weapon for the active Path during onboarding (idempotent).
+  static CombatState grantTutorialStarterArtifact(CombatState state) {
+    if (state.equippedArtifacts[ArtifactSlot.weapon] != null ||
+        state.artifactBag.any((a) => a.id == 'tutorial_starter_weapon')) {
+      return state;
+    }
+    final starter = ArtifactItem(
+      id: 'tutorial_starter_weapon',
+      setPath: state.activePath,
+      slot: ArtifactSlot.weapon,
+      rarity: ArtifactRarity.red,
+      itemFloor: 1,
+      enhanceLevel: 0,
+      isLocked: false,
+      mainStat: const ArtifactStatRoll(
+        type: ArtifactStatType.flatStrike,
+        value: 6.0,
+      ),
+      substats: const <ArtifactStatRoll>[
+        ArtifactStatRoll(type: ArtifactStatType.strikePercent, value: 4.0),
+      ],
+    );
+    return state.copyWith(
+      artifactBag: List<ArtifactItem>.unmodifiable(<ArtifactItem>[
+        ...state.artifactBag,
+        starter,
+      ]),
+    );
+  }
+
+  /// Marks onboarding tutorial as complete.
+  static CombatState completeTutorial(CombatState state) {
+    if (state.tutorialCompleted) return state;
+    return state.copyWith(tutorialCompleted: true);
+  }
+
   /// Toggles Auto-Advance vs. Farm Lock on regular floors.
   static CombatState toggleAutoAdvance(CombatState state) {
     return state.copyWith(autoAdvance: !state.autoAdvance);
   }
 
-  /// Re-engages an unlocked Boss floor (`F % 10 == 0`) with a fresh 30.0s trial.
+  /// Re-engages an unlocked Boss floor (`F % 10 == 0`) with a fresh boss trial.
   static CombatState retryBoss(CombatState state) {
     final int targetBossFloor;
     if (isBossFloor(state.currentFloor)) {
@@ -552,8 +940,6 @@ class CombatEngine {
   }
 
   /// Equips or clears a Mastered Ultimate in a Discipline Socket.
-  ///
-  /// Enforces socket floor unlock, Path mastery (`isMastered`), and zero duplicates.
   static CombatState equipSocket(
     CombatState state,
     int socketIndex,
@@ -618,39 +1004,17 @@ class CombatEngine {
     );
   }
 
-  /// Geometric series sum for Warrior's `+8 * 1.04^k` per stat level:
-  /// `sum_{k=0}^{N-1} 8 * 1.04^k = 200 * (1.04^N - 1)`.
-  static BigNum _strikeBase(CombatState state) {
-    final base = BigNum.fromDouble(kBaseStrike);
-    if (state.activePath != PathId.warrior) return base;
-    final n = state.activePathProgress.statLevel;
-    if (n <= 0) return base;
-    final bonus = (BigNum.powBase(1.04, n) - BigNum.one).scale(200.0);
-    return base + bonus;
-  }
-
-  static double _critMultiplier(CombatState state) {
-    if (state.activePath != PathId.rogue) return kBaseCritMult;
-    return kBaseCritMult + 0.15 * state.activePathProgress.statLevel;
-  }
-
-  static double _sustainedAps(CombatState state) {
-    var aps = kBaseAps;
-    if (state.activePath == PathId.rogue) {
-      aps *= _rogueBaseApsMult;
-    } else if (state.activePath == PathId.cook) {
+  static double _liveAps(
+    CombatState state, {
+    required double baseSummaryAps,
+    required double bossElapsedAtTickStart,
+  }) {
+    var aps = baseSummaryAps;
+    if (state.activePath == PathId.cook) {
       final perHit = _cookRampPerHit * (1 + state.activePathProgress.statLevel);
       final rampBonus = math.min(_cookRampCap, state.cookRampStacks * perHit);
       aps *= 1.0 + rampBonus;
     }
-    return aps;
-  }
-
-  static double _liveAps(
-    CombatState state, {
-    required double bossElapsedAtTickStart,
-  }) {
-    var aps = _sustainedAps(state);
     if (state.isBossEncounter &&
         bossElapsedAtTickStart < _cookSurgeDuration &&
         state.equippedUltimates.contains(PathId.cook)) {
@@ -679,9 +1043,13 @@ class CombatEngine {
   static bool _defaultCritRoll(double chance, int tick, int hit, int floor) {
     if (chance <= 0.0) return false;
     if (chance >= 1.0) return true;
+    return _deterministicRoll(tick, hit, floor) < chance;
+  }
+
+  static double _deterministicRoll(int tick, int hit, int floor) {
     var x = (tick * 0x9E3779B1) ^ (hit * 0x85EBCA6B) ^ (floor * 0xC2B2AE35);
     x = ((x ^ (x >> 16)) * 0x45D9F3B) & 0x7FFFFFFF;
     x = (x ^ (x >> 16)) & 0x7FFFFFFF;
-    return (x / 0x80000000) < chance;
+    return x / 0x80000000;
   }
 }

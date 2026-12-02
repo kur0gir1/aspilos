@@ -482,11 +482,11 @@ void main() {
         equippedArtifacts: equipped,
         masteredCount: 4,
         activePath: PathId.warrior,
-        activePathStatLevel: 0, // +8 flat strike
+        activePathStatLevel: 0,
       );
 
-      // Base 15 + Gold 20 + Warrior Lv0 (8) + Weapon (+100 * 1.8 = 180) = 223
-      expect(summary.totalFlatStrike.toDouble(), closeTo(223.0, 1e-6));
+      // Base 15 + Gold 20 + Warrior Lv0 (0) + Weapon (+100 * 1.8 = 180) = 215
+      expect(summary.totalFlatStrike.toDouble(), closeTo(215.0, 1e-6));
       // Inkstone 40% + Warrior 2pc 25% + Prismatic Surge Rainbow(M=4 -> 95%) = 1.60
       expect(summary.strikePercentBonus, closeTo(1.60, 1e-6));
       // Base 1.0 + Gold 0.10 + Seal 0.20 = 1.30
@@ -514,5 +514,31 @@ void main() {
       expect(summary.activeSetBonuses.first.hasFourPiece, isTrue);
       expect(summary.effectiveDps > BigNum.zero, isTrue);
     });
+
+    test(
+      'applies permanent Path level-up base stat growth across all stats',
+      () {
+        final baseline = PlayerStatSummary.compute(totalPathLevelUps: 0);
+        final leveled = PlayerStatSummary.compute(totalPathLevelUps: 10);
+
+        expect(leveled.totalPathLevelUps, 10);
+        expect(leveled.pathLevelUpStrikeBonus, closeTo(30.0, 1e-9));
+        expect(leveled.pathLevelUpApsBonus, closeTo(0.05, 1e-9));
+        expect(leveled.pathLevelUpCritChanceBonus, closeTo(0.005, 1e-9));
+        expect(leveled.pathLevelUpCritMultBonus, closeTo(0.10, 1e-9));
+        expect(
+          leveled.totalFlatStrike.toDouble() -
+              baseline.totalFlatStrike.toDouble(),
+          closeTo(30.0, 1e-9),
+        );
+        expect(leveled.attackSpeed - baseline.attackSpeed, closeTo(0.05, 1e-9));
+        expect(leveled.critChance - baseline.critChance, closeTo(0.005, 1e-9));
+        expect(
+          leveled.critMultiplier - baseline.critMultiplier,
+          closeTo(0.10, 1e-9),
+        );
+        expect(leveled.effectiveDps > baseline.effectiveDps, isTrue);
+      },
+    );
   });
 }

@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../domain/currencies.dart';
 import '../domain/path_id.dart';
 import 'tables.dart';
 
@@ -17,6 +18,9 @@ part 'app_database.g.dart';
     InventoryMaterials,
     DisciplineSockets,
     EquippedStrokes,
+    ArtifactItems,
+    BaseStatUpgrades,
+    BossShrineUpgrades,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -33,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -41,10 +45,26 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
       await seedInitialData();
     },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(playerProfiles, playerProfiles.goldMantissa);
+        await m.addColumn(playerProfiles, playerProfiles.goldExponent);
+        await m.addColumn(playerProfiles, playerProfiles.inkDustMantissa);
+        await m.addColumn(playerProfiles, playerProfiles.inkDustExponent);
+        await m.addColumn(playerProfiles, playerProfiles.bossSeals);
+        await m.addColumn(playerProfiles, playerProfiles.reforgeStones);
+        await m.addColumn(playerProfiles, playerProfiles.autoSalvageRarity);
+        await m.addColumn(playerProfiles, playerProfiles.tutorialCompleted);
+        await m.createTable(artifactItems);
+        await m.createTable(baseStatUpgrades);
+        await m.createTable(bossShrineUpgrades);
+        await seedInitialData();
+      }
+    },
   );
 
   /// Idempotently seeds the default profile, 6 Paths, 6 Materials, 5 Sockets,
-  /// and 6 Signature Brush stroke layers.
+  /// 6 Signature Brush stroke layers, 5 Base Stat upgrades, and 5 Boss Shrines.
   Future<void> seedInitialData({int? nowEpochMs}) async {
     final ts = nowEpochMs ?? DateTime.now().toUtc().millisecondsSinceEpoch;
     await transaction(() async {
@@ -78,6 +98,20 @@ class AppDatabase extends _$AppDatabase {
           mode: InsertMode.insertOrIgnore,
         );
       }
+
+      for (final stat in BaseStatType.values) {
+        await into(baseStatUpgrades).insert(
+          BaseStatUpgradesCompanion.insert(statId: stat.id),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+
+      for (final shrine in ShrineType.values) {
+        await into(bossShrineUpgrades).insert(
+          BossShrineUpgradesCompanion.insert(shrineId: shrine.id),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
     });
   }
 
@@ -107,5 +141,23 @@ class AppDatabase extends _$AppDatabase {
     return (select(
       equippedStrokes,
     )..orderBy([(t) => OrderingTerm.asc(t.strokeId)])).get();
+  }
+
+  Future<List<ArtifactRecord>> getAllArtifactRows() {
+    return (select(
+      artifactItems,
+    )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
+  }
+
+  Future<List<BaseStatUpgrade>> getAllBaseStats() {
+    return (select(
+      baseStatUpgrades,
+    )..orderBy([(t) => OrderingTerm.asc(t.statId)])).get();
+  }
+
+  Future<List<BossShrineUpgrade>> getAllShrines() {
+    return (select(
+      bossShrineUpgrades,
+    )..orderBy([(t) => OrderingTerm.asc(t.shrineId)])).get();
   }
 }

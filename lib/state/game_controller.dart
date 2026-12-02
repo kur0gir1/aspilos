@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart' show Value;
@@ -6,9 +7,11 @@ import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/app_database.dart';
+import '../domain/artifact.dart';
 import '../domain/bignum.dart';
 import '../domain/combat_engine.dart';
 import '../domain/combat_state.dart';
+import '../domain/currencies.dart';
 import '../domain/formulas.dart';
 import '../domain/offline_projection.dart';
 import '../domain/path_id.dart';
@@ -30,6 +33,9 @@ final appDatabaseProvider = Provider<AppDatabase>(
 );
 
 final autoStartSimulationProvider = Provider<bool>((ref) => true);
+
+/// Tests can override this to `true` to skip the splash loading transition.
+final skipLoadingScreenProvider = Provider<bool>((ref) => false);
 
 class GameUiState {
   const GameUiState({
@@ -101,7 +107,6 @@ class GameController extends Notifier<GameUiState> {
     if (_disposed) return;
 
     final now = nowEpochMs ?? DateTime.now().toUtc().millisecondsSinceEpoch;
-
     final applied = _applyOfflineProjection(
       hydrated.combat,
       nowEpochMs: now,
@@ -199,6 +204,14 @@ class GameController extends Notifier<GameUiState> {
           reduceFlash: Value(combat.reduceFlash),
           hapticsEnabled: Value(combat.hapticsEnabled),
           themeMode: Value(combat.themeMode),
+          goldMantissa: Value(combat.gold.mantissa),
+          goldExponent: Value(combat.gold.exponent),
+          inkDustMantissa: Value(combat.inkDust.mantissa),
+          inkDustExponent: Value(combat.inkDust.exponent),
+          bossSeals: Value(combat.bossSeals),
+          reforgeStones: Value(combat.reforgeStones),
+          autoSalvageRarity: Value(combat.autoSalvageRarity),
+          tutorialCompleted: Value(combat.tutorialCompleted),
         ),
       );
 
@@ -250,6 +263,56 @@ class GameController extends Notifier<GameUiState> {
                 sourcePathId: st.sourcePath.id,
                 drawOrder: st.drawOrder,
                 isVisible: Value(st.isVisible),
+              ),
+            );
+      }
+
+      for (final entry in combat.baseStatLevels.entries) {
+        await db
+            .into(db.baseStatUpgrades)
+            .insertOnConflictUpdate(
+              BaseStatUpgradesCompanion.insert(
+                statId: entry.key.id,
+                level: Value(entry.value),
+              ),
+            );
+      }
+
+      for (final entry in combat.shrineLevels.entries) {
+        await db
+            .into(db.bossShrineUpgrades)
+            .insertOnConflictUpdate(
+              BossShrineUpgradesCompanion.insert(
+                shrineId: entry.key.id,
+                level: Value(entry.value),
+              ),
+            );
+      }
+
+      await db.delete(db.artifactItems).go();
+      final allArtifacts = <ArtifactItem>[
+        ...combat.equippedArtifacts.values.whereType<ArtifactItem>(),
+        ...combat.artifactBag,
+      ];
+      for (final art in allArtifacts) {
+        await db
+            .into(db.artifactItems)
+            .insert(
+              ArtifactItemsCompanion.insert(
+                id: art.id,
+                setPathId: art.setPath.id,
+                slotId: art.slot.id,
+                rarityId: art.rarity.id,
+                itemFloor: art.itemFloor,
+                enhanceLevel: Value(art.enhanceLevel),
+                isLocked: Value(art.isLocked),
+                equippedSlotId: Value(art.equippedSlot?.id),
+                mainStatType: art.mainStat.type.id,
+                mainStatValue: art.mainStat.value,
+                substatsJson: jsonEncode(
+                  art.substats.map((s) => s.toJson()).toList(growable: false),
+                ),
+                uniqueEffectId: Value(art.uniqueEffect?.id),
               ),
             );
       }
@@ -309,6 +372,78 @@ class GameController extends Notifier<GameUiState> {
 
   void upgradeActiveStat(StatBuyMode mode) {
     final next = CombatEngine.upgradeActiveStat(state.combat, mode);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void upgradeBaseStat(BaseStatType stat) {
+    final next = CombatEngine.upgradeBaseStat(state.combat, stat);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void upgradeShrine(ShrineType shrine) {
+    final next = CombatEngine.upgradeShrine(state.combat, shrine);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void equipArtifact(String artifactId) {
+    final next = CombatEngine.equipArtifact(state.combat, artifactId);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void unequipArtifact(ArtifactSlot slot) {
+    final next = CombatEngine.unequipArtifact(state.combat, slot);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void enhanceArtifact(String artifactId) {
+    final next = CombatEngine.enhanceArtifact(state.combat, artifactId);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void reforgeArtifact(String artifactId) {
+    final next = CombatEngine.reforgeArtifact(state.combat, artifactId);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void toggleArtifactLock(String artifactId) {
+    final next = CombatEngine.toggleArtifactLock(state.combat, artifactId);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void salvageArtifact(String artifactId) {
+    final next = CombatEngine.salvageArtifact(state.combat, artifactId);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void salvageAllUnlocked() {
+    final next = CombatEngine.salvageAllUnlocked(state.combat);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void setAutoSalvageRarity(int tierIndex) {
+    final next = CombatEngine.setAutoSalvageRarity(state.combat, tierIndex);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void grantTutorialStarterArtifact() {
+    final next = CombatEngine.grantTutorialStarterArtifact(state.combat);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void completeTutorial() {
+    final next = CombatEngine.completeTutorial(state.combat);
     if (identical(next, state.combat)) return;
     _commitPlayerAction(next);
   }
@@ -466,6 +601,9 @@ class GameController extends Notifier<GameUiState> {
     final materialRows = await db.getAllMaterials();
     final socketRows = await db.getAllSockets();
     final strokeRows = await db.getAllStrokes();
+    final baseStatRows = await db.getAllBaseStats();
+    final shrineRows = await db.getAllShrines();
+    final artifactRows = await db.getAllArtifactRows();
 
     final paths = <PathId, PathProgressState>{
       for (final p in PathId.values)
@@ -528,9 +666,80 @@ class GameController extends Notifier<GameUiState> {
       );
     }
 
+    final baseStats = <BaseStatType, int>{
+      for (final s in BaseStatType.values) s: 0,
+    };
+    for (final row in baseStatRows) {
+      final stat = baseStatTypeFromString(row.statId);
+      if (stat != null) {
+        baseStats[stat] = math.max(0, row.level);
+      }
+    }
+
+    final shrines = <ShrineType, int>{for (final s in ShrineType.values) s: 0};
+    for (final row in shrineRows) {
+      final shrine = shrineTypeFromString(row.shrineId);
+      if (shrine != null) {
+        shrines[shrine] = row.level.clamp(0, shrine.maxLevel);
+      }
+    }
+
+    final equipped = <ArtifactSlot, ArtifactItem?>{
+      for (final slot in ArtifactSlot.values) slot: null,
+    };
+    final bag = <ArtifactItem>[];
+    for (final row in artifactRows) {
+      final parsedSubstats = <ArtifactStatRoll>[];
+      try {
+        final decoded = jsonDecode(row.substatsJson);
+        if (decoded is List) {
+          for (final entry in decoded) {
+            if (entry is Map) {
+              parsedSubstats.add(
+                ArtifactStatRoll.fromJson(Map<String, dynamic>.from(entry)),
+              );
+            }
+          }
+        }
+      } on FormatException catch (_) {
+        // Ignore malformed historical substat JSON safely.
+      }
+      final equippedSlot = artifactSlotFromString(row.equippedSlotId);
+      final item = ArtifactItem(
+        id: row.id,
+        setPath: pathIdFromString(row.setPathId) ?? PathId.warrior,
+        slot: artifactSlotFromString(row.slotId) ?? ArtifactSlot.weapon,
+        rarity: artifactRarityFromString(row.rarityId) ?? ArtifactRarity.red,
+        itemFloor: math.max(1, row.itemFloor),
+        enhanceLevel: row.enhanceLevel.clamp(0, kMaxArtifactEnhanceLevel),
+        isLocked: row.isLocked,
+        equippedSlot: equippedSlot,
+        mainStat: ArtifactStatRoll(
+          type:
+              artifactStatTypeFromString(row.mainStatType) ??
+              ArtifactStatType.flatStrike,
+          value: math.max(0.0, row.mainStatValue),
+        ),
+        substats: List<ArtifactStatRoll>.unmodifiable(parsedSubstats),
+        uniqueEffect: uniqueEffectIdFromString(row.uniqueEffectId),
+      );
+      if (equippedSlot != null && equipped[equippedSlot] == null) {
+        equipped[equippedSlot] = item;
+      } else {
+        bag.add(item);
+      }
+    }
+
     final activePath = pathIdFromString(profile.activePathId) ?? PathId.warrior;
     final currentFloor = math.max(1, profile.currentFloor);
     final highestFloor = math.max(currentFloor, profile.highestFloor);
+    final gold =
+        BigNum.tryFromParts(profile.goldMantissa, profile.goldExponent) ??
+        BigNum.zero;
+    final inkDust =
+        BigNum.tryFromParts(profile.inkDustMantissa, profile.inkDustExponent) ??
+        BigNum.zero;
+
     final baseState = CombatState.initial(nowEpochMs: profile.lastEpochMs)
         .copyWith(
           currentFloor: currentFloor,
@@ -548,6 +757,18 @@ class GameController extends Notifier<GameUiState> {
           themeMode: _kAllowedThemeModes.contains(profile.themeMode)
               ? profile.themeMode
               : 'light',
+          gold: gold,
+          inkDust: inkDust,
+          bossSeals: math.max(0, profile.bossSeals),
+          reforgeStones: math.max(0, profile.reforgeStones),
+          autoSalvageRarity: profile.autoSalvageRarity.clamp(-1, 9),
+          tutorialCompleted: profile.tutorialCompleted,
+          baseStatLevels: Map<BaseStatType, int>.unmodifiable(baseStats),
+          shrineLevels: Map<ShrineType, int>.unmodifiable(shrines),
+          equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
+            equipped,
+          ),
+          artifactBag: List<ArtifactItem>.unmodifiable(bag),
         );
 
     final cachedDps = BigNum.tryFromParts(
@@ -576,6 +797,7 @@ class GameController extends Notifier<GameUiState> {
     BigNum? dpsCachedOverride,
     required List<String> existingAnomalies,
   }) {
+    final summaryStats = combat.statSummary;
     final dps = dpsCachedOverride ?? CombatEngine.estimateEffectiveDps(combat);
     final activeProgress = combat.activePathProgress;
     final result = OfflineProjectionService.project(
@@ -592,7 +814,10 @@ class GameController extends Notifier<GameUiState> {
         activePathMastered: activeProgress.isMastered,
         equippedUltimates: combat.equippedUltimates,
         armorShred: combat.armorShred,
-        materialMultiplier: combat.materialMultiplier,
+        materialMultiplier: summaryStats.materialMultiplier,
+        goldMultiplier: summaryStats.goldMultiplier,
+        bossTimerSeconds: summaryStats.bossTimerSeconds,
+        offlineCapSeconds: summaryStats.offlineCapSeconds,
       ),
     );
 
@@ -657,6 +882,7 @@ class GameController extends Notifier<GameUiState> {
         floorKills: result.newFloorKills,
         autoAdvance: result.newAutoAdvance,
         lastEpochMs: nowEpochMs,
+        gold: combat.gold + result.gainedGold,
         paths: Map<PathId, PathProgressState>.unmodifiable(updatedPaths),
         materials: Map<String, BigNum>.unmodifiable(updatedMaterials),
       ),

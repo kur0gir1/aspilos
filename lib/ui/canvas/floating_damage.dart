@@ -2,64 +2,10 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/floating_damage_number.dart';
 import '../../theme/aspilos_colors.dart';
 
-/// Immutable floating combat damage number rendered above the enemy on canvas.
-@immutable
-class FloatingDamageNumber {
-  const FloatingDamageNumber({
-    required this.id,
-    required this.text,
-    this.isCrit = false,
-    this.isDot = false,
-    this.isExecute = false,
-    this.ageSeconds = 0.0,
-    this.horizontalJitter = 0.0,
-  });
-
-  /// Maximum lifetime before a floating damage number fades out completely.
-  static const double maxLifetimeSeconds = 0.70;
-
-  final int id;
-  final String text;
-  final bool isCrit;
-  final bool isDot;
-  final bool isExecute;
-
-  /// Age in seconds (`0.0` .. `0.70`).
-  final double ageSeconds;
-
-  /// Normalized horizontal spread around enemy center (`-1.0` .. `+1.0`).
-  final double horizontalJitter;
-
-  /// Smooth fade-out opacity over [maxLifetimeSeconds].
-  double get opacity =>
-      (1.0 - (ageSeconds / maxLifetimeSeconds)).clamp(0.0, 1.0);
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    return other is FloatingDamageNumber &&
-        other.id == id &&
-        other.text == text &&
-        other.isCrit == isCrit &&
-        other.isDot == isDot &&
-        other.isExecute == isExecute &&
-        other.ageSeconds == ageSeconds &&
-        other.horizontalJitter == horizontalJitter;
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    text,
-    isCrit,
-    isDot,
-    isExecute,
-    ageSeconds,
-    horizontalJitter,
-  );
-}
+export '../../domain/floating_damage_number.dart';
 
 /// Paints floating `JetBrainsMono` combat damage numbers above [enemyAnchor].
 void paintFloatingDamages(

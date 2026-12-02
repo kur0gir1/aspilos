@@ -1,9 +1,11 @@
 import 'dart:ui' show AppLifecycleState;
 
 import 'package:aspilos/data/app_database.dart';
+import 'package:aspilos/domain/artifact.dart';
 import 'package:aspilos/domain/bignum.dart';
 import 'package:aspilos/domain/combat_engine.dart';
 import 'package:aspilos/domain/combat_state.dart';
+import 'package:aspilos/domain/currencies.dart';
 import 'package:aspilos/domain/formulas.dart';
 import 'package:aspilos/domain/path_catalog.dart';
 import 'package:aspilos/domain/path_id.dart';
@@ -542,10 +544,11 @@ void main() {
       final res6s = CombatEngine.tick(dotAt6s, critRoll: (_) => false).state;
       final dmg6s = (hpBefore6s - res6s.enemyCurrentHp).toDouble();
 
-      // Resonance M=1 -> 1.25x. Non-Mage burn = 10% of 15 * 1.25 = 1.875.
-      // At t=2.0s: 1.875 * (1 + 5.0) = 11.25. At t=6.0s: 1.875 * (1 + 15.0) = 30.0.
-      expect(dmg2s, closeTo(1.875 * 6.0, 1e-4));
-      expect(dmg6s, closeTo(1.875 * 16.0, 1e-4));
+      // Lv.100 Mage grants 99 level-ups -> flatStrike = 15 + 99*3 = 312.
+      // Resonance M=1 -> 1.25x. Non-Mage burn = 10% of 312 * 1.25 = 39.0.
+      // At t=2.0s: 39.0 * (1 + 5.0) = 234.0. At t=6.0s: 39.0 * (1 + 15.0) = 624.0.
+      expect(dmg2s, closeTo(39.0 * 6.0, 1e-4));
+      expect(dmg6s, closeTo(39.0 * 16.0, 1e-4));
       expect(dmg6s, greaterThan(dmg2s * 2.5));
 
       // Floor change resets floorCombatSeconds to 0.
@@ -575,16 +578,19 @@ void main() {
           enemyCurrentHp: BigNum.fromInt(100000),
         );
 
-        // Run 4 hits (80 ticks) with critRoll ALWAYS false -> zero crits.
-        final after4 = _runTicks(s, 80, critRoll: (_) => false);
+        // Run ticks until 4 hits land with critRoll ALWAYS false -> zero crits.
+        var after4 = s;
+        while (after4.hitCounter < 4) {
+          after4 = CombatEngine.tick(after4, critRoll: (_) => false).state;
+        }
         expect(after4.hitCounter, 4);
         expect(after4.lastCritTick, -1);
 
-        // 5th hit (next 20 ticks): guaranteed crit even with critRoll returning false!
+        // 5th hit: guaranteed crit even with critRoll returning false!
         final hpBefore5th = after4.enemyCurrentHp;
         var sawCrit = false;
         var cur = after4;
-        for (var i = 0; i < 20; i++) {
+        while (cur.hitCounter < 5) {
           final r = CombatEngine.tick(cur, critRoll: (_) => false);
           cur = r.state;
           if (r.didCrit) sawCrit = true;
@@ -592,9 +598,14 @@ void main() {
         expect(sawCrit, isTrue);
         expect(cur.hitCounter, 5);
 
-        // Damage = 15 * 1.25 (M=1 resonance) * 2.0 (base crit) * 4.0 (Flurry) = 150.0.
+        // Damage = 312 (15 + 99*3) * 1.25 (M=1 resonance) * 2.99 (2.0 + 99*0.01 crit) * 4.0 (Flurry)
+        final expected5th =
+            s.statSummary.totalFlatStrike.toDouble() *
+            s.statSummary.globalResonance.toDouble() *
+            s.statSummary.critMultiplier *
+            4.0;
         final dmg5th = (hpBefore5th - cur.enemyCurrentHp).toDouble();
-        expect(dmg5th, closeTo(15.0 * 1.25 * 2.0 * 4.0, 1e-4));
+        expect(dmg5th, closeTo(expected5th, 1e-4));
       },
     );
 
@@ -630,13 +641,14 @@ void main() {
       s = CombatEngine.equipSocket(s, 0, PathId.cook);
       s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
 
-      // First 12.0s (240 ticks): 1.0 * 1.75 APS * 12s = 21 hits.
+      // Lv.100 Cook grants 99 level-ups -> base APS = 1.0 + 99*0.005 = 1.495.
+      // First 12.0s (240 ticks): 1.495 * 1.75 APS * 12s = 31.395 -> 31 hits.
       final at12s = _runTicks(s, 240, critRoll: (_) => false);
-      expect(at12s.hitCounter, 21);
+      expect(at12s.hitCounter, 31);
 
-      // Next 12.0s (t=12..24s, 240 ticks): surge expired -> 1.0 APS * 12s = +12 hits (total 33).
+      // Next 12.0s (t=12..24s, 240 ticks): surge expired -> +18 hits (total 49).
       final at24s = _runTicks(at12s, 240, critRoll: (_) => false);
-      expect(at24s.hitCounter, 33);
+      expect(at24s.hitCounter, 49);
     });
 
     test('Blacksmith Ultimate (Masterwork Alloy): -20% upgrade cost & +35% global drops', () {
@@ -705,20 +717,23 @@ void main() {
       expect(afterKill.activePathProgress.exp, BigNum.zero);
       expect(afterKill.activeMaterialAmount > matBefore, isTrue);
 
-      // Global Resonance (1.25^M) stacks multiplicatively.
-      final res0 = CombatEngine.estimateEffectiveDps(
-        CombatState.initial(nowEpochMs: baseEpoch),
+      // Global Resonance (1.25^M) stacks multiplicatively alongside permanent Lv.100 growth.
+      final base0 = CombatState.initial(nowEpochMs: baseEpoch);
+      final mastered2 = _masterPath(
+        _masterPath(base0, PathId.warrior),
+        PathId.mage,
       );
-      final res2 = CombatEngine.estimateEffectiveDps(
-        _masterPath(
-          _masterPath(
-            CombatState.initial(nowEpochMs: baseEpoch),
-            PathId.warrior,
-          ),
-          PathId.mage,
+      expect(
+        mastered2.statSummary.globalResonance.ratioTo(
+          base0.statSummary.globalResonance,
         ),
+        closeTo(1.25 * 1.25, 1e-6),
       );
-      expect(res2.ratioTo(res0), closeTo(1.25 * 1.25, 1e-6));
+      expect(
+        CombatEngine.estimateEffectiveDps(mastered2) >
+            CombatEngine.estimateEffectiveDps(base0),
+        isTrue,
+      );
     });
 
     test('bulk stat upgrades support x1, x10, max, unaffordable no-op, and huge BigNum', () {
@@ -974,6 +989,118 @@ void main() {
         afterRollback.anomalyLog.any((a) => a.startsWith('clock_rollback:')),
         isTrue,
       );
+    });
+  });
+
+  group('v2.0 Economy, Artifacts, Level-Up Growth & Combat VFX', () {
+    test('Path level-up increases Base Strike, APS, Crit, and persists across switches', () {
+      var s = CombatState.initial(nowEpochMs: baseEpoch);
+      final initialSummary = s.statSummary;
+      final initialDps = CombatEngine.estimateEffectiveDps(s);
+
+      // Level Warrior from Lv. 1 -> Lv. 6 (+5 total level-ups)
+      final updatedPaths = Map<PathId, PathProgressState>.of(s.paths);
+      updatedPaths[PathId.warrior] = updatedPaths[PathId.warrior]!.copyWith(
+        level: 6,
+      );
+      s = s.copyWith(
+        paths: Map<PathId, PathProgressState>.unmodifiable(updatedPaths),
+      );
+
+      final boostedSummary = s.statSummary;
+      expect(boostedSummary.totalPathLevelUps, 5);
+      expect(
+        boostedSummary.totalFlatStrike.toDouble() -
+            initialSummary.totalFlatStrike.toDouble(),
+        closeTo(15.0, 1e-9),
+      );
+      expect(
+        boostedSummary.attackSpeed - initialSummary.attackSpeed,
+        closeTo(0.025, 1e-9),
+      );
+      expect(CombatEngine.estimateEffectiveDps(s) > initialDps, isTrue);
+
+      // Switch to Scribe -> earned Path level-up base stats remain intact!
+      s = CombatEngine.switchPath(s, PathId.scribe);
+      expect(s.statSummary.totalPathLevelUps, 5);
+      expect(
+        s.statSummary.totalFlatStrike.toDouble() -
+            initialSummary.totalFlatStrike.toDouble(),
+        closeTo(15.0, 1e-9),
+      );
+    });
+
+    test('emits floating damage numbers, red death fade, Gold, and Boss Seals on kills', () {
+      var s = _withStatLevel(
+        CombatState.initial(nowEpochMs: baseEpoch),
+        PathId.warrior,
+        200,
+      ).copyWith(currentFloor: 10, highestFloor: 10);
+      s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
+
+      // 1.0 APS -> 20 ticks delivers 1 hit and kills Floor 10 boss immediately
+      final tickRes = CombatEngine.tick(
+        _runTicks(s, 19, critRoll: (_) => false),
+        dtSeconds: 0.05,
+        nowEpochMs: baseEpoch + 1000,
+        critRoll: (_) => false,
+        dropRoll: () => 0.0, // force artifact drop
+      );
+
+      expect(tickRes.state.floatingDamages, isNotEmpty);
+      expect(tickRes.state.enemyDeathProgress, closeTo(0.01, 1e-9));
+      expect(tickRes.state.gold > BigNum.zero, isTrue);
+      expect(tickRes.state.bossSeals, 1);
+      expect(tickRes.droppedArtifact, isNotNull);
+      expect(tickRes.state.artifactBag, hasLength(1));
+
+      // Advance 6 more ticks (0.30s > 0.25s) -> death fade completes cleanly
+      final afterFade = _runTicks(tickRes.state, 6, critRoll: (_) => false);
+      expect(afterFade.enemyDeathProgress, 0.0);
+    });
+
+    test('equips, enhances, locks, auto-salvages, reforges, and upgrades Gold/Shrines', () {
+      var s = CombatState.initial(nowEpochMs: baseEpoch).copyWith(
+        gold: BigNum.fromInt(1000),
+        bossSeals: 10,
+        inkDust: BigNum.fromInt(500),
+        reforgeStones: 3,
+      );
+
+      // Gold Base Strike upgrade
+      s = CombatEngine.upgradeBaseStat(s, BaseStatType.strike);
+      expect(s.baseStatLevels[BaseStatType.strike], 1);
+      expect(s.gold < BigNum.fromInt(1000), isTrue);
+
+      // Boss Seal Shrine upgrade (+1s Boss Timer)
+      s = CombatEngine.upgradeShrine(s, ShrineType.bossTimer);
+      expect(s.shrineLevels[ShrineType.bossTimer], 1);
+      expect(s.statSummary.bossTimerSeconds, closeTo(31.0, 1e-9));
+
+      // Tutorial starter artifact equip + enhance + lock + salvage guard
+      s = CombatEngine.grantTutorialStarterArtifact(s);
+      expect(s.artifactBag, hasLength(1));
+      s = CombatEngine.equipArtifact(s, 'tutorial_starter_weapon');
+      expect(s.equippedArtifacts[ArtifactSlot.weapon], isNotNull);
+      expect(s.artifactBag, isEmpty);
+
+      s = CombatEngine.enhanceArtifact(s, 'tutorial_starter_weapon');
+      expect(s.equippedArtifacts[ArtifactSlot.weapon]!.enhanceLevel, 1);
+      s = CombatEngine.toggleArtifactLock(s, 'tutorial_starter_weapon');
+      expect(s.equippedArtifacts[ArtifactSlot.weapon]!.isLocked, isTrue);
+      s = CombatEngine.unequipArtifact(s, ArtifactSlot.weapon);
+      expect(s.artifactBag, hasLength(1));
+
+      // Locked item is protected from salvageAllUnlocked
+      s = CombatEngine.salvageAllUnlocked(s);
+      expect(s.artifactBag, hasLength(1));
+
+      // Unlock and salvage -> awards Ink Dust
+      final dustBefore = s.inkDust;
+      s = CombatEngine.toggleArtifactLock(s, 'tutorial_starter_weapon');
+      s = CombatEngine.salvageAllUnlocked(s);
+      expect(s.artifactBag, isEmpty);
+      expect(s.inkDust > dustBefore, isTrue);
     });
   });
 }

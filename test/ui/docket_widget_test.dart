@@ -14,59 +14,127 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  group('Docket UI & Sheets', () {
-    testWidgets('upgrades stat when affordable and switches Paths freely', (
-      WidgetTester tester,
-    ) async {
-      final db = AppDatabase.inMemory();
-      addTearDown(db.close);
-      await db.seedInitialData();
-      await (db.update(
-        db.inventoryMaterials,
-      )..where((t) => t.materialId.equals('iron_shavings'))).write(
-        const InventoryMaterialsCompanion(
-          amountMantissa: Value(5.0),
-          amountExponent: Value(1), // 50 Iron Shavings
-        ),
-      );
+  group('v2.0 Game HUD, Tutorial & Segregated Windows', () {
+    testWidgets(
+      'completes interactive 4-step tutorial and unlocks starter Red artifact',
+      (WidgetTester tester) async {
+        final db = AppDatabase.inMemory();
+        addTearDown(db.close);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            appDatabaseProvider.overrideWithValue(db),
-            autoStartSimulationProvider.overrideWithValue(false),
-          ],
-          child: const AspilosApp(),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              autoStartSimulationProvider.overrideWithValue(false),
+              skipLoadingScreenProvider.overrideWithValue(true),
+            ],
+            child: const AspilosApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      // Upgrade button should be affordable for 1x (cost 5)
-      final upgradeFinder = find.textContaining('UPGRADE FLAT PHYSICAL STRIKE');
-      expect(upgradeFinder, findsOneWidget);
-      await tester.tap(upgradeFinder);
-      await tester.pumpAndSettle();
+        expect(find.text('STEP 1/4: FIRST BRUSH STROKE'), findsOneWidget);
+        await tester.tap(find.text('NEXT: BASE STATS'));
+        await tester.pumpAndSettle();
 
-      // Switch to Mage via Path Mastery Ledger
-      final pathsBtn = find.text('PATHS');
-      await tester.ensureVisible(pathsBtn);
-      await tester.tap(pathsBtn);
-      await tester.pumpAndSettle();
-      expect(find.textContaining('PATH MASTERY LEDGER'), findsOneWidget);
+        expect(find.text('STEP 2/4: GOLD & CLASS SPECIALTY'), findsOneWidget);
+        await tester.tap(find.text('NEXT: EQUIPMENT'));
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('MAGE'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('MAGE'), findsWidgets);
+        expect(find.text('STEP 3/4: 5-PIECE CLASS ARTIFACTS'), findsOneWidget);
+        await tester.tap(find.text('CLAIM & EQUIP BLADE'));
+        await tester.pumpAndSettle();
 
-      // Toggle Auto-Advance -> Farming Floor
-      await tester.tap(find.text('AUTO-ADVANCE'));
-      await tester.pumpAndSettle();
-      expect(find.text('FARMING FLOOR'), findsOneWidget);
-      expect(find.text('[FARMING]'), findsOneWidget);
-    });
+        // Starter Red Weapon is now equipped in Gear window
+        expect(find.textContaining('[R1 RED] +0'), findsOneWidget);
+
+        expect(find.text('STEP 4/4: SEGREGATED WINDOWS'), findsOneWidget);
+        await tester.tap(find.text('BEGIN JOURNEY'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('STEP 4/4'), findsNothing);
+      },
+    );
 
     testWidgets(
-      'equips mastered Ultimate in unlocked socket and opens Wardrobe',
+      'navigates all 6 segregated windows and performs upgrades & Path switch',
+      (WidgetTester tester) async {
+        final db = AppDatabase.inMemory();
+        addTearDown(db.close);
+        await db.seedInitialData();
+        await (db.update(
+          db.playerProfiles,
+        )..where((t) => t.id.equals(1))).write(
+          const PlayerProfilesCompanion(
+            tutorialCompleted: Value(true),
+            goldMantissa: Value(5.0),
+            goldExponent: Value(2), // 500 Gold
+            bossSeals: Value(5),
+          ),
+        );
+        await (db.update(
+          db.inventoryMaterials,
+        )..where((t) => t.materialId.equals('iron_shavings'))).write(
+          const InventoryMaterialsCompanion(
+            amountMantissa: Value(5.0),
+            amountExponent: Value(1), // 50 Iron Shavings
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              autoStartSimulationProvider.overrideWithValue(false),
+              skipLoadingScreenProvider.overrideWithValue(true),
+            ],
+            child: const AspilosApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Upgrades window: spend material + Gold
+        final specBtn = find.textContaining('UPGRADE FLAT PHYSICAL STRIKE');
+        expect(specBtn, findsOneWidget);
+        await tester.tap(specBtn);
+        await tester.pumpAndSettle();
+
+        final goldBtn = find.text('10G').first;
+        await tester.ensureVisible(goldBtn);
+        await tester.tap(goldBtn);
+        await tester.pumpAndSettle();
+
+        // 2. Switch to Paths window and activate Mage
+        final pathsTab = find.text('PATHS');
+        await tester.ensureVisible(pathsTab);
+        await tester.tap(pathsTab);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('PATHS & MASTERY LEDGER'), findsOneWidget);
+
+        await tester.tap(find.text('MAGE'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('MAGE Lv.1'), findsOneWidget);
+
+        // 3. Open Player Stats window and verify breakdown sections
+        final statsTab = find.text('STATS');
+        await tester.ensureVisible(statsTab);
+        await tester.tap(statsTab);
+        await tester.pumpAndSettle();
+        expect(find.text('COMBAT TOTALS'), findsOneWidget);
+        expect(
+          find.textContaining('PERMANENT PATH LEVEL-UP GROWTH'),
+          findsOneWidget,
+        );
+
+        // 4. Toggle Auto -> Farming Floor
+        await tester.tap(find.text('AUTO'));
+        await tester.pumpAndSettle();
+        expect(find.text('FARMING'), findsOneWidget);
+        expect(find.text('[FARMING]'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'equips mastered Ultimate in Sockets window and opens Wardrobe & Settings',
       (WidgetTester tester) async {
         final db = AppDatabase.inMemory();
         addTearDown(db.close);
@@ -77,6 +145,7 @@ void main() {
           const PlayerProfilesCompanion(
             currentFloor: Value(100),
             highestFloor: Value(100),
+            tutorialCompleted: Value(true),
           ),
         );
         await (db.update(
@@ -88,49 +157,12 @@ void main() {
           ),
         );
 
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              appDatabaseProvider.overrideWithValue(db),
-              autoStartSimulationProvider.overrideWithValue(false),
-            ],
-            child: const AspilosApp(),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        // Socket 1 is unlocked at Floor 100 and shows EMPTY
-        final emptySocket = find.text('EMPTY');
-        expect(emptySocket, findsOneWidget);
-        await tester.ensureVisible(emptySocket);
-        await tester.tap(emptySocket);
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.textContaining("Executioner's Weight"));
-        await tester.pumpAndSettle();
-        expect(find.text('WAR'), findsOneWidget);
-
-        // Open Wardrobe and confirm Warrior brush layer is unlocked
-        final wardrobeBtn = find.text('WARDROBE');
-        await tester.ensureVisible(wardrobeBtn);
-        await tester.tap(wardrobeBtn);
-        await tester.pumpAndSettle();
-        expect(find.text('SIGNATURE BRUSH WARDROBE'), findsOneWidget);
-        expect(find.text('LAYER ORDER: 1'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'Settings sheet switches Dark polarity and checks GitHub Releases',
-      (WidgetTester tester) async {
-        final db = AppDatabase.inMemory();
-        addTearDown(db.close);
         final mockClient = MockClient(
           (_) async => http.Response(
             jsonEncode(<String, Object?>{
-              'tag_name': 'v1.2.0',
+              'tag_name': 'v2.0.0',
               'html_url':
-                  'https://github.com/kur0gir1/aspilos/releases/tag/v1.2.0',
+                  'https://github.com/kur0gir1/aspilos/releases/tag/v2.0.0',
               'assets': const <Object?>[],
             }),
             200,
@@ -147,6 +179,7 @@ void main() {
             overrides: [
               appDatabaseProvider.overrideWithValue(db),
               autoStartSimulationProvider.overrideWithValue(false),
+              skipLoadingScreenProvider.overrideWithValue(true),
               updateServiceProvider.overrideWithValue(updater),
             ],
             child: const AspilosApp(),
@@ -154,12 +187,30 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final settingsBtn = find.text('SETTINGS');
-        await tester.ensureVisible(settingsBtn);
-        await tester.tap(settingsBtn);
+        // Sockets window
+        final socketsTab = find.text('SOCKETS');
+        await tester.ensureVisible(socketsTab);
+        await tester.tap(socketsTab);
         await tester.pumpAndSettle();
 
-        // Switch to Dark theme polarity
+        await tester.tap(find.textContaining('SOCKET 1 [EMPTY'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.textContaining("Executioner's Weight"));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('EXECUTIONER'), findsOneWidget);
+
+        // Wardrobe window
+        final wardrobeTab = find.text('WARDROBE');
+        await tester.ensureVisible(wardrobeTab);
+        await tester.tap(wardrobeTab);
+        await tester.pumpAndSettle();
+        expect(find.text('SIGNATURE BRUSH WARDROBE'), findsOneWidget);
+        expect(find.text('LAYER ORDER: 1/6'), findsOneWidget);
+
+        // Settings gear icon on top right -> Dark polarity & GitHub Releases check
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+
         await tester.tap(find.text('DARK'));
         await tester.pumpAndSettle();
         final ctx = tester.element(find.text('DARK'));
@@ -168,13 +219,12 @@ void main() {
           const Color(0xFF111111),
         );
 
-        // Check for GitHub Release updates
         final checkBtn = find.text('CHECK FOR UPDATES');
         await tester.ensureVisible(checkBtn);
         await tester.tap(checkBtn);
         await tester.pumpAndSettle();
         expect(
-          find.textContaining('[UPDATE AVAILABLE] v1.2.0'),
+          find.textContaining('[UPDATE AVAILABLE] v2.0.0'),
           findsOneWidget,
         );
       },

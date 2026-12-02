@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets(
-    'boots ÁSPILOS parchment home screen with measured theme tokens',
+    'shows sumi-e loading screen then transitions into ÁSPILOS v2 game HUD',
     (WidgetTester tester) async {
       final db = AppDatabase.inMemory();
       addTearDown(db.close);
@@ -22,11 +22,20 @@ void main() {
           child: const AspilosApp(),
         ),
       );
+
+      // Initial frame shows Loading Screen
+      expect(find.text('PREPARING PARCHMENT & INK...'), findsOneWidget);
+
+      // Hydration completes -> transitions into AspilosHomeScreen
       await tester.pumpAndSettle();
 
-      expect(find.text('F1  •  0/10'), findsOneWidget);
-      expect(find.textContaining('WARRIOR'), findsOneWidget);
-      final context = tester.element(find.text('PATHS'));
+      expect(find.text('PREPARING PARCHMENT & INK...'), findsNothing);
+      expect(find.text('F1 • 0/10 • WARRIOR Lv.1'), findsOneWidget);
+      expect(find.text('UPGRADES'), findsOneWidget);
+      expect(find.text('GEAR'), findsOneWidget);
+      expect(find.text('STATS'), findsOneWidget);
+
+      final context = tester.element(find.text('UPGRADES'));
       final colors = Theme.of(context).extension<AspilosColors>();
       expect(colors, isNotNull);
       expect(colors!.canvasBg, const Color(0xFFF5F4F0));

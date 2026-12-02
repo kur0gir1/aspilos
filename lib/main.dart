@@ -5,6 +5,7 @@ import 'data/app_database.dart';
 import 'state/game_controller.dart';
 import 'theme/aspilos_theme.dart';
 import 'ui/home_screen.dart';
+import 'ui/screens/loading_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,13 +34,17 @@ class AspilosApp extends ConsumerWidget {
     final themeModeRaw = ref.watch(
       gameControllerProvider.select((s) => s.combat.themeMode),
     );
+    final skipLoading = ref.watch(skipLoadingScreenProvider);
+
     return MaterialApp(
       title: 'ÁSPILOS',
       debugShowCheckedModeBanner: false,
       theme: buildAspilosTheme(brightness: Brightness.light),
       darkTheme: buildAspilosTheme(brightness: Brightness.dark),
       themeMode: _resolveThemeMode(themeModeRaw),
-      home: const AspilosHomeScreen(),
+      home: skipLoading
+          ? const AspilosHomeScreen()
+          : const AspilosLoadingScreen(),
     );
   }
 }

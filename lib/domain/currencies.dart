@@ -6,6 +6,10 @@ import 'formulas.dart' as formulas;
 import 'path_id.dart';
 
 const double kBaseArtifactDropChance = 0.05;
+const double kPathLevelUpStrikeBonus = 3.0;
+const double kPathLevelUpApsBonus = 0.005;
+const double kPathLevelUpCritChanceBonus = 0.0005;
+const double kPathLevelUpCritMultBonus = 0.01;
 
 /// Universal base stats purchasable with Gold (`specs.md §5.10`).
 enum BaseStatType {
@@ -182,6 +186,11 @@ ShrineType? shrineTypeFromString(String? id) {
 /// Aggregated combat and economy stat snapshot combining all v2 progression layers.
 class PlayerStatSummary {
   const PlayerStatSummary({
+    required this.totalPathLevelUps,
+    required this.pathLevelUpStrikeBonus,
+    required this.pathLevelUpApsBonus,
+    required this.pathLevelUpCritChanceBonus,
+    required this.pathLevelUpCritMultBonus,
     required this.totalFlatStrike,
     required this.strikePercentBonus,
     required this.attackSpeed,
@@ -199,6 +208,11 @@ class PlayerStatSummary {
     required this.activeSetBonuses,
   });
 
+  final int totalPathLevelUps;
+  final double pathLevelUpStrikeBonus;
+  final double pathLevelUpApsBonus;
+  final double pathLevelUpCritChanceBonus;
+  final double pathLevelUpCritMultBonus;
   final BigNum totalFlatStrike;
   final double strikePercentBonus;
   final double attackSpeed;
@@ -215,10 +229,11 @@ class PlayerStatSummary {
   final BigNum effectiveDps;
   final List<ActiveSetBonus> activeSetBonuses;
 
-  /// Computes a full stat snapshot from Gold base upgrades, Boss Seal shrines,
-  /// equipped 5-piece class artifacts, active 2pc/4pc sets, unique effects,
-  /// Path Mastery count `M`, and active Path/Ultimates.
+  /// Computes a full stat snapshot from Path level-up growth, Gold base upgrades,
+  /// Boss Seal shrines, equipped 5-piece class artifacts, active 2pc/4pc sets,
+  /// unique effects, Path Mastery count `M`, and active Path/Ultimates.
   factory PlayerStatSummary.compute({
+    int totalPathLevelUps = 0,
     Map<BaseStatType, int> baseStatLevels = const <BaseStatType, int>{},
     Map<ShrineType, int> shrineLevels = const <ShrineType, int>{},
     Map<ArtifactSlot, ArtifactItem?> equippedArtifacts =
@@ -230,29 +245,41 @@ class PlayerStatSummary {
   }) {
     final safeM = masteredCount.clamp(0, PathId.values.length);
     final safePathStatLevel = math.max(0, activePathStatLevel);
+    final safeLevelUps = math.max(0, totalPathLevelUps);
+
+    final lvlUpStrike = safeLevelUps * kPathLevelUpStrikeBonus;
+    final lvlUpAps = safeLevelUps * kPathLevelUpApsBonus;
+    final lvlUpCritChance = safeLevelUps * kPathLevelUpCritChanceBonus;
+    final lvlUpCritMult = safeLevelUps * kPathLevelUpCritMultBonus;
 
     var flatStrike = BigNum.fromDouble(
       formulas.kBaseStrike +
+          lvlUpStrike +
           BaseStatType.strike.bonusAtLevel(
             baseStatLevels[BaseStatType.strike] ?? 0,
           ),
     );
-    if (activePath == PathId.warrior) {
+    if (activePath == PathId.warrior && safePathStatLevel > 0) {
       flatStrike =
-          flatStrike + BigNum.powBase(1.04, safePathStatLevel).scale(8.0);
+          flatStrike +
+          (BigNum.powBase(1.04, safePathStatLevel) - BigNum.one).scale(200.0);
     }
 
     var strikePercentBonus = 0.0;
-    var apsBonus = BaseStatType.attackSpeed.bonusAtLevel(
-      baseStatLevels[BaseStatType.attackSpeed] ?? 0,
-    );
+    var apsBonus =
+        lvlUpAps +
+        BaseStatType.attackSpeed.bonusAtLevel(
+          baseStatLevels[BaseStatType.attackSpeed] ?? 0,
+        );
     var critChanceRaw =
         formulas.kBaseCritChance +
+        lvlUpCritChance +
         BaseStatType.critChance.bonusAtLevel(
           baseStatLevels[BaseStatType.critChance] ?? 0,
         );
     var critMultiplierRaw =
         formulas.kBaseCritMult +
+        lvlUpCritMult +
         BaseStatType.critMultiplier.bonusAtLevel(
           baseStatLevels[BaseStatType.critMultiplier] ?? 0,
         );
@@ -439,6 +466,11 @@ class PlayerStatSummary {
     }
 
     return PlayerStatSummary(
+      totalPathLevelUps: safeLevelUps,
+      pathLevelUpStrikeBonus: lvlUpStrike,
+      pathLevelUpApsBonus: lvlUpAps,
+      pathLevelUpCritChanceBonus: lvlUpCritChance,
+      pathLevelUpCritMultBonus: lvlUpCritMult,
       totalFlatStrike: flatStrike,
       strikePercentBonus: strikePercentBonus,
       attackSpeed: attackSpeed,

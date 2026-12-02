@@ -67,6 +67,20 @@ BigNum floorMaterialDrop(
   return scaled < BigNum.one ? BigNum.one : scaled;
 }
 
+/// Gold dropped per kill on [floor]: $8 \times F^{1.05} \times \text{goldMult}$ ($5\times$ for bosses).
+BigNum goldDrop(int floor, {bool isBoss = false, double goldMultiplier = 1.0}) {
+  assert(floor >= 1, 'Floor must be >= 1');
+  final f = math.max(1, floor);
+  final safeMult = goldMultiplier.isFinite && goldMultiplier > 0.0
+      ? goldMultiplier
+      : 1.0;
+  final amount = BigNum.powBase(
+    f.toDouble(),
+    1.05,
+  ).scale((isBoss ? 40.0 : 8.0) * safeMult).floor();
+  return amount < BigNum.one ? BigNum.one : amount;
+}
+
 /// Material cost for stat upgrade level [statLevel]: $5 \times 1.12^N \times \text{costMultiplier}$.
 BigNum statUpgradeCost(int statLevel, {double costMultiplier = 1.0}) {
   assert(statLevel >= 0, 'statLevel must be >= 0');

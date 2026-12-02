@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
+import '../domain/artifact.dart';
 import '../domain/bignum.dart';
+import '../domain/currencies.dart';
 import '../domain/formulas.dart';
 import '../domain/path_id.dart';
 import 'app_database.dart';
@@ -19,10 +21,12 @@ class SaveImportException implements Exception {
 }
 
 /// Versioned, SHA-256 checksummed JSON export/import (`specs.md §4.3`, `docs/SECURITY.md §3.4`).
+///
+/// Exports `schemaVersion: 2` and supports backward-compatible `schemaVersion: 1` imports.
 class SavePortabilityService {
   const SavePortabilityService._();
 
-  static const int currentSchemaVersion = 1;
+  static const int currentSchemaVersion = 2;
   static const int maxImportBytes = 262144; // 256 KB
   static const Set<String> _allowedThemeModes = <String>{
     'light',
@@ -41,6 +45,9 @@ class SavePortabilityService {
       final materials = await db.getAllMaterials();
       final sockets = await db.getAllSockets();
       final strokes = await db.getAllStrokes();
+      final artifacts = await db.getAllArtifactRows();
+      final baseStats = await db.getAllBaseStats();
+      final shrines = await db.getAllShrines();
 
       return <String, Object?>{
         'profile': <String, Object?>{
@@ -59,6 +66,14 @@ class SavePortabilityService {
           'reduceFlash': profile.reduceFlash,
           'hapticsEnabled': profile.hapticsEnabled,
           'themeMode': profile.themeMode,
+          'goldMantissa': profile.goldMantissa,
+          'goldExponent': profile.goldExponent,
+          'inkDustMantissa': profile.inkDustMantissa,
+          'inkDustExponent': profile.inkDustExponent,
+          'bossSeals': profile.bossSeals,
+          'reforgeStones': profile.reforgeStones,
+          'autoSalvageRarity': profile.autoSalvageRarity,
+          'tutorialCompleted': profile.tutorialCompleted,
         },
         'paths': paths
             .map(
@@ -100,6 +115,35 @@ class SavePortabilityService {
               },
             )
             .toList(growable: false),
+        'artifacts': artifacts
+            .map(
+              (a) => <String, Object?>{
+                'id': a.id,
+                'setPathId': a.setPathId,
+                'slotId': a.slotId,
+                'rarityId': a.rarityId,
+                'itemFloor': a.itemFloor,
+                'enhanceLevel': a.enhanceLevel,
+                'isLocked': a.isLocked,
+                'equippedSlotId': a.equippedSlotId,
+                'mainStatType': a.mainStatType,
+                'mainStatValue': a.mainStatValue,
+                'substatsJson': a.substatsJson,
+                'uniqueEffectId': a.uniqueEffectId,
+              },
+            )
+            .toList(growable: false),
+        'baseStats': baseStats
+            .map((b) => <String, Object?>{'statId': b.statId, 'level': b.level})
+            .toList(growable: false),
+        'shrines': shrines
+            .map(
+              (sh) => <String, Object?>{
+                'shrineId': sh.shrineId,
+                'level': sh.level,
+              },
+            )
+            .toList(growable: false),
       };
     });
 
@@ -138,7 +182,8 @@ class SavePortabilityService {
     }
 
     final schemaVersion = decoded['schemaVersion'];
-    if (schemaVersion is! int || schemaVersion != currentSchemaVersion) {
+    if (schemaVersion is! int ||
+        (schemaVersion != 1 && schemaVersion != currentSchemaVersion)) {
       throw SaveImportException(
         'unsupported_schema',
         'Unsupported schemaVersion: $schemaVersion.',
@@ -175,7 +220,10 @@ class SavePortabilityService {
     final socketsList = _requireList(payload, 'sockets');
     final strokesList = _requireList(payload, 'strokes');
 
-    final profileCompanion = _validateProfile(profileMap);
+    final profileCompanion = _validateProfile(
+      profileMap,
+      isV2: schemaVersion >= 2,
+    );
     final highestFloor = profileCompanion.highestFloor.value;
 
     final pathResult = _validatePaths(pathsList);
@@ -187,11 +235,30 @@ class SavePortabilityService {
     );
     final strokeCompanions = _validateStrokes(strokesList);
 
+    final artifactCompanions = schemaVersion >= 2
+        ? _validateArtifacts(_requireList(payload, 'artifacts'))
+        : const <ArtifactItemsCompanion>[];
+    final baseStatCompanions = schemaVersion >= 2
+        ? _validateBaseStats(_requireList(payload, 'baseStats'))
+        : <BaseStatUpgradesCompanion>[
+            for (final stat in BaseStatType.values)
+              BaseStatUpgradesCompanion.insert(statId: stat.id),
+          ];
+    final shrineCompanions = schemaVersion >= 2
+        ? _validateShrines(_requireList(payload, 'shrines'))
+        : <BossShrineUpgradesCompanion>[
+            for (final shrine in ShrineType.values)
+              BossShrineUpgradesCompanion.insert(shrineId: shrine.id),
+          ];
+
     await db.transaction(() async {
       await db.delete(db.disciplineSockets).go();
       await db.delete(db.equippedStrokes).go();
       await db.delete(db.inventoryMaterials).go();
       await db.delete(db.pathMasteries).go();
+      await db.delete(db.artifactItems).go();
+      await db.delete(db.baseStatUpgrades).go();
+      await db.delete(db.bossShrineUpgrades).go();
       await db.delete(db.playerProfiles).go();
 
       await db.into(db.playerProfiles).insert(profileCompanion);
@@ -206,6 +273,15 @@ class SavePortabilityService {
       }
       for (final st in strokeCompanions) {
         await db.into(db.equippedStrokes).insert(st);
+      }
+      for (final a in artifactCompanions) {
+        await db.into(db.artifactItems).insert(a);
+      }
+      for (final b in baseStatCompanions) {
+        await db.into(db.baseStatUpgrades).insert(b);
+      }
+      for (final sh in shrineCompanions) {
+        await db.into(db.bossShrineUpgrades).insert(sh);
       }
     });
   }
@@ -228,7 +304,10 @@ class SavePortabilityService {
     return value;
   }
 
-  static PlayerProfilesCompanion _validateProfile(Map<String, dynamic> map) {
+  static PlayerProfilesCompanion _validateProfile(
+    Map<String, dynamic> map, {
+    required bool isV2,
+  }) {
     final activePathId = _requireString(map, 'activePathId');
     if (pathIdFromString(activePathId) == null) {
       throw SaveImportException(
@@ -282,6 +361,32 @@ class SavePortabilityService {
       );
     }
 
+    final gold = isV2
+        ? _requireBigNum(map, 'goldMantissa', 'goldExponent')
+        : BigNum.zero;
+    final inkDust = isV2
+        ? _requireBigNum(map, 'inkDustMantissa', 'inkDustExponent')
+        : BigNum.zero;
+    final bossSeals = isV2 ? _requireInt(map, 'bossSeals') : 0;
+    final reforgeStones = isV2 ? _requireInt(map, 'reforgeStones') : 0;
+    final autoSalvageRarity = isV2 ? _requireInt(map, 'autoSalvageRarity') : -1;
+    final tutorialCompleted = isV2
+        ? _requireBool(map, 'tutorialCompleted')
+        : false;
+
+    if (bossSeals < 0 || reforgeStones < 0) {
+      throw const SaveImportException(
+        'invalid_currency',
+        'bossSeals and reforgeStones must be >= 0.',
+      );
+    }
+    if (autoSalvageRarity < -1 || autoSalvageRarity > 9) {
+      throw const SaveImportException(
+        'invalid_auto_salvage',
+        'autoSalvageRarity must be in -1..9.',
+      );
+    }
+
     return PlayerProfilesCompanion.insert(
       id: const Value(1),
       currentFloor: Value(currentFloor),
@@ -298,6 +403,14 @@ class SavePortabilityService {
       reduceFlash: Value(_requireBool(map, 'reduceFlash')),
       hapticsEnabled: Value(_requireBool(map, 'hapticsEnabled')),
       themeMode: Value(themeMode),
+      goldMantissa: Value(gold.mantissa),
+      goldExponent: Value(gold.exponent),
+      inkDustMantissa: Value(inkDust.mantissa),
+      inkDustExponent: Value(inkDust.exponent),
+      bossSeals: Value(bossSeals),
+      reforgeStones: Value(reforgeStones),
+      autoSalvageRarity: Value(autoSalvageRarity),
+      tutorialCompleted: Value(tutorialCompleted),
     );
   }
 
@@ -528,6 +641,213 @@ class SavePortabilityService {
       );
     }
 
+    return companions;
+  }
+
+  static List<ArtifactItemsCompanion> _validateArtifacts(List<dynamic> list) {
+    if (list.length > kMaxArtifactBagCapacity + ArtifactSlot.values.length) {
+      throw const SaveImportException(
+        'invalid_artifact_count',
+        'Artifact count exceeds maximum allowed capacity.',
+      );
+    }
+
+    final seenIds = <String>{};
+    final seenEquippedSlots = <String>{};
+    final companions = <ArtifactItemsCompanion>[];
+
+    for (final item in list) {
+      if (item is! Map<String, dynamic>) {
+        throw const SaveImportException(
+          'invalid_artifact_entry',
+          'Each artifact entry must be an object.',
+        );
+      }
+      final id = _requireString(item, 'id');
+      if (id.isEmpty || !seenIds.add(id)) {
+        throw SaveImportException(
+          'invalid_artifact_id',
+          'Bad artifact id: $id',
+        );
+      }
+      final setPathId = _requireString(item, 'setPathId');
+      if (pathIdFromString(setPathId) == null) {
+        throw SaveImportException(
+          'invalid_path_id',
+          'Bad setPathId: $setPathId',
+        );
+      }
+      final slotId = _requireString(item, 'slotId');
+      if (artifactSlotFromString(slotId) == null) {
+        throw SaveImportException('invalid_slot_id', 'Bad slotId: $slotId');
+      }
+      final rarityId = _requireString(item, 'rarityId');
+      if (artifactRarityFromString(rarityId) == null) {
+        throw SaveImportException(
+          'invalid_rarity_id',
+          'Bad rarityId: $rarityId',
+        );
+      }
+      final itemFloor = _requireInt(item, 'itemFloor');
+      final enhanceLevel = _requireInt(item, 'enhanceLevel');
+      if (itemFloor < 1 ||
+          enhanceLevel < 0 ||
+          enhanceLevel > kMaxArtifactEnhanceLevel) {
+        throw const SaveImportException(
+          'invalid_artifact_bounds',
+          'Artifact floor/enhanceLevel out of bounds.',
+        );
+      }
+      final isLocked = _requireBool(item, 'isLocked');
+      final equippedSlotId = item['equippedSlotId'];
+      if (equippedSlotId != null) {
+        if (equippedSlotId is! String ||
+            equippedSlotId != slotId ||
+            !seenEquippedSlots.add(equippedSlotId)) {
+          throw SaveImportException(
+            'invalid_equipped_slot',
+            'Invalid or duplicate equippedSlotId: $equippedSlotId',
+          );
+        }
+      }
+      final mainStatType = _requireString(item, 'mainStatType');
+      if (artifactStatTypeFromString(mainStatType) == null) {
+        throw SaveImportException(
+          'invalid_stat_type',
+          'Bad mainStatType: $mainStatType',
+        );
+      }
+      final mainStatValue = _requireDouble(item, 'mainStatValue');
+      if (!mainStatValue.isFinite || mainStatValue < 0.0) {
+        throw const SaveImportException(
+          'invalid_stat_value',
+          'mainStatValue must be finite and >= 0.',
+        );
+      }
+      final substatsJson = _requireString(item, 'substatsJson');
+      try {
+        final decodedSubs = jsonDecode(substatsJson);
+        if (decodedSubs is! List) {
+          throw const SaveImportException(
+            'invalid_substats',
+            'substatsJson must encode a list.',
+          );
+        }
+      } on FormatException catch (_) {
+        throw const SaveImportException(
+          'invalid_substats',
+          'substatsJson is not valid JSON.',
+        );
+      }
+      final uniqueEffectId = item['uniqueEffectId'];
+      if (uniqueEffectId != null &&
+          (uniqueEffectId is! String ||
+              uniqueEffectIdFromString(uniqueEffectId) == null)) {
+        throw SaveImportException(
+          'invalid_unique_effect',
+          'Bad uniqueEffectId: $uniqueEffectId',
+        );
+      }
+
+      companions.add(
+        ArtifactItemsCompanion.insert(
+          id: id,
+          setPathId: setPathId,
+          slotId: slotId,
+          rarityId: rarityId,
+          itemFloor: itemFloor,
+          enhanceLevel: Value(enhanceLevel),
+          isLocked: Value(isLocked),
+          equippedSlotId: Value(equippedSlotId as String?),
+          mainStatType: mainStatType,
+          mainStatValue: mainStatValue,
+          substatsJson: substatsJson,
+          uniqueEffectId: Value(uniqueEffectId as String?),
+        ),
+      );
+    }
+
+    return companions;
+  }
+
+  static List<BaseStatUpgradesCompanion> _validateBaseStats(
+    List<dynamic> list,
+  ) {
+    if (list.length != BaseStatType.values.length) {
+      throw const SaveImportException(
+        'invalid_base_stats_count',
+        'baseStats must contain all 5 entries.',
+      );
+    }
+    final seen = <String>{};
+    final companions = <BaseStatUpgradesCompanion>[];
+    for (final item in list) {
+      if (item is! Map<String, dynamic>) {
+        throw const SaveImportException(
+          'invalid_base_stat_entry',
+          'Each baseStat entry must be an object.',
+        );
+      }
+      final statId = _requireString(item, 'statId');
+      final parsed = baseStatTypeFromString(statId);
+      if (parsed == null || !seen.add(statId)) {
+        throw SaveImportException('invalid_stat_id', 'Bad statId: $statId');
+      }
+      final level = _requireInt(item, 'level');
+      final cap = parsed.maxLevel;
+      if (level < 0 || (cap != null && level > cap)) {
+        throw SaveImportException(
+          'invalid_base_stat_level',
+          'BaseStat $statId level out of bounds: $level',
+        );
+      }
+      companions.add(
+        BaseStatUpgradesCompanion.insert(statId: statId, level: Value(level)),
+      );
+    }
+    return companions;
+  }
+
+  static List<BossShrineUpgradesCompanion> _validateShrines(
+    List<dynamic> list,
+  ) {
+    if (list.length != ShrineType.values.length) {
+      throw const SaveImportException(
+        'invalid_shrines_count',
+        'shrines must contain all 5 entries.',
+      );
+    }
+    final seen = <String>{};
+    final companions = <BossShrineUpgradesCompanion>[];
+    for (final item in list) {
+      if (item is! Map<String, dynamic>) {
+        throw const SaveImportException(
+          'invalid_shrine_entry',
+          'Each shrine entry must be an object.',
+        );
+      }
+      final shrineId = _requireString(item, 'shrineId');
+      final parsed = shrineTypeFromString(shrineId);
+      if (parsed == null || !seen.add(shrineId)) {
+        throw SaveImportException(
+          'invalid_shrine_id',
+          'Bad shrineId: $shrineId',
+        );
+      }
+      final level = _requireInt(item, 'level');
+      if (level < 0 || level > parsed.maxLevel) {
+        throw SaveImportException(
+          'invalid_shrine_level',
+          'Shrine $shrineId level out of bounds: $level',
+        );
+      }
+      companions.add(
+        BossShrineUpgradesCompanion.insert(
+          shrineId: shrineId,
+          level: Value(level),
+        ),
+      );
+    }
     return companions;
   }
 

@@ -50,8 +50,38 @@ void main() {
             autoAdvance: Value(false),
             activePathId: Value('mage'),
             reduceFlash: Value(true),
+            goldMantissa: Value(1.5),
+            goldExponent: Value(4),
+            bossSeals: Value(7),
+            reforgeStones: Value(2),
+            autoSalvageRarity: Value(3),
+            tutorialCompleted: Value(true),
           ),
         );
+        await (db.update(db.baseStatUpgrades)
+              ..where((t) => t.statId.equals('strike')))
+            .write(const BaseStatUpgradesCompanion(level: Value(5)));
+        await (db.update(db.bossShrineUpgrades)
+              ..where((t) => t.shrineId.equals('boss_timer')))
+            .write(const BossShrineUpgradesCompanion(level: Value(3)));
+        await db
+            .into(db.artifactItems)
+            .insert(
+              ArtifactItemsCompanion.insert(
+                id: 'art_export_test',
+                setPathId: 'warrior',
+                slotId: 'weapon',
+                rarityId: 'white',
+                itemFloor: 260,
+                enhanceLevel: const Value(4),
+                isLocked: const Value(true),
+                equippedSlotId: const Value('weapon'),
+                mainStatType: 'flat_strike',
+                mainStatValue: 120.0,
+                substatsJson: '[{"type":"strike_percent","value":12.0}]',
+                uniqueEffectId: const Value('prismatic_surge'),
+              ),
+            );
         await (db.update(
           db.pathMasteries,
         )..where((t) => t.pathId.equals('warrior'))).write(
@@ -111,6 +141,57 @@ void main() {
 
       final sockets = await db.getAllSockets();
       expect(sockets.first.equippedPathUltimate, 'warrior');
+
+      expect(profile.goldMantissa, 1.5);
+      expect(profile.goldExponent, 4);
+      expect(profile.bossSeals, 7);
+      expect(profile.reforgeStones, 2);
+      expect(profile.autoSalvageRarity, 3);
+      expect(profile.tutorialCompleted, isTrue);
+
+      final artifacts = await db.getAllArtifactRows();
+      expect(artifacts, hasLength(1));
+      expect(artifacts.first.rarityId, 'white');
+      expect(artifacts.first.uniqueEffectId, 'prismatic_surge');
+
+      final baseStats = await db.getAllBaseStats();
+      expect(baseStats.firstWhere((b) => b.statId == 'strike').level, 5);
+    });
+
+    test('accepts backward-compatible v1 JSON saves cleanly', () async {
+      final exportedV2 = jsonDecode(
+        await SavePortabilityService.exportSave(db),
+      ) as Map<String, dynamic>;
+      final payload = exportedV2['payload'] as Map<String, dynamic>;
+      payload.remove('artifacts');
+      payload.remove('baseStats');
+      payload.remove('shrines');
+      final prof = payload['profile'] as Map<String, dynamic>;
+      prof['currentFloor'] = 33;
+      prof['highestFloor'] = 33;
+      for (final k in [
+        'goldMantissa',
+        'goldExponent',
+        'inkDustMantissa',
+        'inkDustExponent',
+        'bossSeals',
+        'reforgeStones',
+        'autoSalvageRarity',
+        'tutorialCompleted',
+      ]) {
+        prof.remove(k);
+      }
+      exportedV2['schemaVersion'] = 1;
+
+      await SavePortabilityService.importSave(
+        db,
+        _recomputeSignedEnvelope(exportedV2),
+      );
+      final imported = await db.getProfile();
+      expect(imported.currentFloor, 33);
+      expect(imported.bossSeals, 0);
+      expect((await db.getAllBaseStats()).length, 5);
+      expect((await db.getAllShrines()).length, 5);
     });
 
     Future<void> expectImportRejected(String raw, String expectedCode) async {

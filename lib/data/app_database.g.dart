@@ -197,6 +197,105 @@ class $PlayerProfilesTable extends PlayerProfiles
     requiredDuringInsert: false,
     defaultValue: const Constant('light'),
   );
+  static const VerificationMeta _goldMantissaMeta = const VerificationMeta(
+    'goldMantissa',
+  );
+  @override
+  late final GeneratedColumn<double> goldMantissa = GeneratedColumn<double>(
+    'gold_mantissa',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0.0),
+  );
+  static const VerificationMeta _goldExponentMeta = const VerificationMeta(
+    'goldExponent',
+  );
+  @override
+  late final GeneratedColumn<int> goldExponent = GeneratedColumn<int>(
+    'gold_exponent',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _inkDustMantissaMeta = const VerificationMeta(
+    'inkDustMantissa',
+  );
+  @override
+  late final GeneratedColumn<double> inkDustMantissa = GeneratedColumn<double>(
+    'ink_dust_mantissa',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0.0),
+  );
+  static const VerificationMeta _inkDustExponentMeta = const VerificationMeta(
+    'inkDustExponent',
+  );
+  @override
+  late final GeneratedColumn<int> inkDustExponent = GeneratedColumn<int>(
+    'ink_dust_exponent',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _bossSealsMeta = const VerificationMeta(
+    'bossSeals',
+  );
+  @override
+  late final GeneratedColumn<int> bossSeals = GeneratedColumn<int>(
+    'boss_seals',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _reforgeStonesMeta = const VerificationMeta(
+    'reforgeStones',
+  );
+  @override
+  late final GeneratedColumn<int> reforgeStones = GeneratedColumn<int>(
+    'reforge_stones',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _autoSalvageRarityMeta = const VerificationMeta(
+    'autoSalvageRarity',
+  );
+  @override
+  late final GeneratedColumn<int> autoSalvageRarity = GeneratedColumn<int>(
+    'auto_salvage_rarity',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(-1),
+  );
+  static const VerificationMeta _tutorialCompletedMeta = const VerificationMeta(
+    'tutorialCompleted',
+  );
+  @override
+  late final GeneratedColumn<bool> tutorialCompleted = GeneratedColumn<bool>(
+    'tutorial_completed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("tutorial_completed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -214,6 +313,14 @@ class $PlayerProfilesTable extends PlayerProfiles
     reduceFlash,
     hapticsEnabled,
     themeMode,
+    goldMantissa,
+    goldExponent,
+    inkDustMantissa,
+    inkDustExponent,
+    bossSeals,
+    reforgeStones,
+    autoSalvageRarity,
+    tutorialCompleted,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -352,6 +459,75 @@ class $PlayerProfilesTable extends PlayerProfiles
         themeMode.isAcceptableOrUnknown(data['theme_mode']!, _themeModeMeta),
       );
     }
+    if (data.containsKey('gold_mantissa')) {
+      context.handle(
+        _goldMantissaMeta,
+        goldMantissa.isAcceptableOrUnknown(
+          data['gold_mantissa']!,
+          _goldMantissaMeta,
+        ),
+      );
+    }
+    if (data.containsKey('gold_exponent')) {
+      context.handle(
+        _goldExponentMeta,
+        goldExponent.isAcceptableOrUnknown(
+          data['gold_exponent']!,
+          _goldExponentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('ink_dust_mantissa')) {
+      context.handle(
+        _inkDustMantissaMeta,
+        inkDustMantissa.isAcceptableOrUnknown(
+          data['ink_dust_mantissa']!,
+          _inkDustMantissaMeta,
+        ),
+      );
+    }
+    if (data.containsKey('ink_dust_exponent')) {
+      context.handle(
+        _inkDustExponentMeta,
+        inkDustExponent.isAcceptableOrUnknown(
+          data['ink_dust_exponent']!,
+          _inkDustExponentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('boss_seals')) {
+      context.handle(
+        _bossSealsMeta,
+        bossSeals.isAcceptableOrUnknown(data['boss_seals']!, _bossSealsMeta),
+      );
+    }
+    if (data.containsKey('reforge_stones')) {
+      context.handle(
+        _reforgeStonesMeta,
+        reforgeStones.isAcceptableOrUnknown(
+          data['reforge_stones']!,
+          _reforgeStonesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('auto_salvage_rarity')) {
+      context.handle(
+        _autoSalvageRarityMeta,
+        autoSalvageRarity.isAcceptableOrUnknown(
+          data['auto_salvage_rarity']!,
+          _autoSalvageRarityMeta,
+        ),
+      );
+    }
+    if (data.containsKey('tutorial_completed')) {
+      context.handle(
+        _tutorialCompletedMeta,
+        tutorialCompleted.isAcceptableOrUnknown(
+          data['tutorial_completed']!,
+          _tutorialCompletedMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -421,6 +597,38 @@ class $PlayerProfilesTable extends PlayerProfiles
         DriftSqlType.string,
         data['${effectivePrefix}theme_mode'],
       )!,
+      goldMantissa: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}gold_mantissa'],
+      )!,
+      goldExponent: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}gold_exponent'],
+      )!,
+      inkDustMantissa: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}ink_dust_mantissa'],
+      )!,
+      inkDustExponent: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ink_dust_exponent'],
+      )!,
+      bossSeals: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}boss_seals'],
+      )!,
+      reforgeStones: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reforge_stones'],
+      )!,
+      autoSalvageRarity: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}auto_salvage_rarity'],
+      )!,
+      tutorialCompleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}tutorial_completed'],
+      )!,
     );
   }
 
@@ -446,6 +654,14 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
   final bool reduceFlash;
   final bool hapticsEnabled;
   final String themeMode;
+  final double goldMantissa;
+  final int goldExponent;
+  final double inkDustMantissa;
+  final int inkDustExponent;
+  final int bossSeals;
+  final int reforgeStones;
+  final int autoSalvageRarity;
+  final bool tutorialCompleted;
   const PlayerProfile({
     required this.id,
     required this.currentFloor,
@@ -462,6 +678,14 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     required this.reduceFlash,
     required this.hapticsEnabled,
     required this.themeMode,
+    required this.goldMantissa,
+    required this.goldExponent,
+    required this.inkDustMantissa,
+    required this.inkDustExponent,
+    required this.bossSeals,
+    required this.reforgeStones,
+    required this.autoSalvageRarity,
+    required this.tutorialCompleted,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -481,6 +705,14 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     map['reduce_flash'] = Variable<bool>(reduceFlash);
     map['haptics_enabled'] = Variable<bool>(hapticsEnabled);
     map['theme_mode'] = Variable<String>(themeMode);
+    map['gold_mantissa'] = Variable<double>(goldMantissa);
+    map['gold_exponent'] = Variable<int>(goldExponent);
+    map['ink_dust_mantissa'] = Variable<double>(inkDustMantissa);
+    map['ink_dust_exponent'] = Variable<int>(inkDustExponent);
+    map['boss_seals'] = Variable<int>(bossSeals);
+    map['reforge_stones'] = Variable<int>(reforgeStones);
+    map['auto_salvage_rarity'] = Variable<int>(autoSalvageRarity);
+    map['tutorial_completed'] = Variable<bool>(tutorialCompleted);
     return map;
   }
 
@@ -501,6 +733,14 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       reduceFlash: Value(reduceFlash),
       hapticsEnabled: Value(hapticsEnabled),
       themeMode: Value(themeMode),
+      goldMantissa: Value(goldMantissa),
+      goldExponent: Value(goldExponent),
+      inkDustMantissa: Value(inkDustMantissa),
+      inkDustExponent: Value(inkDustExponent),
+      bossSeals: Value(bossSeals),
+      reforgeStones: Value(reforgeStones),
+      autoSalvageRarity: Value(autoSalvageRarity),
+      tutorialCompleted: Value(tutorialCompleted),
     );
   }
 
@@ -525,6 +765,14 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       reduceFlash: serializer.fromJson<bool>(json['reduceFlash']),
       hapticsEnabled: serializer.fromJson<bool>(json['hapticsEnabled']),
       themeMode: serializer.fromJson<String>(json['themeMode']),
+      goldMantissa: serializer.fromJson<double>(json['goldMantissa']),
+      goldExponent: serializer.fromJson<int>(json['goldExponent']),
+      inkDustMantissa: serializer.fromJson<double>(json['inkDustMantissa']),
+      inkDustExponent: serializer.fromJson<int>(json['inkDustExponent']),
+      bossSeals: serializer.fromJson<int>(json['bossSeals']),
+      reforgeStones: serializer.fromJson<int>(json['reforgeStones']),
+      autoSalvageRarity: serializer.fromJson<int>(json['autoSalvageRarity']),
+      tutorialCompleted: serializer.fromJson<bool>(json['tutorialCompleted']),
     );
   }
   @override
@@ -546,6 +794,14 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       'reduceFlash': serializer.toJson<bool>(reduceFlash),
       'hapticsEnabled': serializer.toJson<bool>(hapticsEnabled),
       'themeMode': serializer.toJson<String>(themeMode),
+      'goldMantissa': serializer.toJson<double>(goldMantissa),
+      'goldExponent': serializer.toJson<int>(goldExponent),
+      'inkDustMantissa': serializer.toJson<double>(inkDustMantissa),
+      'inkDustExponent': serializer.toJson<int>(inkDustExponent),
+      'bossSeals': serializer.toJson<int>(bossSeals),
+      'reforgeStones': serializer.toJson<int>(reforgeStones),
+      'autoSalvageRarity': serializer.toJson<int>(autoSalvageRarity),
+      'tutorialCompleted': serializer.toJson<bool>(tutorialCompleted),
     };
   }
 
@@ -565,6 +821,14 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     bool? reduceFlash,
     bool? hapticsEnabled,
     String? themeMode,
+    double? goldMantissa,
+    int? goldExponent,
+    double? inkDustMantissa,
+    int? inkDustExponent,
+    int? bossSeals,
+    int? reforgeStones,
+    int? autoSalvageRarity,
+    bool? tutorialCompleted,
   }) => PlayerProfile(
     id: id ?? this.id,
     currentFloor: currentFloor ?? this.currentFloor,
@@ -581,6 +845,14 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     reduceFlash: reduceFlash ?? this.reduceFlash,
     hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
     themeMode: themeMode ?? this.themeMode,
+    goldMantissa: goldMantissa ?? this.goldMantissa,
+    goldExponent: goldExponent ?? this.goldExponent,
+    inkDustMantissa: inkDustMantissa ?? this.inkDustMantissa,
+    inkDustExponent: inkDustExponent ?? this.inkDustExponent,
+    bossSeals: bossSeals ?? this.bossSeals,
+    reforgeStones: reforgeStones ?? this.reforgeStones,
+    autoSalvageRarity: autoSalvageRarity ?? this.autoSalvageRarity,
+    tutorialCompleted: tutorialCompleted ?? this.tutorialCompleted,
   );
   PlayerProfile copyWithCompanion(PlayerProfilesCompanion data) {
     return PlayerProfile(
@@ -625,6 +897,28 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
           ? data.hapticsEnabled.value
           : this.hapticsEnabled,
       themeMode: data.themeMode.present ? data.themeMode.value : this.themeMode,
+      goldMantissa: data.goldMantissa.present
+          ? data.goldMantissa.value
+          : this.goldMantissa,
+      goldExponent: data.goldExponent.present
+          ? data.goldExponent.value
+          : this.goldExponent,
+      inkDustMantissa: data.inkDustMantissa.present
+          ? data.inkDustMantissa.value
+          : this.inkDustMantissa,
+      inkDustExponent: data.inkDustExponent.present
+          ? data.inkDustExponent.value
+          : this.inkDustExponent,
+      bossSeals: data.bossSeals.present ? data.bossSeals.value : this.bossSeals,
+      reforgeStones: data.reforgeStones.present
+          ? data.reforgeStones.value
+          : this.reforgeStones,
+      autoSalvageRarity: data.autoSalvageRarity.present
+          ? data.autoSalvageRarity.value
+          : this.autoSalvageRarity,
+      tutorialCompleted: data.tutorialCompleted.present
+          ? data.tutorialCompleted.value
+          : this.tutorialCompleted,
     );
   }
 
@@ -645,13 +939,21 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
           ..write('avgKillSeconds: $avgKillSeconds, ')
           ..write('reduceFlash: $reduceFlash, ')
           ..write('hapticsEnabled: $hapticsEnabled, ')
-          ..write('themeMode: $themeMode')
+          ..write('themeMode: $themeMode, ')
+          ..write('goldMantissa: $goldMantissa, ')
+          ..write('goldExponent: $goldExponent, ')
+          ..write('inkDustMantissa: $inkDustMantissa, ')
+          ..write('inkDustExponent: $inkDustExponent, ')
+          ..write('bossSeals: $bossSeals, ')
+          ..write('reforgeStones: $reforgeStones, ')
+          ..write('autoSalvageRarity: $autoSalvageRarity, ')
+          ..write('tutorialCompleted: $tutorialCompleted')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     currentFloor,
     highestFloor,
@@ -667,7 +969,15 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     reduceFlash,
     hapticsEnabled,
     themeMode,
-  );
+    goldMantissa,
+    goldExponent,
+    inkDustMantissa,
+    inkDustExponent,
+    bossSeals,
+    reforgeStones,
+    autoSalvageRarity,
+    tutorialCompleted,
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -686,7 +996,15 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
           other.avgKillSeconds == this.avgKillSeconds &&
           other.reduceFlash == this.reduceFlash &&
           other.hapticsEnabled == this.hapticsEnabled &&
-          other.themeMode == this.themeMode);
+          other.themeMode == this.themeMode &&
+          other.goldMantissa == this.goldMantissa &&
+          other.goldExponent == this.goldExponent &&
+          other.inkDustMantissa == this.inkDustMantissa &&
+          other.inkDustExponent == this.inkDustExponent &&
+          other.bossSeals == this.bossSeals &&
+          other.reforgeStones == this.reforgeStones &&
+          other.autoSalvageRarity == this.autoSalvageRarity &&
+          other.tutorialCompleted == this.tutorialCompleted);
 }
 
 class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
@@ -705,6 +1023,14 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
   final Value<bool> reduceFlash;
   final Value<bool> hapticsEnabled;
   final Value<String> themeMode;
+  final Value<double> goldMantissa;
+  final Value<int> goldExponent;
+  final Value<double> inkDustMantissa;
+  final Value<int> inkDustExponent;
+  final Value<int> bossSeals;
+  final Value<int> reforgeStones;
+  final Value<int> autoSalvageRarity;
+  final Value<bool> tutorialCompleted;
   const PlayerProfilesCompanion({
     this.id = const Value.absent(),
     this.currentFloor = const Value.absent(),
@@ -721,6 +1047,14 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     this.reduceFlash = const Value.absent(),
     this.hapticsEnabled = const Value.absent(),
     this.themeMode = const Value.absent(),
+    this.goldMantissa = const Value.absent(),
+    this.goldExponent = const Value.absent(),
+    this.inkDustMantissa = const Value.absent(),
+    this.inkDustExponent = const Value.absent(),
+    this.bossSeals = const Value.absent(),
+    this.reforgeStones = const Value.absent(),
+    this.autoSalvageRarity = const Value.absent(),
+    this.tutorialCompleted = const Value.absent(),
   });
   PlayerProfilesCompanion.insert({
     this.id = const Value.absent(),
@@ -738,6 +1072,14 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     this.reduceFlash = const Value.absent(),
     this.hapticsEnabled = const Value.absent(),
     this.themeMode = const Value.absent(),
+    this.goldMantissa = const Value.absent(),
+    this.goldExponent = const Value.absent(),
+    this.inkDustMantissa = const Value.absent(),
+    this.inkDustExponent = const Value.absent(),
+    this.bossSeals = const Value.absent(),
+    this.reforgeStones = const Value.absent(),
+    this.autoSalvageRarity = const Value.absent(),
+    this.tutorialCompleted = const Value.absent(),
   }) : lastEpochMs = Value(lastEpochMs);
   static Insertable<PlayerProfile> custom({
     Expression<int>? id,
@@ -755,6 +1097,14 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     Expression<bool>? reduceFlash,
     Expression<bool>? hapticsEnabled,
     Expression<String>? themeMode,
+    Expression<double>? goldMantissa,
+    Expression<int>? goldExponent,
+    Expression<double>? inkDustMantissa,
+    Expression<int>? inkDustExponent,
+    Expression<int>? bossSeals,
+    Expression<int>? reforgeStones,
+    Expression<int>? autoSalvageRarity,
+    Expression<bool>? tutorialCompleted,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -772,6 +1122,14 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
       if (reduceFlash != null) 'reduce_flash': reduceFlash,
       if (hapticsEnabled != null) 'haptics_enabled': hapticsEnabled,
       if (themeMode != null) 'theme_mode': themeMode,
+      if (goldMantissa != null) 'gold_mantissa': goldMantissa,
+      if (goldExponent != null) 'gold_exponent': goldExponent,
+      if (inkDustMantissa != null) 'ink_dust_mantissa': inkDustMantissa,
+      if (inkDustExponent != null) 'ink_dust_exponent': inkDustExponent,
+      if (bossSeals != null) 'boss_seals': bossSeals,
+      if (reforgeStones != null) 'reforge_stones': reforgeStones,
+      if (autoSalvageRarity != null) 'auto_salvage_rarity': autoSalvageRarity,
+      if (tutorialCompleted != null) 'tutorial_completed': tutorialCompleted,
     });
   }
 
@@ -791,6 +1149,14 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     Value<bool>? reduceFlash,
     Value<bool>? hapticsEnabled,
     Value<String>? themeMode,
+    Value<double>? goldMantissa,
+    Value<int>? goldExponent,
+    Value<double>? inkDustMantissa,
+    Value<int>? inkDustExponent,
+    Value<int>? bossSeals,
+    Value<int>? reforgeStones,
+    Value<int>? autoSalvageRarity,
+    Value<bool>? tutorialCompleted,
   }) {
     return PlayerProfilesCompanion(
       id: id ?? this.id,
@@ -808,6 +1174,14 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
       reduceFlash: reduceFlash ?? this.reduceFlash,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       themeMode: themeMode ?? this.themeMode,
+      goldMantissa: goldMantissa ?? this.goldMantissa,
+      goldExponent: goldExponent ?? this.goldExponent,
+      inkDustMantissa: inkDustMantissa ?? this.inkDustMantissa,
+      inkDustExponent: inkDustExponent ?? this.inkDustExponent,
+      bossSeals: bossSeals ?? this.bossSeals,
+      reforgeStones: reforgeStones ?? this.reforgeStones,
+      autoSalvageRarity: autoSalvageRarity ?? this.autoSalvageRarity,
+      tutorialCompleted: tutorialCompleted ?? this.tutorialCompleted,
     );
   }
 
@@ -859,6 +1233,30 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     if (themeMode.present) {
       map['theme_mode'] = Variable<String>(themeMode.value);
     }
+    if (goldMantissa.present) {
+      map['gold_mantissa'] = Variable<double>(goldMantissa.value);
+    }
+    if (goldExponent.present) {
+      map['gold_exponent'] = Variable<int>(goldExponent.value);
+    }
+    if (inkDustMantissa.present) {
+      map['ink_dust_mantissa'] = Variable<double>(inkDustMantissa.value);
+    }
+    if (inkDustExponent.present) {
+      map['ink_dust_exponent'] = Variable<int>(inkDustExponent.value);
+    }
+    if (bossSeals.present) {
+      map['boss_seals'] = Variable<int>(bossSeals.value);
+    }
+    if (reforgeStones.present) {
+      map['reforge_stones'] = Variable<int>(reforgeStones.value);
+    }
+    if (autoSalvageRarity.present) {
+      map['auto_salvage_rarity'] = Variable<int>(autoSalvageRarity.value);
+    }
+    if (tutorialCompleted.present) {
+      map['tutorial_completed'] = Variable<bool>(tutorialCompleted.value);
+    }
     return map;
   }
 
@@ -879,7 +1277,15 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
           ..write('avgKillSeconds: $avgKillSeconds, ')
           ..write('reduceFlash: $reduceFlash, ')
           ..write('hapticsEnabled: $hapticsEnabled, ')
-          ..write('themeMode: $themeMode')
+          ..write('themeMode: $themeMode, ')
+          ..write('goldMantissa: $goldMantissa, ')
+          ..write('goldExponent: $goldExponent, ')
+          ..write('inkDustMantissa: $inkDustMantissa, ')
+          ..write('inkDustExponent: $inkDustExponent, ')
+          ..write('bossSeals: $bossSeals, ')
+          ..write('reforgeStones: $reforgeStones, ')
+          ..write('autoSalvageRarity: $autoSalvageRarity, ')
+          ..write('tutorialCompleted: $tutorialCompleted')
           ..write(')'))
         .toString();
   }
@@ -2207,6 +2613,1169 @@ class EquippedStrokesCompanion extends UpdateCompanion<EquippedStroke> {
   }
 }
 
+class $ArtifactItemsTable extends ArtifactItems
+    with TableInfo<$ArtifactItemsTable, ArtifactRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ArtifactItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _setPathIdMeta = const VerificationMeta(
+    'setPathId',
+  );
+  @override
+  late final GeneratedColumn<String> setPathId = GeneratedColumn<String>(
+    'set_path_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _slotIdMeta = const VerificationMeta('slotId');
+  @override
+  late final GeneratedColumn<String> slotId = GeneratedColumn<String>(
+    'slot_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rarityIdMeta = const VerificationMeta(
+    'rarityId',
+  );
+  @override
+  late final GeneratedColumn<String> rarityId = GeneratedColumn<String>(
+    'rarity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _itemFloorMeta = const VerificationMeta(
+    'itemFloor',
+  );
+  @override
+  late final GeneratedColumn<int> itemFloor = GeneratedColumn<int>(
+    'item_floor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _enhanceLevelMeta = const VerificationMeta(
+    'enhanceLevel',
+  );
+  @override
+  late final GeneratedColumn<int> enhanceLevel = GeneratedColumn<int>(
+    'enhance_level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _isLockedMeta = const VerificationMeta(
+    'isLocked',
+  );
+  @override
+  late final GeneratedColumn<bool> isLocked = GeneratedColumn<bool>(
+    'is_locked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_locked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _equippedSlotIdMeta = const VerificationMeta(
+    'equippedSlotId',
+  );
+  @override
+  late final GeneratedColumn<String> equippedSlotId = GeneratedColumn<String>(
+    'equipped_slot_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mainStatTypeMeta = const VerificationMeta(
+    'mainStatType',
+  );
+  @override
+  late final GeneratedColumn<String> mainStatType = GeneratedColumn<String>(
+    'main_stat_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mainStatValueMeta = const VerificationMeta(
+    'mainStatValue',
+  );
+  @override
+  late final GeneratedColumn<double> mainStatValue = GeneratedColumn<double>(
+    'main_stat_value',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _substatsJsonMeta = const VerificationMeta(
+    'substatsJson',
+  );
+  @override
+  late final GeneratedColumn<String> substatsJson = GeneratedColumn<String>(
+    'substats_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _uniqueEffectIdMeta = const VerificationMeta(
+    'uniqueEffectId',
+  );
+  @override
+  late final GeneratedColumn<String> uniqueEffectId = GeneratedColumn<String>(
+    'unique_effect_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    setPathId,
+    slotId,
+    rarityId,
+    itemFloor,
+    enhanceLevel,
+    isLocked,
+    equippedSlotId,
+    mainStatType,
+    mainStatValue,
+    substatsJson,
+    uniqueEffectId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'artifact_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ArtifactRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('set_path_id')) {
+      context.handle(
+        _setPathIdMeta,
+        setPathId.isAcceptableOrUnknown(data['set_path_id']!, _setPathIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_setPathIdMeta);
+    }
+    if (data.containsKey('slot_id')) {
+      context.handle(
+        _slotIdMeta,
+        slotId.isAcceptableOrUnknown(data['slot_id']!, _slotIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_slotIdMeta);
+    }
+    if (data.containsKey('rarity_id')) {
+      context.handle(
+        _rarityIdMeta,
+        rarityId.isAcceptableOrUnknown(data['rarity_id']!, _rarityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rarityIdMeta);
+    }
+    if (data.containsKey('item_floor')) {
+      context.handle(
+        _itemFloorMeta,
+        itemFloor.isAcceptableOrUnknown(data['item_floor']!, _itemFloorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemFloorMeta);
+    }
+    if (data.containsKey('enhance_level')) {
+      context.handle(
+        _enhanceLevelMeta,
+        enhanceLevel.isAcceptableOrUnknown(
+          data['enhance_level']!,
+          _enhanceLevelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_locked')) {
+      context.handle(
+        _isLockedMeta,
+        isLocked.isAcceptableOrUnknown(data['is_locked']!, _isLockedMeta),
+      );
+    }
+    if (data.containsKey('equipped_slot_id')) {
+      context.handle(
+        _equippedSlotIdMeta,
+        equippedSlotId.isAcceptableOrUnknown(
+          data['equipped_slot_id']!,
+          _equippedSlotIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('main_stat_type')) {
+      context.handle(
+        _mainStatTypeMeta,
+        mainStatType.isAcceptableOrUnknown(
+          data['main_stat_type']!,
+          _mainStatTypeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_mainStatTypeMeta);
+    }
+    if (data.containsKey('main_stat_value')) {
+      context.handle(
+        _mainStatValueMeta,
+        mainStatValue.isAcceptableOrUnknown(
+          data['main_stat_value']!,
+          _mainStatValueMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_mainStatValueMeta);
+    }
+    if (data.containsKey('substats_json')) {
+      context.handle(
+        _substatsJsonMeta,
+        substatsJson.isAcceptableOrUnknown(
+          data['substats_json']!,
+          _substatsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_substatsJsonMeta);
+    }
+    if (data.containsKey('unique_effect_id')) {
+      context.handle(
+        _uniqueEffectIdMeta,
+        uniqueEffectId.isAcceptableOrUnknown(
+          data['unique_effect_id']!,
+          _uniqueEffectIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ArtifactRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ArtifactRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      setPathId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}set_path_id'],
+      )!,
+      slotId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}slot_id'],
+      )!,
+      rarityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rarity_id'],
+      )!,
+      itemFloor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}item_floor'],
+      )!,
+      enhanceLevel: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}enhance_level'],
+      )!,
+      isLocked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_locked'],
+      )!,
+      equippedSlotId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}equipped_slot_id'],
+      ),
+      mainStatType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}main_stat_type'],
+      )!,
+      mainStatValue: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}main_stat_value'],
+      )!,
+      substatsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}substats_json'],
+      )!,
+      uniqueEffectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unique_effect_id'],
+      ),
+    );
+  }
+
+  @override
+  $ArtifactItemsTable createAlias(String alias) {
+    return $ArtifactItemsTable(attachedDatabase, alias);
+  }
+}
+
+class ArtifactRecord extends DataClass implements Insertable<ArtifactRecord> {
+  final String id;
+  final String setPathId;
+  final String slotId;
+  final String rarityId;
+  final int itemFloor;
+  final int enhanceLevel;
+  final bool isLocked;
+  final String? equippedSlotId;
+  final String mainStatType;
+  final double mainStatValue;
+  final String substatsJson;
+  final String? uniqueEffectId;
+  const ArtifactRecord({
+    required this.id,
+    required this.setPathId,
+    required this.slotId,
+    required this.rarityId,
+    required this.itemFloor,
+    required this.enhanceLevel,
+    required this.isLocked,
+    this.equippedSlotId,
+    required this.mainStatType,
+    required this.mainStatValue,
+    required this.substatsJson,
+    this.uniqueEffectId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['set_path_id'] = Variable<String>(setPathId);
+    map['slot_id'] = Variable<String>(slotId);
+    map['rarity_id'] = Variable<String>(rarityId);
+    map['item_floor'] = Variable<int>(itemFloor);
+    map['enhance_level'] = Variable<int>(enhanceLevel);
+    map['is_locked'] = Variable<bool>(isLocked);
+    if (!nullToAbsent || equippedSlotId != null) {
+      map['equipped_slot_id'] = Variable<String>(equippedSlotId);
+    }
+    map['main_stat_type'] = Variable<String>(mainStatType);
+    map['main_stat_value'] = Variable<double>(mainStatValue);
+    map['substats_json'] = Variable<String>(substatsJson);
+    if (!nullToAbsent || uniqueEffectId != null) {
+      map['unique_effect_id'] = Variable<String>(uniqueEffectId);
+    }
+    return map;
+  }
+
+  ArtifactItemsCompanion toCompanion(bool nullToAbsent) {
+    return ArtifactItemsCompanion(
+      id: Value(id),
+      setPathId: Value(setPathId),
+      slotId: Value(slotId),
+      rarityId: Value(rarityId),
+      itemFloor: Value(itemFloor),
+      enhanceLevel: Value(enhanceLevel),
+      isLocked: Value(isLocked),
+      equippedSlotId: equippedSlotId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(equippedSlotId),
+      mainStatType: Value(mainStatType),
+      mainStatValue: Value(mainStatValue),
+      substatsJson: Value(substatsJson),
+      uniqueEffectId: uniqueEffectId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(uniqueEffectId),
+    );
+  }
+
+  factory ArtifactRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ArtifactRecord(
+      id: serializer.fromJson<String>(json['id']),
+      setPathId: serializer.fromJson<String>(json['setPathId']),
+      slotId: serializer.fromJson<String>(json['slotId']),
+      rarityId: serializer.fromJson<String>(json['rarityId']),
+      itemFloor: serializer.fromJson<int>(json['itemFloor']),
+      enhanceLevel: serializer.fromJson<int>(json['enhanceLevel']),
+      isLocked: serializer.fromJson<bool>(json['isLocked']),
+      equippedSlotId: serializer.fromJson<String?>(json['equippedSlotId']),
+      mainStatType: serializer.fromJson<String>(json['mainStatType']),
+      mainStatValue: serializer.fromJson<double>(json['mainStatValue']),
+      substatsJson: serializer.fromJson<String>(json['substatsJson']),
+      uniqueEffectId: serializer.fromJson<String?>(json['uniqueEffectId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'setPathId': serializer.toJson<String>(setPathId),
+      'slotId': serializer.toJson<String>(slotId),
+      'rarityId': serializer.toJson<String>(rarityId),
+      'itemFloor': serializer.toJson<int>(itemFloor),
+      'enhanceLevel': serializer.toJson<int>(enhanceLevel),
+      'isLocked': serializer.toJson<bool>(isLocked),
+      'equippedSlotId': serializer.toJson<String?>(equippedSlotId),
+      'mainStatType': serializer.toJson<String>(mainStatType),
+      'mainStatValue': serializer.toJson<double>(mainStatValue),
+      'substatsJson': serializer.toJson<String>(substatsJson),
+      'uniqueEffectId': serializer.toJson<String?>(uniqueEffectId),
+    };
+  }
+
+  ArtifactRecord copyWith({
+    String? id,
+    String? setPathId,
+    String? slotId,
+    String? rarityId,
+    int? itemFloor,
+    int? enhanceLevel,
+    bool? isLocked,
+    Value<String?> equippedSlotId = const Value.absent(),
+    String? mainStatType,
+    double? mainStatValue,
+    String? substatsJson,
+    Value<String?> uniqueEffectId = const Value.absent(),
+  }) => ArtifactRecord(
+    id: id ?? this.id,
+    setPathId: setPathId ?? this.setPathId,
+    slotId: slotId ?? this.slotId,
+    rarityId: rarityId ?? this.rarityId,
+    itemFloor: itemFloor ?? this.itemFloor,
+    enhanceLevel: enhanceLevel ?? this.enhanceLevel,
+    isLocked: isLocked ?? this.isLocked,
+    equippedSlotId: equippedSlotId.present
+        ? equippedSlotId.value
+        : this.equippedSlotId,
+    mainStatType: mainStatType ?? this.mainStatType,
+    mainStatValue: mainStatValue ?? this.mainStatValue,
+    substatsJson: substatsJson ?? this.substatsJson,
+    uniqueEffectId: uniqueEffectId.present
+        ? uniqueEffectId.value
+        : this.uniqueEffectId,
+  );
+  ArtifactRecord copyWithCompanion(ArtifactItemsCompanion data) {
+    return ArtifactRecord(
+      id: data.id.present ? data.id.value : this.id,
+      setPathId: data.setPathId.present ? data.setPathId.value : this.setPathId,
+      slotId: data.slotId.present ? data.slotId.value : this.slotId,
+      rarityId: data.rarityId.present ? data.rarityId.value : this.rarityId,
+      itemFloor: data.itemFloor.present ? data.itemFloor.value : this.itemFloor,
+      enhanceLevel: data.enhanceLevel.present
+          ? data.enhanceLevel.value
+          : this.enhanceLevel,
+      isLocked: data.isLocked.present ? data.isLocked.value : this.isLocked,
+      equippedSlotId: data.equippedSlotId.present
+          ? data.equippedSlotId.value
+          : this.equippedSlotId,
+      mainStatType: data.mainStatType.present
+          ? data.mainStatType.value
+          : this.mainStatType,
+      mainStatValue: data.mainStatValue.present
+          ? data.mainStatValue.value
+          : this.mainStatValue,
+      substatsJson: data.substatsJson.present
+          ? data.substatsJson.value
+          : this.substatsJson,
+      uniqueEffectId: data.uniqueEffectId.present
+          ? data.uniqueEffectId.value
+          : this.uniqueEffectId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArtifactRecord(')
+          ..write('id: $id, ')
+          ..write('setPathId: $setPathId, ')
+          ..write('slotId: $slotId, ')
+          ..write('rarityId: $rarityId, ')
+          ..write('itemFloor: $itemFloor, ')
+          ..write('enhanceLevel: $enhanceLevel, ')
+          ..write('isLocked: $isLocked, ')
+          ..write('equippedSlotId: $equippedSlotId, ')
+          ..write('mainStatType: $mainStatType, ')
+          ..write('mainStatValue: $mainStatValue, ')
+          ..write('substatsJson: $substatsJson, ')
+          ..write('uniqueEffectId: $uniqueEffectId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    setPathId,
+    slotId,
+    rarityId,
+    itemFloor,
+    enhanceLevel,
+    isLocked,
+    equippedSlotId,
+    mainStatType,
+    mainStatValue,
+    substatsJson,
+    uniqueEffectId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ArtifactRecord &&
+          other.id == this.id &&
+          other.setPathId == this.setPathId &&
+          other.slotId == this.slotId &&
+          other.rarityId == this.rarityId &&
+          other.itemFloor == this.itemFloor &&
+          other.enhanceLevel == this.enhanceLevel &&
+          other.isLocked == this.isLocked &&
+          other.equippedSlotId == this.equippedSlotId &&
+          other.mainStatType == this.mainStatType &&
+          other.mainStatValue == this.mainStatValue &&
+          other.substatsJson == this.substatsJson &&
+          other.uniqueEffectId == this.uniqueEffectId);
+}
+
+class ArtifactItemsCompanion extends UpdateCompanion<ArtifactRecord> {
+  final Value<String> id;
+  final Value<String> setPathId;
+  final Value<String> slotId;
+  final Value<String> rarityId;
+  final Value<int> itemFloor;
+  final Value<int> enhanceLevel;
+  final Value<bool> isLocked;
+  final Value<String?> equippedSlotId;
+  final Value<String> mainStatType;
+  final Value<double> mainStatValue;
+  final Value<String> substatsJson;
+  final Value<String?> uniqueEffectId;
+  final Value<int> rowid;
+  const ArtifactItemsCompanion({
+    this.id = const Value.absent(),
+    this.setPathId = const Value.absent(),
+    this.slotId = const Value.absent(),
+    this.rarityId = const Value.absent(),
+    this.itemFloor = const Value.absent(),
+    this.enhanceLevel = const Value.absent(),
+    this.isLocked = const Value.absent(),
+    this.equippedSlotId = const Value.absent(),
+    this.mainStatType = const Value.absent(),
+    this.mainStatValue = const Value.absent(),
+    this.substatsJson = const Value.absent(),
+    this.uniqueEffectId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ArtifactItemsCompanion.insert({
+    required String id,
+    required String setPathId,
+    required String slotId,
+    required String rarityId,
+    required int itemFloor,
+    this.enhanceLevel = const Value.absent(),
+    this.isLocked = const Value.absent(),
+    this.equippedSlotId = const Value.absent(),
+    required String mainStatType,
+    required double mainStatValue,
+    required String substatsJson,
+    this.uniqueEffectId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       setPathId = Value(setPathId),
+       slotId = Value(slotId),
+       rarityId = Value(rarityId),
+       itemFloor = Value(itemFloor),
+       mainStatType = Value(mainStatType),
+       mainStatValue = Value(mainStatValue),
+       substatsJson = Value(substatsJson);
+  static Insertable<ArtifactRecord> custom({
+    Expression<String>? id,
+    Expression<String>? setPathId,
+    Expression<String>? slotId,
+    Expression<String>? rarityId,
+    Expression<int>? itemFloor,
+    Expression<int>? enhanceLevel,
+    Expression<bool>? isLocked,
+    Expression<String>? equippedSlotId,
+    Expression<String>? mainStatType,
+    Expression<double>? mainStatValue,
+    Expression<String>? substatsJson,
+    Expression<String>? uniqueEffectId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (setPathId != null) 'set_path_id': setPathId,
+      if (slotId != null) 'slot_id': slotId,
+      if (rarityId != null) 'rarity_id': rarityId,
+      if (itemFloor != null) 'item_floor': itemFloor,
+      if (enhanceLevel != null) 'enhance_level': enhanceLevel,
+      if (isLocked != null) 'is_locked': isLocked,
+      if (equippedSlotId != null) 'equipped_slot_id': equippedSlotId,
+      if (mainStatType != null) 'main_stat_type': mainStatType,
+      if (mainStatValue != null) 'main_stat_value': mainStatValue,
+      if (substatsJson != null) 'substats_json': substatsJson,
+      if (uniqueEffectId != null) 'unique_effect_id': uniqueEffectId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ArtifactItemsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? setPathId,
+    Value<String>? slotId,
+    Value<String>? rarityId,
+    Value<int>? itemFloor,
+    Value<int>? enhanceLevel,
+    Value<bool>? isLocked,
+    Value<String?>? equippedSlotId,
+    Value<String>? mainStatType,
+    Value<double>? mainStatValue,
+    Value<String>? substatsJson,
+    Value<String?>? uniqueEffectId,
+    Value<int>? rowid,
+  }) {
+    return ArtifactItemsCompanion(
+      id: id ?? this.id,
+      setPathId: setPathId ?? this.setPathId,
+      slotId: slotId ?? this.slotId,
+      rarityId: rarityId ?? this.rarityId,
+      itemFloor: itemFloor ?? this.itemFloor,
+      enhanceLevel: enhanceLevel ?? this.enhanceLevel,
+      isLocked: isLocked ?? this.isLocked,
+      equippedSlotId: equippedSlotId ?? this.equippedSlotId,
+      mainStatType: mainStatType ?? this.mainStatType,
+      mainStatValue: mainStatValue ?? this.mainStatValue,
+      substatsJson: substatsJson ?? this.substatsJson,
+      uniqueEffectId: uniqueEffectId ?? this.uniqueEffectId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (setPathId.present) {
+      map['set_path_id'] = Variable<String>(setPathId.value);
+    }
+    if (slotId.present) {
+      map['slot_id'] = Variable<String>(slotId.value);
+    }
+    if (rarityId.present) {
+      map['rarity_id'] = Variable<String>(rarityId.value);
+    }
+    if (itemFloor.present) {
+      map['item_floor'] = Variable<int>(itemFloor.value);
+    }
+    if (enhanceLevel.present) {
+      map['enhance_level'] = Variable<int>(enhanceLevel.value);
+    }
+    if (isLocked.present) {
+      map['is_locked'] = Variable<bool>(isLocked.value);
+    }
+    if (equippedSlotId.present) {
+      map['equipped_slot_id'] = Variable<String>(equippedSlotId.value);
+    }
+    if (mainStatType.present) {
+      map['main_stat_type'] = Variable<String>(mainStatType.value);
+    }
+    if (mainStatValue.present) {
+      map['main_stat_value'] = Variable<double>(mainStatValue.value);
+    }
+    if (substatsJson.present) {
+      map['substats_json'] = Variable<String>(substatsJson.value);
+    }
+    if (uniqueEffectId.present) {
+      map['unique_effect_id'] = Variable<String>(uniqueEffectId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ArtifactItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('setPathId: $setPathId, ')
+          ..write('slotId: $slotId, ')
+          ..write('rarityId: $rarityId, ')
+          ..write('itemFloor: $itemFloor, ')
+          ..write('enhanceLevel: $enhanceLevel, ')
+          ..write('isLocked: $isLocked, ')
+          ..write('equippedSlotId: $equippedSlotId, ')
+          ..write('mainStatType: $mainStatType, ')
+          ..write('mainStatValue: $mainStatValue, ')
+          ..write('substatsJson: $substatsJson, ')
+          ..write('uniqueEffectId: $uniqueEffectId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BaseStatUpgradesTable extends BaseStatUpgrades
+    with TableInfo<$BaseStatUpgradesTable, BaseStatUpgrade> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BaseStatUpgradesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _statIdMeta = const VerificationMeta('statId');
+  @override
+  late final GeneratedColumn<String> statId = GeneratedColumn<String>(
+    'stat_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  @override
+  late final GeneratedColumn<int> level = GeneratedColumn<int>(
+    'level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [statId, level];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'base_stat_upgrades';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BaseStatUpgrade> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('stat_id')) {
+      context.handle(
+        _statIdMeta,
+        statId.isAcceptableOrUnknown(data['stat_id']!, _statIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statIdMeta);
+    }
+    if (data.containsKey('level')) {
+      context.handle(
+        _levelMeta,
+        level.isAcceptableOrUnknown(data['level']!, _levelMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {statId};
+  @override
+  BaseStatUpgrade map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BaseStatUpgrade(
+      statId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stat_id'],
+      )!,
+      level: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}level'],
+      )!,
+    );
+  }
+
+  @override
+  $BaseStatUpgradesTable createAlias(String alias) {
+    return $BaseStatUpgradesTable(attachedDatabase, alias);
+  }
+}
+
+class BaseStatUpgrade extends DataClass implements Insertable<BaseStatUpgrade> {
+  final String statId;
+  final int level;
+  const BaseStatUpgrade({required this.statId, required this.level});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['stat_id'] = Variable<String>(statId);
+    map['level'] = Variable<int>(level);
+    return map;
+  }
+
+  BaseStatUpgradesCompanion toCompanion(bool nullToAbsent) {
+    return BaseStatUpgradesCompanion(
+      statId: Value(statId),
+      level: Value(level),
+    );
+  }
+
+  factory BaseStatUpgrade.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BaseStatUpgrade(
+      statId: serializer.fromJson<String>(json['statId']),
+      level: serializer.fromJson<int>(json['level']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'statId': serializer.toJson<String>(statId),
+      'level': serializer.toJson<int>(level),
+    };
+  }
+
+  BaseStatUpgrade copyWith({String? statId, int? level}) => BaseStatUpgrade(
+    statId: statId ?? this.statId,
+    level: level ?? this.level,
+  );
+  BaseStatUpgrade copyWithCompanion(BaseStatUpgradesCompanion data) {
+    return BaseStatUpgrade(
+      statId: data.statId.present ? data.statId.value : this.statId,
+      level: data.level.present ? data.level.value : this.level,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BaseStatUpgrade(')
+          ..write('statId: $statId, ')
+          ..write('level: $level')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(statId, level);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BaseStatUpgrade &&
+          other.statId == this.statId &&
+          other.level == this.level);
+}
+
+class BaseStatUpgradesCompanion extends UpdateCompanion<BaseStatUpgrade> {
+  final Value<String> statId;
+  final Value<int> level;
+  final Value<int> rowid;
+  const BaseStatUpgradesCompanion({
+    this.statId = const Value.absent(),
+    this.level = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BaseStatUpgradesCompanion.insert({
+    required String statId,
+    this.level = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : statId = Value(statId);
+  static Insertable<BaseStatUpgrade> custom({
+    Expression<String>? statId,
+    Expression<int>? level,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (statId != null) 'stat_id': statId,
+      if (level != null) 'level': level,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BaseStatUpgradesCompanion copyWith({
+    Value<String>? statId,
+    Value<int>? level,
+    Value<int>? rowid,
+  }) {
+    return BaseStatUpgradesCompanion(
+      statId: statId ?? this.statId,
+      level: level ?? this.level,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (statId.present) {
+      map['stat_id'] = Variable<String>(statId.value);
+    }
+    if (level.present) {
+      map['level'] = Variable<int>(level.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BaseStatUpgradesCompanion(')
+          ..write('statId: $statId, ')
+          ..write('level: $level, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BossShrineUpgradesTable extends BossShrineUpgrades
+    with TableInfo<$BossShrineUpgradesTable, BossShrineUpgrade> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BossShrineUpgradesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _shrineIdMeta = const VerificationMeta(
+    'shrineId',
+  );
+  @override
+  late final GeneratedColumn<String> shrineId = GeneratedColumn<String>(
+    'shrine_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _levelMeta = const VerificationMeta('level');
+  @override
+  late final GeneratedColumn<int> level = GeneratedColumn<int>(
+    'level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [shrineId, level];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'boss_shrine_upgrades';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BossShrineUpgrade> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('shrine_id')) {
+      context.handle(
+        _shrineIdMeta,
+        shrineId.isAcceptableOrUnknown(data['shrine_id']!, _shrineIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_shrineIdMeta);
+    }
+    if (data.containsKey('level')) {
+      context.handle(
+        _levelMeta,
+        level.isAcceptableOrUnknown(data['level']!, _levelMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {shrineId};
+  @override
+  BossShrineUpgrade map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BossShrineUpgrade(
+      shrineId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}shrine_id'],
+      )!,
+      level: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}level'],
+      )!,
+    );
+  }
+
+  @override
+  $BossShrineUpgradesTable createAlias(String alias) {
+    return $BossShrineUpgradesTable(attachedDatabase, alias);
+  }
+}
+
+class BossShrineUpgrade extends DataClass
+    implements Insertable<BossShrineUpgrade> {
+  final String shrineId;
+  final int level;
+  const BossShrineUpgrade({required this.shrineId, required this.level});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['shrine_id'] = Variable<String>(shrineId);
+    map['level'] = Variable<int>(level);
+    return map;
+  }
+
+  BossShrineUpgradesCompanion toCompanion(bool nullToAbsent) {
+    return BossShrineUpgradesCompanion(
+      shrineId: Value(shrineId),
+      level: Value(level),
+    );
+  }
+
+  factory BossShrineUpgrade.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BossShrineUpgrade(
+      shrineId: serializer.fromJson<String>(json['shrineId']),
+      level: serializer.fromJson<int>(json['level']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'shrineId': serializer.toJson<String>(shrineId),
+      'level': serializer.toJson<int>(level),
+    };
+  }
+
+  BossShrineUpgrade copyWith({String? shrineId, int? level}) =>
+      BossShrineUpgrade(
+        shrineId: shrineId ?? this.shrineId,
+        level: level ?? this.level,
+      );
+  BossShrineUpgrade copyWithCompanion(BossShrineUpgradesCompanion data) {
+    return BossShrineUpgrade(
+      shrineId: data.shrineId.present ? data.shrineId.value : this.shrineId,
+      level: data.level.present ? data.level.value : this.level,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BossShrineUpgrade(')
+          ..write('shrineId: $shrineId, ')
+          ..write('level: $level')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(shrineId, level);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BossShrineUpgrade &&
+          other.shrineId == this.shrineId &&
+          other.level == this.level);
+}
+
+class BossShrineUpgradesCompanion extends UpdateCompanion<BossShrineUpgrade> {
+  final Value<String> shrineId;
+  final Value<int> level;
+  final Value<int> rowid;
+  const BossShrineUpgradesCompanion({
+    this.shrineId = const Value.absent(),
+    this.level = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BossShrineUpgradesCompanion.insert({
+    required String shrineId,
+    this.level = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : shrineId = Value(shrineId);
+  static Insertable<BossShrineUpgrade> custom({
+    Expression<String>? shrineId,
+    Expression<int>? level,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (shrineId != null) 'shrine_id': shrineId,
+      if (level != null) 'level': level,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BossShrineUpgradesCompanion copyWith({
+    Value<String>? shrineId,
+    Value<int>? level,
+    Value<int>? rowid,
+  }) {
+    return BossShrineUpgradesCompanion(
+      shrineId: shrineId ?? this.shrineId,
+      level: level ?? this.level,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (shrineId.present) {
+      map['shrine_id'] = Variable<String>(shrineId.value);
+    }
+    if (level.present) {
+      map['level'] = Variable<int>(level.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BossShrineUpgradesCompanion(')
+          ..write('shrineId: $shrineId, ')
+          ..write('level: $level, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2219,6 +3788,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $EquippedStrokesTable equippedStrokes = $EquippedStrokesTable(
     this,
   );
+  late final $ArtifactItemsTable artifactItems = $ArtifactItemsTable(this);
+  late final $BaseStatUpgradesTable baseStatUpgrades = $BaseStatUpgradesTable(
+    this,
+  );
+  late final $BossShrineUpgradesTable bossShrineUpgrades =
+      $BossShrineUpgradesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2229,6 +3804,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     inventoryMaterials,
     disciplineSockets,
     equippedStrokes,
+    artifactItems,
+    baseStatUpgrades,
+    bossShrineUpgrades,
   ];
 }
 
@@ -2249,6 +3827,14 @@ typedef $$PlayerProfilesTableCreateCompanionBuilder =
       Value<bool> reduceFlash,
       Value<bool> hapticsEnabled,
       Value<String> themeMode,
+      Value<double> goldMantissa,
+      Value<int> goldExponent,
+      Value<double> inkDustMantissa,
+      Value<int> inkDustExponent,
+      Value<int> bossSeals,
+      Value<int> reforgeStones,
+      Value<int> autoSalvageRarity,
+      Value<bool> tutorialCompleted,
     });
 typedef $$PlayerProfilesTableUpdateCompanionBuilder =
     PlayerProfilesCompanion Function({
@@ -2267,6 +3853,14 @@ typedef $$PlayerProfilesTableUpdateCompanionBuilder =
       Value<bool> reduceFlash,
       Value<bool> hapticsEnabled,
       Value<String> themeMode,
+      Value<double> goldMantissa,
+      Value<int> goldExponent,
+      Value<double> inkDustMantissa,
+      Value<int> inkDustExponent,
+      Value<int> bossSeals,
+      Value<int> reforgeStones,
+      Value<int> autoSalvageRarity,
+      Value<bool> tutorialCompleted,
     });
 
 class $$PlayerProfilesTableFilterComposer
@@ -2350,6 +3944,46 @@ class $$PlayerProfilesTableFilterComposer
 
   ColumnFilters<String> get themeMode => $composableBuilder(
     column: $table.themeMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get goldMantissa => $composableBuilder(
+    column: $table.goldMantissa,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get goldExponent => $composableBuilder(
+    column: $table.goldExponent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get inkDustMantissa => $composableBuilder(
+    column: $table.inkDustMantissa,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get inkDustExponent => $composableBuilder(
+    column: $table.inkDustExponent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bossSeals => $composableBuilder(
+    column: $table.bossSeals,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reforgeStones => $composableBuilder(
+    column: $table.reforgeStones,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get autoSalvageRarity => $composableBuilder(
+    column: $table.autoSalvageRarity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get tutorialCompleted => $composableBuilder(
+    column: $table.tutorialCompleted,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2437,6 +4071,46 @@ class $$PlayerProfilesTableOrderingComposer
     column: $table.themeMode,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<double> get goldMantissa => $composableBuilder(
+    column: $table.goldMantissa,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get goldExponent => $composableBuilder(
+    column: $table.goldExponent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get inkDustMantissa => $composableBuilder(
+    column: $table.inkDustMantissa,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get inkDustExponent => $composableBuilder(
+    column: $table.inkDustExponent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bossSeals => $composableBuilder(
+    column: $table.bossSeals,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reforgeStones => $composableBuilder(
+    column: $table.reforgeStones,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get autoSalvageRarity => $composableBuilder(
+    column: $table.autoSalvageRarity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get tutorialCompleted => $composableBuilder(
+    column: $table.tutorialCompleted,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PlayerProfilesTableAnnotationComposer
@@ -2518,6 +4192,44 @@ class $$PlayerProfilesTableAnnotationComposer
 
   GeneratedColumn<String> get themeMode =>
       $composableBuilder(column: $table.themeMode, builder: (column) => column);
+
+  GeneratedColumn<double> get goldMantissa => $composableBuilder(
+    column: $table.goldMantissa,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get goldExponent => $composableBuilder(
+    column: $table.goldExponent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get inkDustMantissa => $composableBuilder(
+    column: $table.inkDustMantissa,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get inkDustExponent => $composableBuilder(
+    column: $table.inkDustExponent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get bossSeals =>
+      $composableBuilder(column: $table.bossSeals, builder: (column) => column);
+
+  GeneratedColumn<int> get reforgeStones => $composableBuilder(
+    column: $table.reforgeStones,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get autoSalvageRarity => $composableBuilder(
+    column: $table.autoSalvageRarity,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get tutorialCompleted => $composableBuilder(
+    column: $table.tutorialCompleted,
+    builder: (column) => column,
+  );
 }
 
 class $$PlayerProfilesTableTableManager
@@ -2568,6 +4280,14 @@ class $$PlayerProfilesTableTableManager
                 Value<bool> reduceFlash = const Value.absent(),
                 Value<bool> hapticsEnabled = const Value.absent(),
                 Value<String> themeMode = const Value.absent(),
+                Value<double> goldMantissa = const Value.absent(),
+                Value<int> goldExponent = const Value.absent(),
+                Value<double> inkDustMantissa = const Value.absent(),
+                Value<int> inkDustExponent = const Value.absent(),
+                Value<int> bossSeals = const Value.absent(),
+                Value<int> reforgeStones = const Value.absent(),
+                Value<int> autoSalvageRarity = const Value.absent(),
+                Value<bool> tutorialCompleted = const Value.absent(),
               }) => PlayerProfilesCompanion(
                 id: id,
                 currentFloor: currentFloor,
@@ -2584,6 +4304,14 @@ class $$PlayerProfilesTableTableManager
                 reduceFlash: reduceFlash,
                 hapticsEnabled: hapticsEnabled,
                 themeMode: themeMode,
+                goldMantissa: goldMantissa,
+                goldExponent: goldExponent,
+                inkDustMantissa: inkDustMantissa,
+                inkDustExponent: inkDustExponent,
+                bossSeals: bossSeals,
+                reforgeStones: reforgeStones,
+                autoSalvageRarity: autoSalvageRarity,
+                tutorialCompleted: tutorialCompleted,
               ),
           createCompanionCallback:
               ({
@@ -2602,6 +4330,14 @@ class $$PlayerProfilesTableTableManager
                 Value<bool> reduceFlash = const Value.absent(),
                 Value<bool> hapticsEnabled = const Value.absent(),
                 Value<String> themeMode = const Value.absent(),
+                Value<double> goldMantissa = const Value.absent(),
+                Value<int> goldExponent = const Value.absent(),
+                Value<double> inkDustMantissa = const Value.absent(),
+                Value<int> inkDustExponent = const Value.absent(),
+                Value<int> bossSeals = const Value.absent(),
+                Value<int> reforgeStones = const Value.absent(),
+                Value<int> autoSalvageRarity = const Value.absent(),
+                Value<bool> tutorialCompleted = const Value.absent(),
               }) => PlayerProfilesCompanion.insert(
                 id: id,
                 currentFloor: currentFloor,
@@ -2618,6 +4354,14 @@ class $$PlayerProfilesTableTableManager
                 reduceFlash: reduceFlash,
                 hapticsEnabled: hapticsEnabled,
                 themeMode: themeMode,
+                goldMantissa: goldMantissa,
+                goldExponent: goldExponent,
+                inkDustMantissa: inkDustMantissa,
+                inkDustExponent: inkDustExponent,
+                bossSeals: bossSeals,
+                reforgeStones: reforgeStones,
+                autoSalvageRarity: autoSalvageRarity,
+                tutorialCompleted: tutorialCompleted,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -3463,6 +5207,685 @@ typedef $$EquippedStrokesTableProcessedTableManager =
       EquippedStroke,
       PrefetchHooks Function()
     >;
+typedef $$ArtifactItemsTableCreateCompanionBuilder =
+    ArtifactItemsCompanion Function({
+      required String id,
+      required String setPathId,
+      required String slotId,
+      required String rarityId,
+      required int itemFloor,
+      Value<int> enhanceLevel,
+      Value<bool> isLocked,
+      Value<String?> equippedSlotId,
+      required String mainStatType,
+      required double mainStatValue,
+      required String substatsJson,
+      Value<String?> uniqueEffectId,
+      Value<int> rowid,
+    });
+typedef $$ArtifactItemsTableUpdateCompanionBuilder =
+    ArtifactItemsCompanion Function({
+      Value<String> id,
+      Value<String> setPathId,
+      Value<String> slotId,
+      Value<String> rarityId,
+      Value<int> itemFloor,
+      Value<int> enhanceLevel,
+      Value<bool> isLocked,
+      Value<String?> equippedSlotId,
+      Value<String> mainStatType,
+      Value<double> mainStatValue,
+      Value<String> substatsJson,
+      Value<String?> uniqueEffectId,
+      Value<int> rowid,
+    });
+
+class $$ArtifactItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $ArtifactItemsTable> {
+  $$ArtifactItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get setPathId => $composableBuilder(
+    column: $table.setPathId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get slotId => $composableBuilder(
+    column: $table.slotId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rarityId => $composableBuilder(
+    column: $table.rarityId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get itemFloor => $composableBuilder(
+    column: $table.itemFloor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get enhanceLevel => $composableBuilder(
+    column: $table.enhanceLevel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isLocked => $composableBuilder(
+    column: $table.isLocked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get equippedSlotId => $composableBuilder(
+    column: $table.equippedSlotId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mainStatType => $composableBuilder(
+    column: $table.mainStatType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get mainStatValue => $composableBuilder(
+    column: $table.mainStatValue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get substatsJson => $composableBuilder(
+    column: $table.substatsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uniqueEffectId => $composableBuilder(
+    column: $table.uniqueEffectId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ArtifactItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ArtifactItemsTable> {
+  $$ArtifactItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get setPathId => $composableBuilder(
+    column: $table.setPathId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get slotId => $composableBuilder(
+    column: $table.slotId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rarityId => $composableBuilder(
+    column: $table.rarityId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get itemFloor => $composableBuilder(
+    column: $table.itemFloor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get enhanceLevel => $composableBuilder(
+    column: $table.enhanceLevel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isLocked => $composableBuilder(
+    column: $table.isLocked,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get equippedSlotId => $composableBuilder(
+    column: $table.equippedSlotId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mainStatType => $composableBuilder(
+    column: $table.mainStatType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get mainStatValue => $composableBuilder(
+    column: $table.mainStatValue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get substatsJson => $composableBuilder(
+    column: $table.substatsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get uniqueEffectId => $composableBuilder(
+    column: $table.uniqueEffectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ArtifactItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ArtifactItemsTable> {
+  $$ArtifactItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get setPathId =>
+      $composableBuilder(column: $table.setPathId, builder: (column) => column);
+
+  GeneratedColumn<String> get slotId =>
+      $composableBuilder(column: $table.slotId, builder: (column) => column);
+
+  GeneratedColumn<String> get rarityId =>
+      $composableBuilder(column: $table.rarityId, builder: (column) => column);
+
+  GeneratedColumn<int> get itemFloor =>
+      $composableBuilder(column: $table.itemFloor, builder: (column) => column);
+
+  GeneratedColumn<int> get enhanceLevel => $composableBuilder(
+    column: $table.enhanceLevel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isLocked =>
+      $composableBuilder(column: $table.isLocked, builder: (column) => column);
+
+  GeneratedColumn<String> get equippedSlotId => $composableBuilder(
+    column: $table.equippedSlotId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get mainStatType => $composableBuilder(
+    column: $table.mainStatType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get mainStatValue => $composableBuilder(
+    column: $table.mainStatValue,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get substatsJson => $composableBuilder(
+    column: $table.substatsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get uniqueEffectId => $composableBuilder(
+    column: $table.uniqueEffectId,
+    builder: (column) => column,
+  );
+}
+
+class $$ArtifactItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ArtifactItemsTable,
+          ArtifactRecord,
+          $$ArtifactItemsTableFilterComposer,
+          $$ArtifactItemsTableOrderingComposer,
+          $$ArtifactItemsTableAnnotationComposer,
+          $$ArtifactItemsTableCreateCompanionBuilder,
+          $$ArtifactItemsTableUpdateCompanionBuilder,
+          (
+            ArtifactRecord,
+            BaseReferences<_$AppDatabase, $ArtifactItemsTable, ArtifactRecord>,
+          ),
+          ArtifactRecord,
+          PrefetchHooks Function()
+        > {
+  $$ArtifactItemsTableTableManager(_$AppDatabase db, $ArtifactItemsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ArtifactItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ArtifactItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ArtifactItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> setPathId = const Value.absent(),
+                Value<String> slotId = const Value.absent(),
+                Value<String> rarityId = const Value.absent(),
+                Value<int> itemFloor = const Value.absent(),
+                Value<int> enhanceLevel = const Value.absent(),
+                Value<bool> isLocked = const Value.absent(),
+                Value<String?> equippedSlotId = const Value.absent(),
+                Value<String> mainStatType = const Value.absent(),
+                Value<double> mainStatValue = const Value.absent(),
+                Value<String> substatsJson = const Value.absent(),
+                Value<String?> uniqueEffectId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ArtifactItemsCompanion(
+                id: id,
+                setPathId: setPathId,
+                slotId: slotId,
+                rarityId: rarityId,
+                itemFloor: itemFloor,
+                enhanceLevel: enhanceLevel,
+                isLocked: isLocked,
+                equippedSlotId: equippedSlotId,
+                mainStatType: mainStatType,
+                mainStatValue: mainStatValue,
+                substatsJson: substatsJson,
+                uniqueEffectId: uniqueEffectId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String setPathId,
+                required String slotId,
+                required String rarityId,
+                required int itemFloor,
+                Value<int> enhanceLevel = const Value.absent(),
+                Value<bool> isLocked = const Value.absent(),
+                Value<String?> equippedSlotId = const Value.absent(),
+                required String mainStatType,
+                required double mainStatValue,
+                required String substatsJson,
+                Value<String?> uniqueEffectId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ArtifactItemsCompanion.insert(
+                id: id,
+                setPathId: setPathId,
+                slotId: slotId,
+                rarityId: rarityId,
+                itemFloor: itemFloor,
+                enhanceLevel: enhanceLevel,
+                isLocked: isLocked,
+                equippedSlotId: equippedSlotId,
+                mainStatType: mainStatType,
+                mainStatValue: mainStatValue,
+                substatsJson: substatsJson,
+                uniqueEffectId: uniqueEffectId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ArtifactItemsTable, ArtifactRecord>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ArtifactItemsTable,
+                    ArtifactRecord
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ArtifactItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ArtifactItemsTable,
+      ArtifactRecord,
+      $$ArtifactItemsTableFilterComposer,
+      $$ArtifactItemsTableOrderingComposer,
+      $$ArtifactItemsTableAnnotationComposer,
+      $$ArtifactItemsTableCreateCompanionBuilder,
+      $$ArtifactItemsTableUpdateCompanionBuilder,
+      (
+        ArtifactRecord,
+        BaseReferences<_$AppDatabase, $ArtifactItemsTable, ArtifactRecord>,
+      ),
+      ArtifactRecord,
+      PrefetchHooks Function()
+    >;
+typedef $$BaseStatUpgradesTableCreateCompanionBuilder =
+    BaseStatUpgradesCompanion Function({
+      required String statId,
+      Value<int> level,
+      Value<int> rowid,
+    });
+typedef $$BaseStatUpgradesTableUpdateCompanionBuilder =
+    BaseStatUpgradesCompanion Function({
+      Value<String> statId,
+      Value<int> level,
+      Value<int> rowid,
+    });
+
+class $$BaseStatUpgradesTableFilterComposer
+    extends Composer<_$AppDatabase, $BaseStatUpgradesTable> {
+  $$BaseStatUpgradesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get statId => $composableBuilder(
+    column: $table.statId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BaseStatUpgradesTableOrderingComposer
+    extends Composer<_$AppDatabase, $BaseStatUpgradesTable> {
+  $$BaseStatUpgradesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get statId => $composableBuilder(
+    column: $table.statId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BaseStatUpgradesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BaseStatUpgradesTable> {
+  $$BaseStatUpgradesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get statId =>
+      $composableBuilder(column: $table.statId, builder: (column) => column);
+
+  GeneratedColumn<int> get level =>
+      $composableBuilder(column: $table.level, builder: (column) => column);
+}
+
+class $$BaseStatUpgradesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BaseStatUpgradesTable,
+          BaseStatUpgrade,
+          $$BaseStatUpgradesTableFilterComposer,
+          $$BaseStatUpgradesTableOrderingComposer,
+          $$BaseStatUpgradesTableAnnotationComposer,
+          $$BaseStatUpgradesTableCreateCompanionBuilder,
+          $$BaseStatUpgradesTableUpdateCompanionBuilder,
+          (
+            BaseStatUpgrade,
+            BaseReferences<
+              _$AppDatabase,
+              $BaseStatUpgradesTable,
+              BaseStatUpgrade
+            >,
+          ),
+          BaseStatUpgrade,
+          PrefetchHooks Function()
+        > {
+  $$BaseStatUpgradesTableTableManager(
+    _$AppDatabase db,
+    $BaseStatUpgradesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BaseStatUpgradesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BaseStatUpgradesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BaseStatUpgradesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> statId = const Value.absent(),
+                Value<int> level = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BaseStatUpgradesCompanion(
+                statId: statId,
+                level: level,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String statId,
+                Value<int> level = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BaseStatUpgradesCompanion.insert(
+                statId: statId,
+                level: level,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BaseStatUpgradesTable, BaseStatUpgrade>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $BaseStatUpgradesTable,
+                    BaseStatUpgrade
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BaseStatUpgradesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BaseStatUpgradesTable,
+      BaseStatUpgrade,
+      $$BaseStatUpgradesTableFilterComposer,
+      $$BaseStatUpgradesTableOrderingComposer,
+      $$BaseStatUpgradesTableAnnotationComposer,
+      $$BaseStatUpgradesTableCreateCompanionBuilder,
+      $$BaseStatUpgradesTableUpdateCompanionBuilder,
+      (
+        BaseStatUpgrade,
+        BaseReferences<_$AppDatabase, $BaseStatUpgradesTable, BaseStatUpgrade>,
+      ),
+      BaseStatUpgrade,
+      PrefetchHooks Function()
+    >;
+typedef $$BossShrineUpgradesTableCreateCompanionBuilder =
+    BossShrineUpgradesCompanion Function({
+      required String shrineId,
+      Value<int> level,
+      Value<int> rowid,
+    });
+typedef $$BossShrineUpgradesTableUpdateCompanionBuilder =
+    BossShrineUpgradesCompanion Function({
+      Value<String> shrineId,
+      Value<int> level,
+      Value<int> rowid,
+    });
+
+class $$BossShrineUpgradesTableFilterComposer
+    extends Composer<_$AppDatabase, $BossShrineUpgradesTable> {
+  $$BossShrineUpgradesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get shrineId => $composableBuilder(
+    column: $table.shrineId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BossShrineUpgradesTableOrderingComposer
+    extends Composer<_$AppDatabase, $BossShrineUpgradesTable> {
+  $$BossShrineUpgradesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get shrineId => $composableBuilder(
+    column: $table.shrineId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get level => $composableBuilder(
+    column: $table.level,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BossShrineUpgradesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BossShrineUpgradesTable> {
+  $$BossShrineUpgradesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get shrineId =>
+      $composableBuilder(column: $table.shrineId, builder: (column) => column);
+
+  GeneratedColumn<int> get level =>
+      $composableBuilder(column: $table.level, builder: (column) => column);
+}
+
+class $$BossShrineUpgradesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BossShrineUpgradesTable,
+          BossShrineUpgrade,
+          $$BossShrineUpgradesTableFilterComposer,
+          $$BossShrineUpgradesTableOrderingComposer,
+          $$BossShrineUpgradesTableAnnotationComposer,
+          $$BossShrineUpgradesTableCreateCompanionBuilder,
+          $$BossShrineUpgradesTableUpdateCompanionBuilder,
+          (
+            BossShrineUpgrade,
+            BaseReferences<
+              _$AppDatabase,
+              $BossShrineUpgradesTable,
+              BossShrineUpgrade
+            >,
+          ),
+          BossShrineUpgrade,
+          PrefetchHooks Function()
+        > {
+  $$BossShrineUpgradesTableTableManager(
+    _$AppDatabase db,
+    $BossShrineUpgradesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BossShrineUpgradesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BossShrineUpgradesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BossShrineUpgradesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> shrineId = const Value.absent(),
+                Value<int> level = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BossShrineUpgradesCompanion(
+                shrineId: shrineId,
+                level: level,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String shrineId,
+                Value<int> level = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BossShrineUpgradesCompanion.insert(
+                shrineId: shrineId,
+                level: level,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BossShrineUpgradesTable, BossShrineUpgrade>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $BossShrineUpgradesTable,
+                    BossShrineUpgrade
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BossShrineUpgradesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BossShrineUpgradesTable,
+      BossShrineUpgrade,
+      $$BossShrineUpgradesTableFilterComposer,
+      $$BossShrineUpgradesTableOrderingComposer,
+      $$BossShrineUpgradesTableAnnotationComposer,
+      $$BossShrineUpgradesTableCreateCompanionBuilder,
+      $$BossShrineUpgradesTableUpdateCompanionBuilder,
+      (
+        BossShrineUpgrade,
+        BaseReferences<
+          _$AppDatabase,
+          $BossShrineUpgradesTable,
+          BossShrineUpgrade
+        >,
+      ),
+      BossShrineUpgrade,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3477,4 +5900,10 @@ class $AppDatabaseManager {
       $$DisciplineSocketsTableTableManager(_db, _db.disciplineSockets);
   $$EquippedStrokesTableTableManager get equippedStrokes =>
       $$EquippedStrokesTableTableManager(_db, _db.equippedStrokes);
+  $$ArtifactItemsTableTableManager get artifactItems =>
+      $$ArtifactItemsTableTableManager(_db, _db.artifactItems);
+  $$BaseStatUpgradesTableTableManager get baseStatUpgrades =>
+      $$BaseStatUpgradesTableTableManager(_db, _db.baseStatUpgrades);
+  $$BossShrineUpgradesTableTableManager get bossShrineUpgrades =>
+      $$BossShrineUpgradesTableTableManager(_db, _db.bossShrineUpgrades);
 }

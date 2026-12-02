@@ -19,6 +19,9 @@ class OfflineProjectionInput {
     required this.equippedUltimates,
     this.armorShred = 0.0,
     this.materialMultiplier = 1.0,
+    this.goldMultiplier = 1.0,
+    this.bossTimerSeconds = kBossTimerSeconds,
+    this.offlineCapSeconds = kMaxOfflineSeconds,
   });
 
   final int lastEpochMs;
@@ -34,6 +37,9 @@ class OfflineProjectionInput {
   final Set<PathId> equippedUltimates;
   final double armorShred;
   final double materialMultiplier;
+  final double goldMultiplier;
+  final double bossTimerSeconds;
+  final int offlineCapSeconds;
 }
 
 class OfflineProjectionResult {
@@ -50,6 +56,7 @@ class OfflineProjectionResult {
     required this.hitBossWall,
     required this.blockedBossFloor,
     required this.gainedMaterial,
+    this.gainedGold = BigNum.zero,
     required this.gainedExp,
     required this.newPathLevel,
     required this.newPathExp,
@@ -68,6 +75,7 @@ class OfflineProjectionResult {
   final bool hitBossWall;
   final int? blockedBossFloor;
   final BigNum gainedMaterial;
+  final BigNum gainedGold;
   final BigNum gainedExp;
   final int newPathLevel;
   final BigNum newPathExp;
@@ -100,6 +108,7 @@ class OfflineProjectionService {
         hitBossWall: false,
         blockedBossFloor: null,
         gainedMaterial: BigNum.zero,
+        gainedGold: BigNum.zero,
         gainedExp: BigNum.zero,
         newPathLevel: input.activePathLevel,
         newPathExp: input.activePathExp,
@@ -107,8 +116,10 @@ class OfflineProjectionService {
       );
     }
 
-    final wasCappedAtMax = rawDeltaSec > kMaxOfflineSeconds;
-    final elapsed = math.min(rawDeltaSec, kMaxOfflineSeconds.toDouble());
+    final capSeconds = math.max(kMaxOfflineSeconds, input.offlineCapSeconds);
+    final bossLimit = math.max(kBossTimerSeconds, input.bossTimerSeconds);
+    final wasCappedAtMax = rawDeltaSec > capSeconds;
+    final elapsed = math.min(rawDeltaSec, capSeconds.toDouble());
     var remSec = elapsed;
 
     var floor = math.max(1, input.currentFloor);
@@ -119,6 +130,7 @@ class OfflineProjectionService {
     var hitBossWall = false;
     int? blockedBossFloor;
     var gainedMaterial = BigNum.zero;
+    var gainedGold = BigNum.zero;
     var gainedExp = BigNum.zero;
 
     if (remSec > 0.0 && !input.dpsCached.isZero) {
@@ -134,12 +146,17 @@ class OfflineProjectionService {
             equippedUltimates: input.equippedUltimates,
             armorShred: input.armorShred,
           );
-          if (tBoss <= kBossTimerSeconds) {
+          if (tBoss <= bossLimit) {
             if (remSec >= tBoss) {
               gainedMaterial += floorMaterialDrop(
                 floor,
                 isBoss: true,
                 materialMultiplier: input.materialMultiplier,
+              ).scale(kOfflineMaterialFactor);
+              gainedGold += goldDrop(
+                floor,
+                isBoss: true,
+                goldMultiplier: input.goldMultiplier,
               ).scale(kOfflineMaterialFactor);
               gainedExp += mobExpDrop(
                 floor,
@@ -181,6 +198,10 @@ class OfflineProjectionService {
               floor,
               materialMultiplier: input.materialMultiplier,
             ).scale(killsNeeded * kOfflineMaterialFactor);
+            gainedGold += goldDrop(
+              floor,
+              goldMultiplier: input.goldMultiplier,
+            ).scale(killsNeeded * kOfflineMaterialFactor);
             gainedExp += mobExpDrop(floor)
                 .scale(killsNeeded * kOfflineExpFactor);
             remSec -= tClear;
@@ -193,6 +214,10 @@ class OfflineProjectionService {
               gainedMaterial += floorMaterialDrop(
                 floor,
                 materialMultiplier: input.materialMultiplier,
+              ).scale(killsDone * kOfflineMaterialFactor);
+              gainedGold += goldDrop(
+                floor,
+                goldMultiplier: input.goldMultiplier,
               ).scale(killsDone * kOfflineMaterialFactor);
               gainedExp += mobExpDrop(floor)
                   .scale(killsDone * kOfflineExpFactor);
@@ -215,6 +240,10 @@ class OfflineProjectionService {
             farmFloor,
             materialMultiplier: input.materialMultiplier,
           ).scale(kills * kOfflineMaterialFactor);
+          gainedGold += goldDrop(
+            farmFloor,
+            goldMultiplier: input.goldMultiplier,
+          ).scale(kills * kOfflineMaterialFactor);
           gainedExp += mobExpDrop(farmFloor).scale(kills * kOfflineExpFactor);
         }
         remSec = 0.0;
@@ -222,6 +251,7 @@ class OfflineProjectionService {
     }
 
     final finalMaterial = gainedMaterial.floor();
+    final finalGold = gainedGold.floor();
     var level = input.activePathLevel.clamp(1, kMaxPathLevel);
     var exp = input.activePathExp + gainedExp;
 
@@ -252,6 +282,7 @@ class OfflineProjectionService {
       hitBossWall: hitBossWall,
       blockedBossFloor: blockedBossFloor,
       gainedMaterial: finalMaterial,
+      gainedGold: finalGold,
       gainedExp: gainedExp,
       newPathLevel: level,
       newPathExp: exp,

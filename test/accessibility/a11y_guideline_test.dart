@@ -17,7 +17,10 @@ void main() {
       addTearDown(db.close);
       await db.seedInitialData();
       await (db.update(db.playerProfiles)..where((t) => t.id.equals(1))).write(
-        PlayerProfilesCompanion(themeMode: Value(themeMode)),
+        PlayerProfilesCompanion(
+          themeMode: Value(themeMode),
+          tutorialCompleted: const Value(true),
+        ),
       );
 
       tester.view.physicalSize = const Size(412, 915);
@@ -30,6 +33,7 @@ void main() {
           overrides: [
             appDatabaseProvider.overrideWithValue(db),
             autoStartSimulationProvider.overrideWithValue(false),
+            skipLoadingScreenProvider.overrideWithValue(true),
           ],
           child: const AspilosApp(),
         ),
@@ -61,10 +65,16 @@ void main() {
     );
 
     testWidgets(
-      'renders main screen and sheets with zero overflow at 2.0x text scale on 360x640',
+      'renders all 6 windows and Settings with zero overflow at 2.0x text scale on 360x640',
       (WidgetTester tester) async {
         final db = AppDatabase.inMemory();
         addTearDown(db.close);
+        await db.seedInitialData();
+        await (db.update(
+          db.playerProfiles,
+        )..where((t) => t.id.equals(1))).write(
+          const PlayerProfilesCompanion(tutorialCompleted: Value(true)),
+        );
 
         tester.view.physicalSize = const Size(360, 640);
         tester.view.devicePixelRatio = 1.0;
@@ -81,6 +91,7 @@ void main() {
               overrides: [
                 appDatabaseProvider.overrideWithValue(db),
                 autoStartSimulationProvider.overrideWithValue(false),
+                skipLoadingScreenProvider.overrideWithValue(true),
               ],
               child: const AspilosApp(),
             ),
@@ -89,20 +100,27 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        // Open Paths sheet at 2.0x scale
-        final pathsBtn = find.text('PATHS');
-        await tester.ensureVisible(pathsBtn);
-        await tester.tap(pathsBtn);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-
-        await tester.tap(find.byTooltip('Close'));
-        await tester.pumpAndSettle();
+        for (final tab in const [
+          'GEAR',
+          'SOCKETS',
+          'PATHS',
+          'WARDROBE',
+          'STATS',
+          'UPGRADES',
+        ]) {
+          final tabFinder = find.text(tab);
+          await tester.ensureVisible(tabFinder);
+          await tester.tap(tabFinder);
+          await tester.pumpAndSettle();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'Overflow on tab $tab',
+          );
+        }
 
         // Open Settings sheet at 2.0x scale
-        final settingsBtn = find.text('SETTINGS');
-        await tester.ensureVisible(settingsBtn);
-        await tester.tap(settingsBtn);
+        await tester.tap(find.byTooltip('Settings'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       },

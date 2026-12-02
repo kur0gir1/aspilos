@@ -188,6 +188,12 @@ class OfflineSummaryDialog extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     _MetricRow(
+                      label: 'GAINED GOLD',
+                      value: '+${result.gainedGold.formatCompact()} Gold',
+                      colors: colors,
+                    ),
+                    const SizedBox(height: 8),
+                    _MetricRow(
                       label: 'GAINED EXP',
                       value: '+${result.gainedExp.formatCompact()} EXP',
                       colors: colors,
