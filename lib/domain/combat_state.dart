@@ -1,0 +1,317 @@
+import 'bignum.dart';
+import 'formulas.dart';
+import 'path_id.dart';
+
+const int kMaxCombatLogEntries = 40;
+
+enum StatBuyMode { x1, x10, max }
+
+enum LogTag { hit, crit, dot, exec, kill, boss, mastery, warning }
+
+class CombatLogEntry {
+  const CombatLogEntry({
+    required this.tag,
+    required this.message,
+    required this.tick,
+  });
+
+  final LogTag tag;
+  final String message;
+  final int tick;
+}
+
+class PathProgressState {
+  const PathProgressState({
+    required this.pathId,
+    required this.level,
+    required this.exp,
+    required this.statLevel,
+    required this.isMastered,
+    this.masteredAtEpochMs,
+  });
+
+  final PathId pathId;
+  final int level;
+  final BigNum exp;
+  final int statLevel;
+  final bool isMastered;
+  final int? masteredAtEpochMs;
+
+  PathProgressState copyWith({
+    int? level,
+    BigNum? exp,
+    int? statLevel,
+    bool? isMastered,
+    int? masteredAtEpochMs,
+    bool clearMasteredAt = false,
+  }) {
+    return PathProgressState(
+      pathId: pathId,
+      level: level ?? this.level,
+      exp: exp ?? this.exp,
+      statLevel: statLevel ?? this.statLevel,
+      isMastered: isMastered ?? this.isMastered,
+      masteredAtEpochMs: clearMasteredAt
+          ? null
+          : (masteredAtEpochMs ?? this.masteredAtEpochMs),
+    );
+  }
+}
+
+class StrokeLayerState {
+  const StrokeLayerState({
+    required this.strokeId,
+    required this.sourcePath,
+    required this.drawOrder,
+    required this.isVisible,
+  });
+
+  final String strokeId;
+  final PathId sourcePath;
+  final int drawOrder;
+  final bool isVisible;
+
+  StrokeLayerState copyWith({int? drawOrder, bool? isVisible}) {
+    return StrokeLayerState(
+      strokeId: strokeId,
+      sourcePath: sourcePath,
+      drawOrder: drawOrder ?? this.drawOrder,
+      isVisible: isVisible ?? this.isVisible,
+    );
+  }
+}
+
+/// Complete immutable snapshot of progression, loadout, preferences, and
+/// live 20 Hz combat simulation state (`specs.md §4–§5`).
+class CombatState {
+  const CombatState({
+    required this.currentFloor,
+    required this.highestFloor,
+    required this.floorKills,
+    required this.autoAdvance,
+    required this.activePath,
+    required this.lastEpochMs,
+    required this.paths,
+    required this.materials,
+    required this.sockets,
+    required this.strokes,
+    required this.reduceFlash,
+    required this.hapticsEnabled,
+    required this.themeMode,
+    required this.enemyMaxHp,
+    required this.enemyCurrentHp,
+    required this.isBossEncounter,
+    required this.bossTimerRemaining,
+    required this.bossElapsedSeconds,
+    required this.floorCombatSeconds,
+    required this.attackAccumulator,
+    required this.dotAccumulator,
+    required this.dotActive,
+    required this.hitCounter,
+    required this.cookRampStacks,
+    required this.tickCount,
+    required this.lastCritTick,
+    required this.combatLog,
+  });
+
+  factory CombatState.initial({int? nowEpochMs}) {
+    final ts = nowEpochMs ?? DateTime.now().toUtc().millisecondsSinceEpoch;
+    final floor1Hp = mobHealth(1);
+    return CombatState(
+      currentFloor: 1,
+      highestFloor: 1,
+      floorKills: 0,
+      autoAdvance: true,
+      activePath: PathId.warrior,
+      lastEpochMs: ts,
+      paths: Map<PathId, PathProgressState>.unmodifiable(
+        <PathId, PathProgressState>{
+          for (final p in PathId.values)
+            p: PathProgressState(
+              pathId: p,
+              level: 1,
+              exp: BigNum.zero,
+              statLevel: 0,
+              isMastered: false,
+            ),
+        },
+      ),
+      materials: Map<String, BigNum>.unmodifiable(<String, BigNum>{
+        for (final p in PathId.values) p.materialId: BigNum.zero,
+      }),
+      sockets: List<PathId?>.unmodifiable(
+        List<PathId?>.filled(kSocketUnlockFloors.length, null),
+      ),
+      strokes: List<StrokeLayerState>.unmodifiable(<StrokeLayerState>[
+        for (final p in PathId.values)
+          StrokeLayerState(
+            strokeId: p.strokeId,
+            sourcePath: p,
+            drawOrder: p.defaultDrawOrder,
+            isVisible: true,
+          ),
+      ]),
+      reduceFlash: false,
+      hapticsEnabled: true,
+      themeMode: 'light',
+      enemyMaxHp: floor1Hp,
+      enemyCurrentHp: floor1Hp,
+      isBossEncounter: false,
+      bossTimerRemaining: 0.0,
+      bossElapsedSeconds: 0.0,
+      floorCombatSeconds: 0.0,
+      attackAccumulator: 0.0,
+      dotAccumulator: 0.0,
+      dotActive: false,
+      hitCounter: 0,
+      cookRampStacks: 0,
+      tickCount: 0,
+      lastCritTick: -1,
+      combatLog: const <CombatLogEntry>[],
+    );
+  }
+
+  final int currentFloor;
+  final int highestFloor;
+  final int floorKills;
+  final bool autoAdvance;
+  final PathId activePath;
+  final int lastEpochMs;
+  final Map<PathId, PathProgressState> paths;
+  final Map<String, BigNum> materials;
+  final List<PathId?> sockets;
+  final List<StrokeLayerState> strokes;
+  final bool reduceFlash;
+  final bool hapticsEnabled;
+  final String themeMode;
+
+  final BigNum enemyMaxHp;
+  final BigNum enemyCurrentHp;
+  final bool isBossEncounter;
+  final double bossTimerRemaining;
+  final double bossElapsedSeconds;
+  final double floorCombatSeconds;
+  final double attackAccumulator;
+  final double dotAccumulator;
+  final bool dotActive;
+  final int hitCounter;
+  final int cookRampStacks;
+  final int tickCount;
+  final int lastCritTick;
+  final List<CombatLogEntry> combatLog;
+
+  int get masteredCount => paths.values.where((p) => p.isMastered).length;
+
+  Set<PathId> get equippedUltimates => sockets.whereType<PathId>().toSet();
+
+  PathProgressState get activePathProgress => paths[activePath]!;
+
+  BigNum get activeMaterialAmount =>
+      materials[activePath.materialId] ?? BigNum.zero;
+
+  /// Blacksmith Masterwork Alloy cuts upgrade costs by 20% across all Paths.
+  double get costMultiplier =>
+      equippedUltimates.contains(PathId.blacksmith) ? 0.80 : 1.0;
+
+  /// Active Blacksmith extraction stat (`+4%` per N) combined multiplicatively
+  /// with equipped Masterwork Alloy (`+35%` global drops).
+  double get materialMultiplier {
+    final activeFactor = activePath == PathId.blacksmith
+        ? 1.0 + 0.04 * activePathProgress.statLevel
+        : 1.0;
+    final ultFactor = equippedUltimates.contains(PathId.blacksmith)
+        ? 1.35
+        : 1.0;
+    return activeFactor * ultFactor;
+  }
+
+  /// Boss armor shred from active Scribe (`-1.5%` per N) or Blacksmith minor
+  /// concussive armor crack (`-5%`).
+  double get armorShred {
+    if (activePath == PathId.scribe) {
+      return (0.015 * activePathProgress.statLevel).clamp(0.0, 0.60);
+    }
+    if (activePath == PathId.blacksmith) {
+      return 0.05;
+    }
+    return 0.0;
+  }
+
+  /// Mastered & visible signature brush strokes ordered back-to-front by `drawOrder`.
+  List<PathId> get visibleMasteredStrokes {
+    final filtered =
+        strokes
+            .where(
+              (s) => s.isVisible && (paths[s.sourcePath]?.isMastered ?? false),
+            )
+            .toList()
+          ..sort((a, b) {
+            final orderCmp = a.drawOrder.compareTo(b.drawOrder);
+            if (orderCmp != 0) return orderCmp;
+            return a.sourcePath.defaultDrawOrder.compareTo(
+              b.sourcePath.defaultDrawOrder,
+            );
+          });
+    return List<PathId>.unmodifiable(filtered.map((s) => s.sourcePath));
+  }
+
+  CombatState copyWith({
+    int? currentFloor,
+    int? highestFloor,
+    int? floorKills,
+    bool? autoAdvance,
+    PathId? activePath,
+    int? lastEpochMs,
+    Map<PathId, PathProgressState>? paths,
+    Map<String, BigNum>? materials,
+    List<PathId?>? sockets,
+    List<StrokeLayerState>? strokes,
+    bool? reduceFlash,
+    bool? hapticsEnabled,
+    String? themeMode,
+    BigNum? enemyMaxHp,
+    BigNum? enemyCurrentHp,
+    bool? isBossEncounter,
+    double? bossTimerRemaining,
+    double? bossElapsedSeconds,
+    double? floorCombatSeconds,
+    double? attackAccumulator,
+    double? dotAccumulator,
+    bool? dotActive,
+    int? hitCounter,
+    int? cookRampStacks,
+    int? tickCount,
+    int? lastCritTick,
+    List<CombatLogEntry>? combatLog,
+  }) {
+    return CombatState(
+      currentFloor: currentFloor ?? this.currentFloor,
+      highestFloor: highestFloor ?? this.highestFloor,
+      floorKills: floorKills ?? this.floorKills,
+      autoAdvance: autoAdvance ?? this.autoAdvance,
+      activePath: activePath ?? this.activePath,
+      lastEpochMs: lastEpochMs ?? this.lastEpochMs,
+      paths: paths ?? this.paths,
+      materials: materials ?? this.materials,
+      sockets: sockets ?? this.sockets,
+      strokes: strokes ?? this.strokes,
+      reduceFlash: reduceFlash ?? this.reduceFlash,
+      hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
+      themeMode: themeMode ?? this.themeMode,
+      enemyMaxHp: enemyMaxHp ?? this.enemyMaxHp,
+      enemyCurrentHp: enemyCurrentHp ?? this.enemyCurrentHp,
+      isBossEncounter: isBossEncounter ?? this.isBossEncounter,
+      bossTimerRemaining: bossTimerRemaining ?? this.bossTimerRemaining,
+      bossElapsedSeconds: bossElapsedSeconds ?? this.bossElapsedSeconds,
+      floorCombatSeconds: floorCombatSeconds ?? this.floorCombatSeconds,
+      attackAccumulator: attackAccumulator ?? this.attackAccumulator,
+      dotAccumulator: dotAccumulator ?? this.dotAccumulator,
+      dotActive: dotActive ?? this.dotActive,
+      hitCounter: hitCounter ?? this.hitCounter,
+      cookRampStacks: cookRampStacks ?? this.cookRampStacks,
+      tickCount: tickCount ?? this.tickCount,
+      lastCritTick: lastCritTick ?? this.lastCritTick,
+      combatLog: combatLog ?? this.combatLog,
+    );
+  }
+}
