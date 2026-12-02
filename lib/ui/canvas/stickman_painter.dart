@@ -4,12 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/path_id.dart';
 import '../../theme/aspilos_colors.dart';
+import 'floating_damage.dart';
 
 /// Procedural sumi-e vector combat canvas painter.
 ///
 /// Renders strictly monochromatic vector brush work using only the measured
 /// canvas palette tokens from [AspilosColors]: `canvasBg`, `inkPrimary`,
-/// `inkBody`, `borderControl`, and `onInkPrimary`.
+/// `inkBody`, `borderControl`, `onInkPrimary`, and `statusDanger`.
 class StickmanPainter extends CustomPainter {
   const StickmanPainter({
     required this.colors,
@@ -21,6 +22,10 @@ class StickmanPainter extends CustomPainter {
     required this.disableAnimations,
     required this.critFlashActive,
     required this.visibleMasteredStrokes,
+    this.activePath = PathId.warrior,
+    this.enemyDeathProgress = 0.0,
+    this.floatingDamages = const <FloatingDamageNumber>[],
+    this.hitShakeIntensity = 0.0,
   });
 
   /// Maximum procedural brush jitter per control point when motion is enabled.
@@ -35,6 +40,10 @@ class StickmanPainter extends CustomPainter {
   final bool disableAnimations;
   final bool critFlashActive;
   final List<PathId> visibleMasteredStrokes;
+  final PathId activePath;
+  final double enemyDeathProgress;
+  final List<FloatingDamageNumber> floatingDamages;
+  final double hitShakeIntensity;
 
   /// Linearly scales core stickman stroke weight from `1.5 dp` (Lv. 1) to
   /// `4.0 dp` (Lv. 100) per `docs/PALETTE.md` §6.
@@ -79,6 +88,21 @@ class StickmanPainter extends CustomPainter {
         ..color = colors.canvasBg
         ..style = PaintingStyle.fill,
     );
+
+    // Deterministic micro hit-shake (suppressed when disableAnimations is true).
+    final clampedShake = disableAnimations
+        ? 0.0
+        : hitShakeIntensity.clamp(0.0, 1.0);
+    final shakeOffset = clampedShake <= 0.0
+        ? Offset.zero
+        : Offset(
+            math.sin(tickCount * 2.3) * 3.5 * clampedShake,
+            math.cos(tickCount * 3.1) * 2.0 * clampedShake,
+          );
+    if (shakeOffset != Offset.zero) {
+      canvas.save();
+      canvas.translate(shakeOffset.dx, shakeOffset.dy);
+    }
 
     // 2. Parchment ground brush stroke.
     final gStart = j(Offset(w * 0.06, groundY));
@@ -162,7 +186,7 @@ class StickmanPainter extends CustomPainter {
 
     // 6. Enemy or Boss silhouette + vector HP bar on the right.
     final enemyX = w * 0.72;
-    _drawEnemyAndHpBar(
+    final enemyTopY = _drawEnemyAndHpBar(
       canvas: canvas,
       size: size,
       enemyX: enemyX,
@@ -195,6 +219,33 @@ class StickmanPainter extends CustomPainter {
         j: j,
       );
     }
+
+    // 8. Per-class sumi-e attack impact VFX near enemy.
+    if (clampedPhase > 0.35) {
+      _drawPathAttackVfx(
+        canvas: canvas,
+        enemyX: enemyX,
+        groundY: groundY,
+        unit: unit,
+        heroStroke: heroStroke,
+        attackProgress: ((clampedPhase - 0.35) / 0.65).clamp(0.0, 1.0),
+        j: j,
+      );
+    }
+
+    if (shakeOffset != Offset.zero) {
+      canvas.restore();
+    }
+
+    // 9. Crisp floating combat damage numbers above the enemy.
+    paintFloatingDamages(
+      canvas,
+      size,
+      Offset(enemyX, enemyTopY - 18.0),
+      floatingDamages,
+      colors,
+      disableAnimations,
+    );
   }
 
   Paint _strokePaint(Color color, double width) => Paint()
@@ -525,7 +576,7 @@ class StickmanPainter extends CustomPainter {
     );
   }
 
-  void _drawEnemyAndHpBar({
+  double _drawEnemyAndHpBar({
     required Canvas canvas,
     required Size size,
     required double enemyX,
@@ -534,15 +585,24 @@ class StickmanPainter extends CustomPainter {
     required Offset Function(Offset) j,
   }) {
     final bob = disableAnimations ? 0.0 : math.sin(tickCount * 0.12) * 2.0;
-    final enemyStroke = _strokePaint(
+    final deathClamped = enemyDeathProgress.clamp(0.0, 1.0);
+    final enemyAlpha = (1.0 - deathClamped).clamp(0.0, 1.0);
+    final isDying = deathClamped > 0.0;
+    final deathSilhouetteColor = Color.lerp(
+      colors.statusDanger,
       colors.inkPrimary,
+      0.25,
+    )!.withValues(alpha: enemyAlpha);
+
+    final enemyStroke = _strokePaint(
+      isDying ? deathSilhouetteColor : colors.inkPrimary,
       isBossEncounter ? 3.0 : 2.2,
     );
     final enemyFill = Paint()
-      ..color = colors.inkBody
+      ..color = isDying ? deathSilhouetteColor : colors.inkBody
       ..style = PaintingStyle.fill;
     final eyePaint = _strokePaint(
-      colors.onInkPrimary,
+      colors.onInkPrimary.withValues(alpha: enemyAlpha),
       isBossEncounter ? 2.4 : 1.8,
     );
 
@@ -553,98 +613,364 @@ class StickmanPainter extends CustomPainter {
       final topY = groundY - height + bob;
       silhouetteTopY = topY - unit * 0.14;
 
-      final bossBody = _buildPolyline(
-        [
-          Offset(enemyX - unit * 0.34, groundY - unit * 0.04),
-          Offset(enemyX - unit * 0.42, groundY - height * 0.56 + bob),
-          Offset(enemyX - unit * 0.24, groundY - height * 0.80 + bob),
-          Offset(enemyX - unit * 0.36, topY - unit * 0.12),
-          Offset(enemyX - unit * 0.14, topY + unit * 0.04),
-          Offset(enemyX, topY - unit * 0.14),
-          Offset(enemyX + unit * 0.14, topY + unit * 0.04),
-          Offset(enemyX + unit * 0.36, topY - unit * 0.12),
-          Offset(enemyX + unit * 0.24, groundY - height * 0.80 + bob),
-          Offset(enemyX + unit * 0.42, groundY - height * 0.56 + bob),
-          Offset(enemyX + unit * 0.34, groundY - unit * 0.04),
-          Offset(enemyX + unit * 0.14, groundY - unit * 0.12),
-          Offset(enemyX, groundY - unit * 0.02),
-          Offset(enemyX - unit * 0.14, groundY - unit * 0.12),
-        ],
-        j,
-        close: true,
-      );
-      canvas.drawPath(bossBody, enemyFill);
-      canvas.drawPath(bossBody, enemyStroke);
+      if (enemyAlpha > 0.0) {
+        final bossBody = _buildPolyline(
+          [
+            Offset(enemyX - unit * 0.34, groundY - unit * 0.04),
+            Offset(enemyX - unit * 0.42, groundY - height * 0.56 + bob),
+            Offset(enemyX - unit * 0.24, groundY - height * 0.80 + bob),
+            Offset(enemyX - unit * 0.36, topY - unit * 0.12),
+            Offset(enemyX - unit * 0.14, topY + unit * 0.04),
+            Offset(enemyX, topY - unit * 0.14),
+            Offset(enemyX + unit * 0.14, topY + unit * 0.04),
+            Offset(enemyX + unit * 0.36, topY - unit * 0.12),
+            Offset(enemyX + unit * 0.24, groundY - height * 0.80 + bob),
+            Offset(enemyX + unit * 0.42, groundY - height * 0.56 + bob),
+            Offset(enemyX + unit * 0.34, groundY - unit * 0.04),
+            Offset(enemyX + unit * 0.14, groundY - unit * 0.12),
+            Offset(enemyX, groundY - unit * 0.02),
+            Offset(enemyX - unit * 0.14, groundY - unit * 0.12),
+          ],
+          j,
+          close: true,
+        );
+        canvas.drawPath(bossBody, enemyFill);
+        canvas.drawPath(bossBody, enemyStroke);
 
-      final eyeY = topY + height * 0.24;
-      canvas.drawLine(
-        j(Offset(enemyX - unit * 0.16, eyeY - unit * 0.02)),
-        j(Offset(enemyX - unit * 0.05, eyeY + unit * 0.02)),
-        eyePaint,
-      );
-      canvas.drawLine(
-        j(Offset(enemyX + unit * 0.05, eyeY + unit * 0.02)),
-        j(Offset(enemyX + unit * 0.16, eyeY - unit * 0.02)),
-        eyePaint,
-      );
+        final eyeY = topY + height * 0.24;
+        canvas.drawLine(
+          j(Offset(enemyX - unit * 0.16, eyeY - unit * 0.02)),
+          j(Offset(enemyX - unit * 0.05, eyeY + unit * 0.02)),
+          eyePaint,
+        );
+        canvas.drawLine(
+          j(Offset(enemyX + unit * 0.05, eyeY + unit * 0.02)),
+          j(Offset(enemyX + unit * 0.16, eyeY - unit * 0.02)),
+          eyePaint,
+        );
+      }
     } else {
       final height = unit * 0.82;
       final topY = groundY - height + bob;
       silhouetteTopY = topY;
 
-      final shade = _buildPolyline(
-        [
-          Offset(enemyX - unit * 0.20, groundY - unit * 0.04),
-          Offset(enemyX - unit * 0.24, groundY - height * 0.54 + bob),
-          Offset(enemyX - unit * 0.14, topY + unit * 0.10),
-          Offset(enemyX, topY),
-          Offset(enemyX + unit * 0.14, topY + unit * 0.10),
-          Offset(enemyX + unit * 0.24, groundY - height * 0.54 + bob),
-          Offset(enemyX + unit * 0.20, groundY - unit * 0.04),
-          Offset(enemyX, groundY - unit * 0.10),
-        ],
-        j,
-        close: true,
-      );
-      canvas.drawPath(shade, enemyFill);
-      canvas.drawPath(shade, enemyStroke);
+      if (enemyAlpha > 0.0) {
+        final shade = _buildPolyline(
+          [
+            Offset(enemyX - unit * 0.20, groundY - unit * 0.04),
+            Offset(enemyX - unit * 0.24, groundY - height * 0.54 + bob),
+            Offset(enemyX - unit * 0.14, topY + unit * 0.10),
+            Offset(enemyX, topY),
+            Offset(enemyX + unit * 0.14, topY + unit * 0.10),
+            Offset(enemyX + unit * 0.24, groundY - height * 0.54 + bob),
+            Offset(enemyX + unit * 0.20, groundY - unit * 0.04),
+            Offset(enemyX, groundY - unit * 0.10),
+          ],
+          j,
+          close: true,
+        );
+        canvas.drawPath(shade, enemyFill);
+        canvas.drawPath(shade, enemyStroke);
 
-      final eyeY = topY + height * 0.28;
-      canvas.drawLine(
-        j(Offset(enemyX - unit * 0.10, eyeY)),
-        j(Offset(enemyX - unit * 0.03, eyeY + unit * 0.01)),
-        eyePaint,
-      );
-      canvas.drawLine(
-        j(Offset(enemyX + unit * 0.03, eyeY + unit * 0.01)),
-        j(Offset(enemyX + unit * 0.10, eyeY)),
-        eyePaint,
+        final eyeY = topY + height * 0.28;
+        canvas.drawLine(
+          j(Offset(enemyX - unit * 0.10, eyeY)),
+          j(Offset(enemyX - unit * 0.03, eyeY + unit * 0.01)),
+          eyePaint,
+        );
+        canvas.drawLine(
+          j(Offset(enemyX + unit * 0.03, eyeY + unit * 0.01)),
+          j(Offset(enemyX + unit * 0.10, eyeY)),
+          eyePaint,
+        );
+      }
+    }
+
+    if (isDying && enemyAlpha > 0.0) {
+      _drawEnemyDeathFlecks(
+        canvas: canvas,
+        enemyX: enemyX,
+        groundY: groundY,
+        unit: unit,
+        deathProgress: deathClamped,
+        alpha: enemyAlpha,
+        j: j,
       );
     }
 
-    // Thin vector HP bar positioned above the enemy silhouette.
-    final barWidth = math.min(
-      size.width * 0.40,
-      isBossEncounter ? unit * 1.05 : unit * 0.72,
-    );
-    final barHeight = isBossEncounter ? 6.0 : 4.5;
-    final maxBarLeft = math.max(8.0, size.width - barWidth - 8.0);
-    final barLeft = (enemyX - barWidth / 2.0).clamp(8.0, maxBarLeft);
-    final maxBarTop = math.max(4.0, groundY - barHeight - 4.0);
-    final barTop = (silhouetteTopY - 14.0).clamp(4.0, maxBarTop);
-    final trackRect = Rect.fromLTWH(barLeft, barTop, barWidth, barHeight);
+    // Thin vector HP bar positioned above the enemy silhouette (fades out on death).
+    final hpBarAlpha = isDying
+        ? (1.0 - deathClamped * 2.0).clamp(0.0, 1.0)
+        : 1.0;
+    if (hpBarAlpha > 0.0) {
+      final barWidth = math.min(
+        size.width * 0.40,
+        isBossEncounter ? unit * 1.05 : unit * 0.72,
+      );
+      final barHeight = isBossEncounter ? 6.0 : 4.5;
+      final maxBarLeft = math.max(8.0, size.width - barWidth - 8.0);
+      final barLeft = (enemyX - barWidth / 2.0).clamp(8.0, maxBarLeft);
+      final maxBarTop = math.max(4.0, groundY - barHeight - 4.0);
+      final barTop = (silhouetteTopY - 14.0).clamp(4.0, maxBarTop);
+      final trackRect = Rect.fromLTWH(barLeft, barTop, barWidth, barHeight);
 
-    final hpClamped = enemyHpFraction.clamp(0.0, 1.0);
-    if (hpClamped > 0.0) {
+      final hpClamped = enemyHpFraction.clamp(0.0, 1.0);
+      if (hpClamped > 0.0) {
+        canvas.drawRect(
+          Rect.fromLTWH(barLeft, barTop, barWidth * hpClamped, barHeight),
+          Paint()
+            ..color = colors.inkPrimary.withValues(alpha: hpBarAlpha)
+            ..style = PaintingStyle.fill,
+        );
+      }
+
       canvas.drawRect(
-        Rect.fromLTWH(barLeft, barTop, barWidth * hpClamped, barHeight),
-        Paint()
-          ..color = colors.inkPrimary
-          ..style = PaintingStyle.fill,
+        trackRect,
+        _strokePaint(colors.borderControl.withValues(alpha: hpBarAlpha), 1.5),
       );
     }
 
-    canvas.drawRect(trackRect, _strokePaint(colors.borderControl, 1.5));
+    return silhouetteTopY;
+  }
+
+  void _drawEnemyDeathFlecks({
+    required Canvas canvas,
+    required double enemyX,
+    required double groundY,
+    required double unit,
+    required double deathProgress,
+    required double alpha,
+    required Offset Function(Offset) j,
+  }) {
+    final centerY = groundY - unit * (isBossEncounter ? 0.58 : 0.40);
+    final dangerFill = Paint()
+      ..color = colors.statusDanger.withValues(alpha: alpha)
+      ..style = PaintingStyle.fill;
+    final inkFill = Paint()
+      ..color = colors.inkPrimary.withValues(alpha: alpha * 0.85)
+      ..style = PaintingStyle.fill;
+
+    final spread = disableAnimations ? 0.35 : deathProgress;
+    const fleckCount = 10;
+    for (var i = 0; i < fleckCount; i++) {
+      final angle = -math.pi * 0.85 + (i / (fleckCount - 1)) * math.pi * 0.70;
+      final dist = unit * (0.14 + 0.38 * spread) * (0.75 + (i % 3) * 0.20);
+      final pos = Offset(
+        enemyX + math.cos(angle) * dist,
+        centerY + math.sin(angle) * dist - unit * 0.16 * spread,
+      );
+      final radius = math.max(1.4, unit * (0.030 - (i % 3) * 0.006));
+      canvas.drawCircle(j(pos), radius, i.isEven ? dangerFill : inkFill);
+    }
+  }
+
+  void _drawPathAttackVfx({
+    required Canvas canvas,
+    required double enemyX,
+    required double groundY,
+    required double unit,
+    required double heroStroke,
+    required double attackProgress,
+    required Offset Function(Offset) j,
+  }) {
+    final alpha = (1.0 - attackProgress * 0.45).clamp(0.25, 1.0);
+    final primaryPaint = _strokePaint(
+      colors.inkPrimary.withValues(alpha: alpha),
+      math.max(2.0, heroStroke * 1.15),
+    );
+    final accentPaint = _strokePaint(
+      colors.inkBody.withValues(alpha: alpha * 0.85),
+      math.max(1.4, heroStroke * 0.70),
+    );
+    final fillPaint = Paint()
+      ..color = colors.inkPrimary.withValues(alpha: alpha)
+      ..style = PaintingStyle.fill;
+
+    final impactCenter = Offset(
+      enemyX - unit * 0.05,
+      groundY - unit * (isBossEncounter ? 0.56 : 0.42),
+    );
+
+    switch (activePath) {
+      case PathId.warrior:
+        // Bold diagonal cleave arc across enemy.
+        final cleave = Path()
+          ..moveTo(
+            j(impactCenter + Offset(-unit * 0.30, -unit * 0.32)).dx,
+            j(impactCenter + Offset(-unit * 0.30, -unit * 0.32)).dy,
+          )
+          ..quadraticBezierTo(
+            j(impactCenter + Offset(unit * 0.10, -unit * 0.08)).dx,
+            j(impactCenter + Offset(unit * 0.10, -unit * 0.08)).dy,
+            j(impactCenter + Offset(unit * 0.28, unit * 0.30)).dx,
+            j(impactCenter + Offset(unit * 0.28, unit * 0.30)).dy,
+          );
+        canvas.drawPath(
+          cleave,
+          _strokePaint(
+            colors.inkPrimary.withValues(alpha: alpha),
+            math.max(3.0, heroStroke * 1.45),
+          ),
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.18, -unit * 0.28)),
+          j(impactCenter + Offset(unit * 0.20, unit * 0.14)),
+          accentPaint,
+        );
+      case PathId.mage:
+        // Swirling ink-burn ember arcs + orbiting ember flecks.
+        final arcA = Path()
+          ..moveTo(
+            j(impactCenter + Offset(-unit * 0.24, unit * 0.12)).dx,
+            j(impactCenter + Offset(-unit * 0.24, unit * 0.12)).dy,
+          )
+          ..quadraticBezierTo(
+            j(impactCenter + Offset(-unit * 0.10, -unit * 0.32)).dx,
+            j(impactCenter + Offset(-unit * 0.10, -unit * 0.32)).dy,
+            j(impactCenter + Offset(unit * 0.24, -unit * 0.14)).dx,
+            j(impactCenter + Offset(unit * 0.24, -unit * 0.14)).dy,
+          );
+        final arcB = Path()
+          ..moveTo(
+            j(impactCenter + Offset(unit * 0.24, -unit * 0.04)).dx,
+            j(impactCenter + Offset(unit * 0.24, -unit * 0.04)).dy,
+          )
+          ..quadraticBezierTo(
+            j(impactCenter + Offset(unit * 0.06, unit * 0.34)).dx,
+            j(impactCenter + Offset(unit * 0.06, unit * 0.34)).dy,
+            j(impactCenter + Offset(-unit * 0.22, unit * 0.18)).dx,
+            j(impactCenter + Offset(-unit * 0.22, unit * 0.18)).dy,
+          );
+        canvas.drawPath(arcA, primaryPaint);
+        canvas.drawPath(arcB, accentPaint);
+        for (var i = 0; i < 4; i++) {
+          final theta =
+              (i * math.pi / 2.0) +
+              (disableAnimations ? 0.2 : attackProgress * 1.8);
+          final ember =
+              impactCenter +
+              Offset(
+                math.cos(theta) * unit * 0.22,
+                math.sin(theta) * unit * 0.22,
+              );
+          canvas.drawCircle(j(ember), math.max(1.8, unit * 0.026), fillPaint);
+        }
+      case PathId.rogue:
+        // Rapid twin X-incision slashes.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.26, -unit * 0.26)),
+          j(impactCenter + Offset(unit * 0.26, unit * 0.24)),
+          primaryPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(unit * 0.26, -unit * 0.24)),
+          j(impactCenter + Offset(-unit * 0.26, unit * 0.26)),
+          primaryPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.32, -unit * 0.10)),
+          j(impactCenter + Offset(-unit * 0.10, unit * 0.08)),
+          accentPaint,
+        );
+      case PathId.scribe:
+        // Stamped square calligraphy seal + ink splatter.
+        final sealSize = unit * 0.32;
+        final sealRect = Rect.fromCenter(
+          center: j(impactCenter),
+          width: sealSize,
+          height: sealSize,
+        );
+        canvas.drawRect(sealRect, primaryPaint);
+        canvas.drawRect(sealRect.deflate(3.5), accentPaint);
+        canvas.drawLine(
+          j(impactCenter + Offset(-sealSize * 0.28, 0)),
+          j(impactCenter + Offset(sealSize * 0.28, 0)),
+          accentPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(0, -sealSize * 0.28)),
+          j(impactCenter + Offset(0, sealSize * 0.28)),
+          accentPaint,
+        );
+        const splatters = <Offset>[
+          Offset(-0.28, -0.22),
+          Offset(0.28, -0.20),
+          Offset(0.26, 0.24),
+          Offset(-0.24, 0.26),
+        ];
+        for (final offset in splatters) {
+          canvas.drawCircle(
+            j(impactCenter + Offset(offset.dx * unit, offset.dy * unit)),
+            math.max(1.6, unit * 0.025),
+            fillPaint,
+          );
+        }
+      case PathId.cook:
+        // Triple rapid chop lines + coarse salt flecks.
+        for (var i = -1; i <= 1; i++) {
+          final dy = i * unit * 0.14;
+          canvas.drawLine(
+            j(impactCenter + Offset(-unit * 0.24, dy - unit * 0.10)),
+            j(impactCenter + Offset(unit * 0.24, dy + unit * 0.06)),
+            i == 0 ? primaryPaint : accentPaint,
+          );
+        }
+        const saltOffsets = <Offset>[
+          Offset(-0.18, -0.24),
+          Offset(0.14, -0.22),
+          Offset(0.26, 0.02),
+          Offset(-0.22, 0.22),
+          Offset(0.16, 0.24),
+        ];
+        final saltPaint = Paint()
+          ..color = colors.onInkPrimary.withValues(alpha: alpha)
+          ..style = PaintingStyle.fill;
+        for (final offset in saltOffsets) {
+          final pt = j(
+            impactCenter + Offset(offset.dx * unit, offset.dy * unit),
+          );
+          canvas.drawRect(
+            Rect.fromCenter(center: pt, width: 3.0, height: 3.0),
+            saltPaint,
+          );
+          canvas.drawRect(
+            Rect.fromCenter(center: pt, width: 3.0, height: 3.0),
+            _strokePaint(colors.inkPrimary.withValues(alpha: alpha), 0.9),
+          );
+        }
+      case PathId.blacksmith:
+        // Heavy horizontal concussive shockwave arcs.
+        final wave1 = Path()
+          ..moveTo(
+            j(impactCenter + Offset(-unit * 0.14, -unit * 0.28)).dx,
+            j(impactCenter + Offset(-unit * 0.14, -unit * 0.28)).dy,
+          )
+          ..quadraticBezierTo(
+            j(impactCenter + Offset(unit * 0.08, 0)).dx,
+            j(impactCenter + Offset(unit * 0.08, 0)).dy,
+            j(impactCenter + Offset(-unit * 0.14, unit * 0.28)).dx,
+            j(impactCenter + Offset(-unit * 0.14, unit * 0.28)).dy,
+          );
+        final wave2 = Path()
+          ..moveTo(
+            j(impactCenter + Offset(unit * 0.04, -unit * 0.34)).dx,
+            j(impactCenter + Offset(unit * 0.04, -unit * 0.34)).dy,
+          )
+          ..quadraticBezierTo(
+            j(impactCenter + Offset(unit * 0.30, 0)).dx,
+            j(impactCenter + Offset(unit * 0.30, 0)).dy,
+            j(impactCenter + Offset(unit * 0.04, unit * 0.34)).dx,
+            j(impactCenter + Offset(unit * 0.04, unit * 0.34)).dy,
+          );
+        canvas.drawPath(
+          wave1,
+          _strokePaint(
+            colors.inkPrimary.withValues(alpha: alpha),
+            math.max(2.8, heroStroke * 1.35),
+          ),
+        );
+        canvas.drawPath(wave2, accentPaint);
+    }
   }
 
   void _drawNormalStrikeArc({
@@ -741,10 +1067,14 @@ class StickmanPainter extends CustomPainter {
         tickCount != oldDelegate.tickCount ||
         disableAnimations != oldDelegate.disableAnimations ||
         critFlashActive != oldDelegate.critFlashActive ||
+        activePath != oldDelegate.activePath ||
+        enemyDeathProgress != oldDelegate.enemyDeathProgress ||
+        hitShakeIntensity != oldDelegate.hitShakeIntensity ||
         !_strokesEqual(
           visibleMasteredStrokes,
           oldDelegate.visibleMasteredStrokes,
-        );
+        ) ||
+        !_floatingDamagesEqual(floatingDamages, oldDelegate.floatingDamages);
   }
 
   static bool _colorsEqual(AspilosColors a, AspilosColors b) {
@@ -753,10 +1083,23 @@ class StickmanPainter extends CustomPainter {
         a.inkPrimary == b.inkPrimary &&
         a.inkBody == b.inkBody &&
         a.borderControl == b.borderControl &&
-        a.onInkPrimary == b.onInkPrimary;
+        a.onInkPrimary == b.onInkPrimary &&
+        a.statusDanger == b.statusDanger;
   }
 
   static bool _strokesEqual(List<PathId> a, List<PathId> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  static bool _floatingDamagesEqual(
+    List<FloatingDamageNumber> a,
+    List<FloatingDamageNumber> b,
+  ) {
     if (identical(a, b)) return true;
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
