@@ -1,60 +1,45 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'theme/aspilos_colors.dart';
+import 'data/app_database.dart';
+import 'state/game_controller.dart';
 import 'theme/aspilos_theme.dart';
+import 'ui/home_screen.dart';
 
-void main() {
-  runApp(const ProviderScope(child: AspilosApp()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final database = await AppDatabase.openLocal();
+  runApp(
+    ProviderScope(
+      overrides: [appDatabaseProvider.overrideWithValue(database)],
+      child: const AspilosApp(),
+    ),
+  );
 }
 
-class AspilosApp extends StatelessWidget {
+class AspilosApp extends ConsumerWidget {
   const AspilosApp({super.key});
 
+  ThemeMode _resolveThemeMode(String raw) {
+    return switch (raw) {
+      'dark' => ThemeMode.dark,
+      'system' => ThemeMode.system,
+      _ => ThemeMode.light,
+    };
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeModeRaw = ref.watch(
+      gameControllerProvider.select((s) => s.combat.themeMode),
+    );
     return MaterialApp(
       title: 'ÁSPILOS',
       debugShowCheckedModeBanner: false,
       theme: buildAspilosTheme(brightness: Brightness.light),
       darkTheme: buildAspilosTheme(brightness: Brightness.dark),
-      themeMode: ThemeMode.light,
-      home: const AspilosBootstrapScreen(),
-    );
-  }
-}
-
-class AspilosBootstrapScreen extends StatelessWidget {
-  const AspilosBootstrapScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AspilosColors>()!;
-    return Scaffold(
-      backgroundColor: colors.canvasBg,
-      body: SafeArea(
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'ÁSPILOS',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 5,
-                  color: colors.inkPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'FLOOR 1 • WARRIOR LV. 1',
-                style: TextStyle(fontSize: 13, color: colors.inkMuted),
-              ),
-            ],
-          ),
-        ),
-      ),
+      themeMode: _resolveThemeMode(themeModeRaw),
+      home: const AspilosHomeScreen(),
     );
   }
 }

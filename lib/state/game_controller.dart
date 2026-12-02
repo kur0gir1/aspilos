@@ -94,12 +94,13 @@ class GameController extends Notifier<GameUiState> {
   /// and starts the 20 Hz + 30s flush timers when enabled.
   Future<void> initialize({int? nowEpochMs}) async {
     final db = ref.read(appDatabaseProvider);
-    final now = nowEpochMs ?? DateTime.now().toUtc().millisecondsSinceEpoch;
-    await db.seedInitialData(nowEpochMs: now);
+    await db.seedInitialData(nowEpochMs: nowEpochMs);
     if (_disposed) return;
 
     final hydrated = await _loadFromDatabase(db);
     if (_disposed) return;
+
+    final now = nowEpochMs ?? DateTime.now().toUtc().millisecondsSinceEpoch;
 
     final applied = _applyOfflineProjection(
       hydrated.combat,
