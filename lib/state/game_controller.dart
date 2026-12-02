@@ -1,0 +1,680 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/widgets.dart' show AppLifecycleState;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/app_database.dart';
+import '../domain/bignum.dart';
+import '../domain/combat_engine.dart';
+import '../domain/combat_state.dart';
+import '../domain/formulas.dart';
+import '../domain/offline_projection.dart';
+import '../domain/path_id.dart';
+
+/// Compile-time QA/Developer flag (`--dart-define=ASPILOS_DEV=true`).
+/// Tree-shaken out of release builds (`docs/SECURITY.md §1`).
+const bool kAspilosDev = bool.fromEnvironment(
+  'ASPILOS_DEV',
+  defaultValue: false,
+);
+
+const int _kMaxAnomalyLogEntries = 50;
+const Duration _kSimulationTickInterval = Duration(milliseconds: 50);
+const Duration _kFlushInterval = Duration(seconds: 30);
+const Set<String> _kAllowedThemeModes = <String>{'light', 'dark', 'system'};
+
+final appDatabaseProvider = Provider<AppDatabase>(
+  (ref) => throw UnimplementedError('Override appDatabaseProvider'),
+);
+
+final autoStartSimulationProvider = Provider<bool>((ref) => true);
+
+class GameUiState {
+  const GameUiState({
+    required this.isLoaded,
+    required this.combat,
+    this.pendingOfflineSummary,
+    this.anomalyLog = const <String>[],
+    this.lastTickDurationMs = 0,
+  });
+
+  final bool isLoaded;
+  final CombatState combat;
+  final OfflineProjectionResult? pendingOfflineSummary;
+  final List<String> anomalyLog;
+  final int lastTickDurationMs;
+
+  GameUiState copyWith({
+    bool? isLoaded,
+    CombatState? combat,
+    OfflineProjectionResult? pendingOfflineSummary,
+    bool clearOfflineSummary = false,
+    List<String>? anomalyLog,
+    int? lastTickDurationMs,
+  }) {
+    return GameUiState(
+      isLoaded: isLoaded ?? this.isLoaded,
+      combat: combat ?? this.combat,
+      pendingOfflineSummary: clearOfflineSummary
+          ? null
+          : (pendingOfflineSummary ?? this.pendingOfflineSummary),
+      anomalyLog: anomalyLog ?? this.anomalyLog,
+      lastTickDurationMs: lastTickDurationMs ?? this.lastTickDurationMs,
+    );
+  }
+}
+
+final gameControllerProvider = NotifierProvider<GameController, GameUiState>(
+  GameController.new,
+);
+
+/// Riverpod controller bridging the 20 Hz combat simulation to Drift persistence
+/// and app lifecycle hooks (`specs.md §5.8–§5.9`).
+class GameController extends Notifier<GameUiState> {
+  Timer? _tickTimer;
+  Timer? _flushTimer;
+  Future<void>? _activeFlush;
+  bool _pendingFlush = false;
+  bool _disposed = false;
+
+  @override
+  GameUiState build() {
+    _disposed = false;
+    ref.onDispose(() {
+      _disposed = true;
+      _stopTimers();
+    });
+
+    return GameUiState(isLoaded: false, combat: CombatState.initial());
+  }
+
+  /// Hydrates state from Drift, projects offline earnings up to [nowEpochMs],
+  /// and starts the 20 Hz + 30s flush timers when enabled.
+  Future<void> initialize({int? nowEpochMs}) async {
+    final db = ref.read(appDatabaseProvider);
+    final now = nowEpochMs ?? DateTime.now().toUtc().millisecondsSinceEpoch;
+    await db.seedInitialData(nowEpochMs: now);
+    if (_disposed) return;
+
+    final hydrated = await _loadFromDatabase(db);
+    if (_disposed) return;
+
+    final applied = _applyOfflineProjection(
+      hydrated.combat,
+      nowEpochMs: now,
+      dpsCachedOverride: hydrated.dpsCached,
+      existingAnomalies: state.anomalyLog,
+    );
+
+    state = GameUiState(
+      isLoaded: true,
+      combat: applied.combat,
+      pendingOfflineSummary: applied.summary,
+      anomalyLog: applied.anomalies,
+      lastTickDurationMs: 0,
+    );
+
+    if (applied.didMutate) {
+      await flushToDatabase();
+    }
+    _startTimersIfEnabled();
+  }
+
+  /// Reloads state directly from Drift (e.g. after JSON save import) without
+  /// re-applying offline progression deltas.
+  Future<void> reloadFromDatabase() async {
+    _stopTimers();
+    final db = ref.read(appDatabaseProvider);
+    final hydrated = await _loadFromDatabase(db);
+    if (_disposed) return;
+
+    state = state.copyWith(
+      isLoaded: true,
+      combat: hydrated.combat,
+      clearOfflineSummary: true,
+      lastTickDurationMs: 0,
+    );
+    _startTimersIfEnabled();
+  }
+
+  /// Transactionally persists the in-memory `CombatState` snapshot to Drift.
+  Future<void> flushToDatabase() async {
+    if (_disposed || !state.isLoaded) return;
+    if (_activeFlush != null) {
+      _pendingFlush = true;
+      await _activeFlush;
+      return;
+    }
+
+    final completer = Completer<void>();
+    _activeFlush = completer.future;
+    try {
+      do {
+        _pendingFlush = false;
+        await _writeSnapshotToDatabase();
+      } while (_pendingFlush && !_disposed);
+    } finally {
+      _activeFlush = null;
+      completer.complete();
+    }
+  }
+
+  Future<void> _writeSnapshotToDatabase() async {
+    if (_disposed || !state.isLoaded) return;
+    final sw = Stopwatch()..start();
+    final db = ref.read(appDatabaseProvider);
+    final combat = state.combat;
+    final dpsCached = CombatEngine.estimateEffectiveDps(combat);
+    final farmFloor = isBossFloor(combat.currentFloor)
+        ? math.max(1, combat.currentFloor - 1)
+        : combat.currentFloor;
+    final rawKillSec = dpsCached.isZero
+        ? 2.0
+        : math.max(kMinKillSeconds, mobHealth(farmFloor).ratioTo(dpsCached));
+    final avgKillSec = (rawKillSec.isFinite && rawKillSec > 0.0)
+        ? rawKillSec
+        : 2.0;
+    final expPerSec = mobExpDrop(farmFloor).scale(1.0 / avgKillSec);
+    final epochMs = combat.lastEpochMs > 0
+        ? combat.lastEpochMs
+        : DateTime.now().toUtc().millisecondsSinceEpoch;
+
+    await db.transaction(() async {
+      await (db.update(db.playerProfiles)..where((t) => t.id.equals(1))).write(
+        PlayerProfilesCompanion(
+          currentFloor: Value(combat.currentFloor),
+          highestFloor: Value(combat.highestFloor),
+          floorKills: Value(combat.floorKills),
+          autoAdvance: Value(combat.autoAdvance),
+          activePathId: Value(combat.activePath.id),
+          lastEpochMs: Value(epochMs),
+          dpsCachedMantissa: Value(dpsCached.mantissa),
+          dpsCachedExponent: Value(dpsCached.exponent),
+          expPerSecMantissa: Value(expPerSec.mantissa),
+          expPerSecExponent: Value(expPerSec.exponent),
+          avgKillSeconds: Value(avgKillSec),
+          reduceFlash: Value(combat.reduceFlash),
+          hapticsEnabled: Value(combat.hapticsEnabled),
+          themeMode: Value(combat.themeMode),
+        ),
+      );
+
+      for (final p in combat.paths.values) {
+        await db
+            .into(db.pathMasteries)
+            .insertOnConflictUpdate(
+              PathMasteriesCompanion.insert(
+                pathId: p.pathId.id,
+                currentLevel: Value(p.level),
+                expMantissa: Value(p.exp.mantissa),
+                expExponent: Value(p.exp.exponent),
+                statLevel: Value(p.statLevel),
+                isMastered: Value(p.isMastered),
+                masteredAtEpochMs: Value(p.masteredAtEpochMs),
+              ),
+            );
+      }
+
+      for (final entry in combat.materials.entries) {
+        await db
+            .into(db.inventoryMaterials)
+            .insertOnConflictUpdate(
+              InventoryMaterialsCompanion.insert(
+                materialId: entry.key,
+                amountMantissa: Value(entry.value.mantissa),
+                amountExponent: Value(entry.value.exponent),
+              ),
+            );
+      }
+
+      for (var i = 0; i < combat.sockets.length; i++) {
+        await db
+            .into(db.disciplineSockets)
+            .insertOnConflictUpdate(
+              DisciplineSocketsCompanion.insert(
+                socketIndex: Value(i),
+                equippedPathUltimate: Value(combat.sockets[i]?.id),
+              ),
+            );
+      }
+
+      for (final st in combat.strokes) {
+        await db
+            .into(db.equippedStrokes)
+            .insertOnConflictUpdate(
+              EquippedStrokesCompanion.insert(
+                strokeId: st.strokeId,
+                sourcePathId: st.sourcePath.id,
+                drawOrder: st.drawOrder,
+                isVisible: Value(st.isVisible),
+              ),
+            );
+      }
+    });
+
+    sw.stop();
+    if (!_disposed && sw.elapsedMilliseconds > 100) {
+      state = state.copyWith(
+        anomalyLog: _appendAnomaly(
+          state.anomalyLog,
+          'db_flush_slow:${sw.elapsedMilliseconds}ms',
+        ),
+      );
+    }
+  }
+
+  /// Handles `WidgetsBindingObserver.didChangeAppLifecycleState` transitions.
+  Future<void> onAppLifecycleChanged(
+    AppLifecycleState lifecycleState, {
+    int? nowEpochMs,
+  }) async {
+    if (_disposed || !state.isLoaded) return;
+    final now = nowEpochMs ?? DateTime.now().toUtc().millisecondsSinceEpoch;
+
+    switch (lifecycleState) {
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+        _stopTimers();
+        state = state.copyWith(combat: state.combat.copyWith(lastEpochMs: now));
+        await flushToDatabase();
+      case AppLifecycleState.resumed:
+        final applied = _applyOfflineProjection(
+          state.combat,
+          nowEpochMs: now,
+          existingAnomalies: state.anomalyLog,
+        );
+        state = state.copyWith(
+          combat: applied.combat,
+          pendingOfflineSummary: applied.summary ?? state.pendingOfflineSummary,
+          anomalyLog: applied.anomalies,
+        );
+        if (applied.didMutate) {
+          await flushToDatabase();
+        }
+        _startTimersIfEnabled();
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.hidden:
+        break;
+    }
+  }
+
+  void switchPath(PathId targetPath) {
+    final next = CombatEngine.switchPath(state.combat, targetPath);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void upgradeActiveStat(StatBuyMode mode) {
+    final next = CombatEngine.upgradeActiveStat(state.combat, mode);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void toggleAutoAdvance() {
+    _commitPlayerAction(CombatEngine.toggleAutoAdvance(state.combat));
+  }
+
+  void retryBoss() {
+    final next = CombatEngine.retryBoss(state.combat);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void equipSocket(int socketIndex, PathId? ultimate) {
+    final next = CombatEngine.equipSocket(state.combat, socketIndex, ultimate);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void toggleStrokeVisibility(String strokeId) {
+    final next = CombatEngine.toggleStrokeVisibility(state.combat, strokeId);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void moveStrokeOrder(String strokeId, int newOrder) {
+    final next = CombatEngine.reorderStroke(state.combat, strokeId, newOrder);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void setReduceFlash(bool value) {
+    if (state.combat.reduceFlash == value) return;
+    _commitPlayerAction(state.combat.copyWith(reduceFlash: value));
+  }
+
+  void setHapticsEnabled(bool value) {
+    if (state.combat.hapticsEnabled == value) return;
+    _commitPlayerAction(state.combat.copyWith(hapticsEnabled: value));
+  }
+
+  void setThemeMode(String mode) {
+    if (!_kAllowedThemeModes.contains(mode)) return;
+    if (state.combat.themeMode == mode) return;
+    _commitPlayerAction(state.combat.copyWith(themeMode: mode));
+  }
+
+  void dismissOfflineSummary() {
+    if (state.pendingOfflineSummary == null) return;
+    state = state.copyWith(clearOfflineSummary: true);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Dev / QA helpers (stripped in release builds when ASPILOS_DEV=false)
+  // ---------------------------------------------------------------------------
+
+  void devInjectFloor(int floor) {
+    if (!kAspilosDev) return;
+    final target = math.max(1, floor);
+    final updated = CombatEngine.spawnEnemyForFloor(
+      state.combat.copyWith(
+        currentFloor: target,
+        highestFloor: math.max(state.combat.highestFloor, target),
+        floorKills: 0,
+      ),
+      resetFloorTimers: true,
+    );
+    _commitPlayerAction(updated);
+  }
+
+  void devGrantMaterials(PathId path, BigNum amount) {
+    if (!kAspilosDev) return;
+    final updatedMaterials = Map<String, BigNum>.of(state.combat.materials);
+    updatedMaterials[path.materialId] =
+        (updatedMaterials[path.materialId] ?? BigNum.zero) + amount;
+    _commitPlayerAction(
+      state.combat.copyWith(
+        materials: Map<String, BigNum>.unmodifiable(updatedMaterials),
+      ),
+    );
+  }
+
+  void devSimulateOffline(Duration delta) {
+    if (!kAspilosDev) return;
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final simulatedLastEpoch = now - delta.inMilliseconds;
+    final applied = _applyOfflineProjection(
+      state.combat.copyWith(lastEpochMs: simulatedLastEpoch),
+      nowEpochMs: now,
+      existingAnomalies: state.anomalyLog,
+    );
+    state = state.copyWith(
+      combat: applied.combat,
+      pendingOfflineSummary: applied.summary,
+      anomalyLog: applied.anomalies,
+    );
+    unawaited(flushToDatabase());
+  }
+
+  void _commitPlayerAction(CombatState nextCombat) {
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    state = state.copyWith(combat: nextCombat.copyWith(lastEpochMs: now));
+    unawaited(flushToDatabase());
+  }
+
+  void _startTimersIfEnabled() {
+    if (_disposed || !ref.read(autoStartSimulationProvider)) return;
+    _tickTimer ??= Timer.periodic(_kSimulationTickInterval, (_) => _onTick());
+    _flushTimer ??= Timer.periodic(
+      _kFlushInterval,
+      (_) => unawaited(flushToDatabase()),
+    );
+  }
+
+  void _stopTimers() {
+    _tickTimer?.cancel();
+    _tickTimer = null;
+    _flushTimer?.cancel();
+    _flushTimer = null;
+  }
+
+  void _onTick() {
+    if (_disposed || !state.isLoaded) return;
+    final sw = Stopwatch()..start();
+    final result = CombatEngine.tick(
+      state.combat,
+      dtSeconds: 0.05,
+      nowEpochMs: DateTime.now().toUtc().millisecondsSinceEpoch,
+    );
+    sw.stop();
+
+    final tickMs = sw.elapsedMilliseconds;
+    var anomalies = state.anomalyLog;
+    if (tickMs > 50) {
+      anomalies = _appendAnomaly(anomalies, 'tick_overrun:${tickMs}ms');
+    }
+
+    state = state.copyWith(
+      combat: result.state,
+      anomalyLog: anomalies,
+      lastTickDurationMs: tickMs,
+    );
+
+    if (result.didMilestone) {
+      unawaited(flushToDatabase());
+    }
+  }
+
+  Future<({CombatState combat, BigNum? dpsCached})> _loadFromDatabase(
+    AppDatabase db,
+  ) async {
+    final profile = await db.getProfile();
+    final pathRows = await db.getAllPaths();
+    final materialRows = await db.getAllMaterials();
+    final socketRows = await db.getAllSockets();
+    final strokeRows = await db.getAllStrokes();
+
+    final paths = <PathId, PathProgressState>{
+      for (final p in PathId.values)
+        p: PathProgressState(
+          pathId: p,
+          level: 1,
+          exp: BigNum.zero,
+          statLevel: 0,
+          isMastered: false,
+        ),
+    };
+    for (final row in pathRows) {
+      final id = pathIdFromString(row.pathId);
+      if (id == null) continue;
+      paths[id] = PathProgressState(
+        pathId: id,
+        level: row.currentLevel.clamp(1, kMaxPathLevel),
+        exp:
+            BigNum.tryFromParts(row.expMantissa, row.expExponent) ??
+            BigNum.zero,
+        statLevel: math.max(0, row.statLevel),
+        isMastered: row.isMastered,
+        masteredAtEpochMs: row.masteredAtEpochMs,
+      );
+    }
+
+    final materials = <String, BigNum>{
+      for (final p in PathId.values) p.materialId: BigNum.zero,
+    };
+    for (final row in materialRows) {
+      materials[row.materialId] =
+          BigNum.tryFromParts(row.amountMantissa, row.amountExponent) ??
+          BigNum.zero;
+    }
+
+    final sockets = List<PathId?>.filled(kSocketUnlockFloors.length, null);
+    for (final row in socketRows) {
+      if (row.socketIndex < 0 || row.socketIndex >= sockets.length) continue;
+      final ult = row.equippedPathUltimate;
+      sockets[row.socketIndex] = ult != null ? pathIdFromString(ult) : null;
+    }
+
+    final strokesById = <String, StrokeLayerState>{
+      for (final p in PathId.values)
+        p.strokeId: StrokeLayerState(
+          strokeId: p.strokeId,
+          sourcePath: p,
+          drawOrder: p.defaultDrawOrder,
+          isVisible: true,
+        ),
+    };
+    for (final row in strokeRows) {
+      final source = pathIdFromString(row.sourcePathId);
+      if (source == null) continue;
+      strokesById[row.strokeId] = StrokeLayerState(
+        strokeId: row.strokeId,
+        sourcePath: source,
+        drawOrder: row.drawOrder,
+        isVisible: row.isVisible,
+      );
+    }
+
+    final activePath = pathIdFromString(profile.activePathId) ?? PathId.warrior;
+    final currentFloor = math.max(1, profile.currentFloor);
+    final highestFloor = math.max(currentFloor, profile.highestFloor);
+    final baseState = CombatState.initial(nowEpochMs: profile.lastEpochMs)
+        .copyWith(
+          currentFloor: currentFloor,
+          highestFloor: highestFloor,
+          floorKills: profile.floorKills.clamp(0, kKillsPerFloor - 1),
+          autoAdvance: profile.autoAdvance,
+          activePath: activePath,
+          lastEpochMs: profile.lastEpochMs,
+          paths: Map<PathId, PathProgressState>.unmodifiable(paths),
+          materials: Map<String, BigNum>.unmodifiable(materials),
+          sockets: List<PathId?>.unmodifiable(sockets),
+          strokes: List<StrokeLayerState>.unmodifiable(strokesById.values),
+          reduceFlash: profile.reduceFlash,
+          hapticsEnabled: profile.hapticsEnabled,
+          themeMode: _kAllowedThemeModes.contains(profile.themeMode)
+              ? profile.themeMode
+              : 'light',
+        );
+
+    final cachedDps = BigNum.tryFromParts(
+      profile.dpsCachedMantissa,
+      profile.dpsCachedExponent,
+    );
+
+    return (
+      combat: CombatEngine.spawnEnemyForFloor(
+        baseState,
+        resetFloorTimers: true,
+      ),
+      dpsCached: (cachedDps != null && !cachedDps.isZero) ? cachedDps : null,
+    );
+  }
+
+  ({
+    CombatState combat,
+    OfflineProjectionResult? summary,
+    List<String> anomalies,
+    bool didMutate,
+  })
+  _applyOfflineProjection(
+    CombatState combat, {
+    required int nowEpochMs,
+    BigNum? dpsCachedOverride,
+    required List<String> existingAnomalies,
+  }) {
+    final dps = dpsCachedOverride ?? CombatEngine.estimateEffectiveDps(combat);
+    final activeProgress = combat.activePathProgress;
+    final result = OfflineProjectionService.project(
+      OfflineProjectionInput(
+        lastEpochMs: combat.lastEpochMs,
+        nowEpochMs: nowEpochMs,
+        currentFloor: combat.currentFloor,
+        highestFloor: combat.highestFloor,
+        floorKills: combat.floorKills,
+        autoAdvance: combat.autoAdvance,
+        dpsCached: dps,
+        activePathLevel: activeProgress.level,
+        activePathExp: activeProgress.exp,
+        activePathMastered: activeProgress.isMastered,
+        equippedUltimates: combat.equippedUltimates,
+        armorShred: combat.armorShred,
+        materialMultiplier: combat.materialMultiplier,
+      ),
+    );
+
+    var anomalies = existingAnomalies;
+    final log = List<CombatLogEntry>.of(combat.combatLog);
+
+    if (result.clockRollbackDetected) {
+      anomalies = _appendAnomaly(
+        anomalies,
+        'clock_rollback:${combat.lastEpochMs}->$nowEpochMs',
+      );
+      log.add(
+        CombatLogEntry(
+          tag: LogTag.warning,
+          message:
+              '[!] Device clock rollback detected — offline gains clamped to 0',
+          tick: combat.tickCount,
+        ),
+      );
+      if (log.length > kMaxCombatLogEntries) {
+        log.removeRange(0, log.length - kMaxCombatLogEntries);
+      }
+      return (
+        combat: combat.copyWith(
+          lastEpochMs: nowEpochMs,
+          combatLog: List<CombatLogEntry>.unmodifiable(log),
+        ),
+        summary: result,
+        anomalies: anomalies,
+        didMutate: true,
+      );
+    }
+
+    if (result.elapsedSeconds <= 0.0) {
+      return (
+        combat: combat.copyWith(lastEpochMs: nowEpochMs),
+        summary: null,
+        anomalies: anomalies,
+        didMutate: false,
+      );
+    }
+
+    final updatedMaterials = Map<String, BigNum>.of(combat.materials);
+    final matId = combat.activePath.materialId;
+    updatedMaterials[matId] =
+        (updatedMaterials[matId] ?? BigNum.zero) + result.gainedMaterial;
+
+    final updatedPaths = Map<PathId, PathProgressState>.of(combat.paths);
+    updatedPaths[combat.activePath] = activeProgress.copyWith(
+      level: result.newPathLevel,
+      exp: result.newPathExp,
+      isMastered: activeProgress.isMastered || result.newlyMastered,
+      masteredAtEpochMs: result.newlyMastered
+          ? nowEpochMs
+          : activeProgress.masteredAtEpochMs,
+    );
+
+    final updatedCombat = CombatEngine.spawnEnemyForFloor(
+      combat.copyWith(
+        currentFloor: result.newFloor,
+        highestFloor: result.newHighestFloor,
+        floorKills: result.newFloorKills,
+        autoAdvance: result.newAutoAdvance,
+        lastEpochMs: nowEpochMs,
+        paths: Map<PathId, PathProgressState>.unmodifiable(updatedPaths),
+        materials: Map<String, BigNum>.unmodifiable(updatedMaterials),
+      ),
+      resetFloorTimers: true,
+    );
+
+    return (
+      combat: updatedCombat,
+      summary: result.shouldShowModal ? result : null,
+      anomalies: anomalies,
+      didMutate: true,
+    );
+  }
+
+  static List<String> _appendAnomaly(List<String> current, String entry) {
+    final next = List<String>.of(current)..add(entry);
+    if (next.length > _kMaxAnomalyLogEntries) {
+      next.removeRange(0, next.length - _kMaxAnomalyLogEntries);
+    }
+    return List<String>.unmodifiable(next);
+  }
+}
