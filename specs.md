@@ -6,7 +6,7 @@
 | **Organization** | TBD (Owner-configured before store release; see `docs/RELEASE.md`) |
 | **Target Platform** | Mobile (iOS 15+ / Android API 26+) |
 | **Status** | Living Document / Single Source of Truth |
-| **Version** | 1.1.0-SPEC |
+| **Version** | 2.0.0-SPEC |
 | **Canonical Timezone Anchor** | UTC (`DateTime.now().toUtc().millisecondsSinceEpoch`) for all persisted timestamps and offline delta calculations |
 
 ---
@@ -15,10 +15,11 @@
 
 **Problem:** Traditional incremental mobile RPGs rely on punitive prestige resets, dead-end class trees, bloated multi-currency economies, and heavy sprite sheets or server-dependent loops that break offline.
 
-**Core Architecture:** ÁSPILOS is a strictly offline-first, monochromatic incremental mobile RPG built in Flutter (Dart 3.x) with Drift (SQLite) and Riverpod. A decoupled 20 Hz fixed-timestep simulation loop drives pure-DPS combat on a procedural `CustomPainter` sumi-e parchment canvas. Progression uses **Modular Path Mastery**:
-1. Level any unmastered **Path** (Vocation) from Level 1 to its definitive cap at Level 100 using its single dedicated floor-dropped material (no Gold or secondary currencies).
-2. Reaching Level 100 permanently awards **Global Resonance** (`1.25^M`), extracts the Path's **Ultimate Skill** into the permanent armory, and unlocks its **Signature Brush Stroke** for the stickman's visual layer wardrobe.
-3. Players switch Paths freely at any time with zero progress loss, retain mastered Paths as playable active profiles, and combine unlocked Ultimates across up to 5 **Discipline Sockets** unlocked at floor milestones.
+**Core Architecture:** ÁSPILOS is an offline-first incremental mobile RPG built in Flutter (Dart 3.x) with Drift (SQLite) and Riverpod. A decoupled 20 Hz fixed-timestep simulation loop drives pure-DPS combat on a procedural `CustomPainter` sumi-e parchment canvas with floating damage numbers, per-class ink attack VFX, and red-flash enemy death dissolves. Progression combines **Modular Path Mastery**, a **5-Currency Economy**, and **5-Piece Class Equipment Sets**:
+1. **Modular Path Mastery:** Level any **Path** (Vocation) from Lv. 1 to Lv. 100 using its dedicated floor-dropped resource. Mastery permanently awards **Global Resonance** (`1.25^M`), extracts the Path's **Ultimate Skill** into up to 5 **Discipline Sockets** (Floors 100–500), and unlocks its **Signature Brush Stroke**.
+2. **5-Currency Economy:** **Gold** upgrades Universal Base Stats; **Class Unique Resources** upgrade each Class's Specialty; **Ink Dust** (from auto-salvaged equipment) enhances artifacts (`+0 → +20`); **Boss Seals** (`F % 10 == 0`) unlock permanent Account Shrines; **Reforge Stones** reroll substats/unique effects on White, Black, and Rainbow gear.
+3. **5-Piece Class Equipment:** Genshin-style artifacts (*Blade/Brush, Inkstone, Hanko Seal, Scroll, Mantle*) across a **10-tier rarity ladder** (ROYGBIV → White → Black → Rainbow) with **2-pc & 4-pc class set bonuses + 5th flex off-piece slot**.
+4. **Onboarding & Segregated Windows:** Launches with a sumi-e **Loading Screen** and interactive 30s **Tutorial** (skippable) into a real game HUD: Top currency/settings bar, Upper Combat Arena, and 6 segregated bottom windows (`Upgrades`, `Equipment`, `Sockets`, `Paths`, `Wardrobe`, `Player Stats`) rendered with **Dry-Brush Sumi-e Frames** and **Custom Hand-Drawn Vector Icons**.
 
 **Key Resilience Guarantees:**
 - **Zero-overflow arithmetic:** Custom normalized `BigNum` ($m \times 10^e$) avoids IEEE 754 overflow beyond $1.79 \times 10^{308}$.
@@ -35,7 +36,7 @@
 | **UI & Rendering** | Flutter (Dart 3.x) + `CustomPainter` | Cross-platform mobile UI and procedural Bezier sumi-e stickman/enemy rendering (no raster sprites). |
 | **Typography** | JetBrains Mono (bundled asset) | Monospaced combat telemetry, timers, and `BigNum` readouts with tabular alignment. |
 | **State & Simulation** | Riverpod (`flutter_riverpod`) | Reactive UI bindings and decoupled 20 Hz (`50 ms`) combat simulation `Notifier`. |
-| **Local Database** | Drift (`drift` + `sqlite3_flutter_libs`) | Compile-time verified, type-safe local SQLite persistence. Zero network latency. |
+| **Local Database** | Drift (`drift` + `sqlite3`) | Compile-time verified, type-safe local SQLite persistence (`schemaVersion: 2` with non-destructive v1→v2 migration). |
 | **Serialization & Save Export** | `dart:convert` + `crypto` (SHA-256) | Versioned JSON save export/import with integrity checksum validation. |
 | **Haptics & Accessibility** | `HapticFeedback` + `Semantics` | Tactile upgrade feedback, screen-reader labels, and `MediaQuery.disableAnimations` respect. |
 | **Backend / Updates** | Public GitHub Releases (`kur0gir1/aspilos`) | Core gameplay is 100% offline-first with no backend/auth/telemetry; optional read-only HTTPS check against GitHub Releases API powers in-app update prompts + SHA-256 APK verification. |
@@ -80,8 +81,8 @@
 
 ### 4.2 Local Database Schema (Drift — `lib/data/tables.dart`)
 
-> **Schema Design Notes:**
-> - **Gold is omitted:** Dedicated Path materials are the sole upgrade currency.
+> **Schema Design Notes (v2.0):**
+> - **Schema Version:** Drift `schemaVersion = 2` (adds Gold, Ink Dust, Boss Seals, Reforge Stones, Auto-Salvage, Tutorial flag, `ArtifactItems`, `BaseStatUpgrades`, `BossShrineUpgrades` cleanly via `onUpgrade`).
 > - **BigNum columns:** Stored as `(real mantissa, int exponent)` pairs, normalized on write (`1.0 <= m < 10.0`, or `m == 0.0 && e == 0`).
 > - **Single-row profile:** `PlayerProfiles` enforces `id = 1` for the active save slot.
 
@@ -157,18 +158,21 @@ class EquippedStrokes extends Table {
 }
 ```
 
-### 4.3 JSON Save Export Schema (v1)
+### 4.3 JSON Save Export Schema (v2 — Backward-Compatible v1 Import)
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "exportedAtEpochMs": 1764681600000,
   "checksumSha256": "<hex-sha256-of-canonical-payload>",
   "payload": {
-    "profile": { "...PlayerProfiles row..." },
+    "profile": { "...PlayerProfiles row (includes Gold, InkDust, BossSeals, ReforgeStones, autoSalvageRarity, tutorialCompleted)..." },
     "paths": [ "...6 PathMasteries rows..." ],
     "materials": [ "...6 InventoryMaterials rows..." ],
     "sockets": [ "...5 DisciplineSockets rows..." ],
-    "strokes": [ "...EquippedStrokes rows..." ]
+    "strokes": [ "...6 EquippedStrokes rows..." ],
+    "artifacts": [ "...ArtifactItems rows (equipped + bag)..." ],
+    "baseStats": [ "...5 BaseStatUpgrades rows..." ],
+    "shrines": [ "...5 BossShrineUpgrades rows..." ]
   }
 }
 ```
@@ -271,11 +275,27 @@ $$\text{Value} = m \times 10^e \quad \text{where } 1.0 \le m < 10.0 \text{ and }
   - Socket 1: Floor 100 | Socket 2: Floor 200 | Socket 3: Floor 300 | Socket 4: Floor 400 | Socket 5: Floor 500
 - **Build Freedom Rules:** Free reconfiguration anytime; no duplicate Ultimates; all equipped Ultimates operate simultaneously and combine multiplicatively.
 
-### 5.7 Visual Canvas & Procedural Line Jitter
-- **Layout Split:** Top 40% Canvas (`CustomPainter`) | Middle 20% Monospaced Telemetry Log (`JetBrains Mono`) | Bottom 40% The Docket (Path bar, Stat upgrades, Socket tray, Path drawer).
-- **Procedural Jitter:** Control points perturbed per-stroke by bounded deterministic/seeded jitter (`±1.2 dp`) at 20 Hz so the ink feels alive without causing layout shift.
+### 5.7 Visual Canvas, Dry-Brush UI & Combat Animations (v2.0)
+- **Game HUD Layout:**
+  - **Top Bar:** 5-currency strip with custom hand-drawn icons (`Gold`, active `Class Resource`, `Ink Dust`, `Boss Seals`, `Reforge Stones`), Floor/Boss badge, and top-right `Settings` icon button.
+  - **Upper Combat Arena (~42%):** `StickmanPainter` canvas with floating damage numbers directly above the enemy (no scrolling text log), red-flash enemy death fade (`0.25s`), per-class sumi-e attack VFX, micro hit-shake, and compact Farm Lock / Retry Boss controls.
+  - **Lower Segregated Windows (~46%) + 6-Icon Bottom Nav Bar (~12%):** `Upgrades` | `Equipment` | `Sockets` | `Paths` | `Wardrobe` | `Player Stats`, all framed with asymmetric rough dry-brush ink borders (`DryBrushFrame`) and custom hand-drawn vector icons (`BrushIcon`).
+- **Onboarding:** Starts on a sumi-e **Loading Screen** (`assets/branding/splash_mark.png`), then enters an interactive 4-step **Tutorial** (first hit → Gold Base Strike upgrade → first Red Artifact equip → explore windows) with a `SKIP TUTORIAL` option.
 - **Line Weight Progression:** Core stickman stroke widens linearly from `1.5 dp` (Lv. 1) to `4.0 dp` (Lv. 100) of the active Path.
-- **Critical Hit Visuals:** Instant polarity inversion scoped to the canvas impact frame/crit callout, throttled to **at most 1 pulse per 500 ms ($\le 2\text{ Hz}$)** and suppressed completely when `reduceFlash == true` or `MediaQuery.disableAnimations == true`.
+- **Photosensitivity & Motion Safety:** Crit flash throttled to $\le 2\text{ Hz}$ (`500 ms` cooldown); jitter, hit-shake, prismatic rainbow sweep, and crit flashes respect `reduceFlash` and `MediaQuery.disableAnimations`.
+
+### 5.10 5-Currency Economy, 5-Piece Class Equipment & Shrines (v2.0)
+- **5 Currencies:**
+  1. **Gold:** Dropped by all mobs/bosses; upgrades 5 Universal Base Stats (`Base Strike`, `Attack Speed`, `Crit Chance`, `Crit Multiplier`, `Gold Gain`).
+  2. **Class Unique Resources:** Upgrade each Path's Specialty Stat.
+  3. **Ink Dust:** Gained from salvaging / auto-salvaging gear; enhances artifacts `+0 → +20`.
+  4. **Boss Seals:** Dropped exclusively by bosses (`F % 10 == 0`); upgrades 5 permanent Account Shrines (`Artifact Drop Rate`, `Boss Timer +1s..+15s`, `Offline Cap 12h → 24h`, `Gold Multiplier`, `Salvage Yield`).
+  5. **Reforge Stones:** Dropped by bosses & Violet+ salvages; rerolls substats or unique effects on White/Black/Rainbow gear.
+- **5-Piece Class Equipment (100-Slot Bag + Auto-Salvage Filter):**
+  - **5 Slots:** `Blade/Brush` (Flat Strike), `Inkstone` (Strike %), `Hanko Seal` (APS % / Crit Chance %), `Scroll` (Crit Mult % / Boss Damage %), `Mantle` (Gold % / Material % / Artifact Drop %).
+  - **6 Class Sets (2-pc & 4-pc bonuses + 5th flex off-piece slot):** Warrior (*Iron Ledger*), Mage (*Lampblack Tome*), Rogue (*Graphite Shroud*), Scribe (*Palimpsest Folio*), Cook (*Salt & Cleaver*), Blacksmith (*Forge Cinders*).
+  - **10-Tier Rarity Ladder (`docs/PALETTE.md §1.4`):**
+    1. Red (F1+, `1.0x`, 1 sub) → 2. Orange (F15+, `1.3x`, 1 sub) → 3. Yellow (F35+, `1.7x`, 2 subs) → 4. Green (F60+, `2.2x`, 2 subs) → 5. Blue (F90+, `2.9x`, 3 subs) → 6. Indigo (F130+, `3.8x`, 3 subs) → 7. Violet (F180+, `5.0x`, 4 subs) → 8. **White** (F250+, `7.0x`, 4 subs + 1 Unique Effect) → 9. **Black** (F350+, `10.0x`, 4 subs + 1 Amplified Mythic Effect) → 10. **Rainbow** (F500+, `15.0x`, 4 subs + Prismatic Effect scaling with Mastered Paths `M`).
 
 ### 5.8 Offline Progress Projection & Clock Integrity
 On app resume (`AppLifecycleState.resumed`):
@@ -298,7 +318,7 @@ On app resume (`AppLifecycleState.resumed`):
    - **Continuous Farming Fallback (when `autoAdvance == false` or after hitting a boss wall):**
      $$\text{Gained Material} += \left\lfloor \frac{\Delta t_{\text{rem}}}{t_{\text{kill}}(F)} \times \text{Drop}(F) \times 0.25 \right\rfloor$$
      $$\text{Gained Path EXP} += \text{EXPPerSecond}_{\text{cached}}(F) \times 0.50 \times \Delta t_{\text{rem}}$$
-   - *(All gained Path EXP is applied to the active Path up to Level 100 mastery; no Gold is awarded.)*
+   - *(All gained Path EXP is applied to the active Path up to Level 100 mastery; offline kills also award Gold scaled by `0.25 × GoldMult` and respect the Offline Cap Shrine extending the 12h cap up to 24h.)*
 
 ### 5.9 Persistence Flush Cadence
 State lives in Riverpod memory during 20 Hz ticks and flushes transactionally to Drift on:

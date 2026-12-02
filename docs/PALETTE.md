@@ -44,6 +44,23 @@ Used strictly for semantic system alerts (boss timeout, clock-rollback warning, 
 | **Pine Ink** | `#1F5C3A` | `#6FD199` | Path Lv. 100 Mastery confirmation, valid JSON save checksum, Boss victory banner. |
 | **Ochre Ink** | `#7A4F00` | `#E8B84B` | Clock-tamper notice, Farm Floor active indicator, offline cap reached (`12h`). |
 
+### 1.4 10-Tier Equipment Rarity Palette (WCAG 2.1 Measured)
+
+All 10 tiers pair colour with an explicit `[R1 RED]`..`[R10 RAINBOW]` badge and dry-brush frame treatment so rarity never relies on colour alone. Every ink colour meets **$\ge 4.5:1$** contrast on its theme's surfaces.
+
+| Tier | Rarity | Light Hex | Light Ratio (`#F5F4F0` / `#E9E7E0`) | Dark Hex | Dark Ratio (`#111111` / `#1E1E1E`) | Frame / Card Rule |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| R1 | **Red** | `#B01E1E` | `6.26:1` / `5.56:1` | `#F47171` | `6.70:1` / `5.91:1` | Standard dry-brush frame |
+| R2 | **Orange** | `#A34200` | `5.72:1` / `5.09:1` | `#F59E4C` | `8.88:1` / `7.84:1` | Standard dry-brush frame |
+| R3 | **Yellow** | `#785400` | `6.22:1` / `5.53:1` | `#E8C547` | `11.25:1` / `9.93:1` | Standard dry-brush frame |
+| R4 | **Green** | `#1D6138` | `6.77:1` / `6.02:1` | `#6AD497` | `10.32:1` / `9.11:1` | Standard dry-brush frame |
+| R5 | **Blue** | `#144FA6` | `7.07:1` / `6.29:1` | `#6BA8FF` | `7.80:1` / `6.88:1` | Standard dry-brush frame |
+| R6 | **Indigo** | `#3C30A6` | `8.81:1` / `7.84:1` | `#9A90FF` | `7.02:1` / `6.20:1` | Standard dry-brush frame |
+| R7 | **Violet** | `#6F269E` | `7.80:1` / `6.94:1` | `#C98BFF` | `7.75:1` / `6.84:1` | Standard dry-brush frame |
+| R8 | **White** | `#1A1A1A` on `#FFFFFF` | `17.40:1` | `#111111` on `#FFFFFF` | `18.88:1` | Stark White card + double dry-brush border |
+| R9 | **Black** | `#FFFFFF` on `#000000` | `21.00:1` | `#F5F4F0` on `#000000` | `19.08:1` | Sumi Black card + stark border (Unique Mythic) |
+| R10 | **Rainbow** | `#4B2A99` | `9.13:1` / `8.12:1` | `#D4B3FF` | `10.51:1` / `9.28:1` | Prismatic dry-brush gradient border (respects `disableAnimations`) |
+
 ---
 
 ## 2. Proportions ("How Much of Each")

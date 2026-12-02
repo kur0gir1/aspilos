@@ -54,3 +54,15 @@
 - Connect `HapticFeedback` (gated by `hapticsEnabled`) and `ASPILOS_DEV=true` QA overlay.
 - Run full `docs/ACCESSIBILITY.md`, `docs/SECURITY.md`, and `docs/TESTING.md` verification gates.
 - **Exit Gate:** Zero analyzer warnings, all automated test tiers pass, manual device checklists in `docs/TESTING.md` & `docs/RELEASE.md` signed off.
+
+---
+
+## v2.0 Expansion Build Order (Parallel Worktrees)
+
+- **Wave 1 (3 Parallel Worktrees):**
+  1. `v2-artifacts-domain`: `lib/domain/artifact.dart` (5-piece class sets, 10-tier ROYGBIV+W/B/Rainbow generator, `+0..+20` enhancer, salvage/reforge) & `lib/domain/currencies.dart` (5 Gold base stats, 5 Boss Seal shrines, `PlayerStatSummary`).
+  2. `v2-brush-ui-kit`: `AspilosColors` 10-tier rarity tokens, `DryBrushFrame` / `BrushButton` (matching asymmetric sumi-e reference border), and custom hand-drawn vector `BrushIcon` suite.
+  3. `v2-combat-vfx`: `FloatingDamageNumber` painter on enemy, per-class attack VFX, red enemy death flash + fade, and micro hit-shake.
+- **Wave 2 (Integration, Persistence & Segregated Windows):**
+  1. Drift `schemaVersion: 2` (`onUpgrade` v1→v2 migration), `SavePortabilityService` v2 (backward-compatible v1 import), `CombatEngine`/`OfflineProjectionService`/`GameController` v2 wiring.
+  2. `AspilosLoadingScreen`, interactive 30s `TutorialOverlay` (+ Skip), 6 segregated bottom windows (`Upgrades`, `Equipment`, `Sockets`, `Paths`, `Wardrobe`, `Player Stats`), top currency + Settings bar, and full WCAG 2.1 AA + widget test gate.
