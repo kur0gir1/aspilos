@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Optional read-only HTTPS check against public GitHub Releases for in-app updates -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="aspilos"
+        android:label="ÁSPILOS"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
