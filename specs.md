@@ -256,7 +256,8 @@ $$\text{Value} = m \times 10^e \quad \text{where } 1.0 \le m < 10.0 \text{ and }
 | **Material Drop** | $\text{Drop}(F) = \max\left(1, \left\lfloor \frac{F^{0.95}}{3} \right\rfloor\right) \times \text{MatMult}$ | Drops the active Path's dedicated material. Bosses drop $5\times$. |
 | **Stat Upgrade Cost** | $\text{Cost}(N) = \text{BaseCost} \times 1.12^N \times \text{CostMult}$ | $\text{BaseCost} = 5$ dedicated materials. $N \ge 0$ persists permanently per Path. |
 | **Global Resonance** | $\text{Resonance} = 1.25^M$ | $M \in [0..6]$ unique Paths at Lv. 100. |
-| **Base Combat Profile** | $\text{BaseStrike} = 15,\ \text{BaseAPS} = 1.0/\text{s},\ \text{BaseCrit} = 10\%\text{ at }2.0\times$ | Modified by active Path stat upgrades ($N$) and equipped Ultimates. |
+| **Path Level-Up Growth** | $+\text{3.0 Strike},\ +0.005\text{ APS},\ +0.05\%\text{ Crit},\ +0.01\times\text{ CritMult}$ per level-up | Accumulated permanently across all Paths (`totalPathLevelUps = sum(level - 1)`, max `594`). Switching Paths never removes earned level-up base stats. |
+| **Base Combat Profile** | $\text{BaseStrike} = 15,\ \text{BaseAPS} = 1.0/\text{s},\ \text{BaseCrit} = 10\%\text{ at }2.0\times$ | Modified by Path level-ups, Gold Base Stats, active Path specialty ($N$), Artifacts, Shrines, and Ultimates. |
 | **Effective DPS** | $\text{DPS} = \left(\text{BaseStrike} + \sum \text{StatBuffs}\right) \times \text{APS} \times \text{CritEV} \times \prod \text{UltMults} \times \text{Resonance}$ | Evaluated continuously on each 50ms tick. |
 
 ### 5.5 The Six Launch Paths
