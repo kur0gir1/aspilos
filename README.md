@@ -24,3 +24,6 @@
 - `assets/icon/app_icon.png` & `assets/icon/app_icon_foreground.png` — Sumi-e enso app icon (`#000000` on `#F5F4F0`).
 - `assets/branding/splash_mark.png` — Monochrome splash emblem.
 - `assets/fonts/JetBrainsMono-{Regular,Bold}.ttf` — Bundled monospaced telemetry typography.
+
+## License
+Licensed under the [MIT License](LICENSE).
