@@ -161,22 +161,19 @@ enum PathId {
       values.where((p) => p.isMythic).toList(growable: false);
 }
 
-/// Floor milestones unlocking each of the 5 Discipline Sockets (indices 0..4).
-const List<int> kSocketUnlockFloors = <int>[10, 20, 30, 40, 50];
+/// Total Discipline Socket capacity (one per class; unlocks automatically as
+/// each class is maxed out at Lv. 100).
+int get kDisciplineSocketCount => PathId.values.length;
 
-int unlockedSocketCount(int highestFloor) {
-  var count = 0;
-  for (final floor in kSocketUnlockFloors) {
-    if (highestFloor >= floor) count++;
-  }
-  return count;
+int unlockedSocketCount(int masteredCount) {
+  return masteredCount.clamp(0, kDisciplineSocketCount);
 }
 
-bool isSocketUnlocked(int socketIndex, int highestFloor) {
-  if (socketIndex < 0 || socketIndex >= kSocketUnlockFloors.length) {
+bool isSocketUnlocked(int socketIndex, int masteredCount) {
+  if (socketIndex < 0 || socketIndex >= kDisciplineSocketCount) {
     return false;
   }
-  return highestFloor >= kSocketUnlockFloors[socketIndex];
+  return masteredCount > socketIndex;
 }
 
 PathId? pathIdFromString(String id) {

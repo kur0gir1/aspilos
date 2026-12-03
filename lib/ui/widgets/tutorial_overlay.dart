@@ -89,8 +89,8 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay> {
       ),
       _ => (
         'STEP 4/4: SEGREGATED WINDOWS',
-        'Switch between Upgrades, Gear, Paths, Summon, and More (Sockets '
-            'F10–F50, Wardrobe, Stats) below. Settings lives on the top right.',
+        'Switch between Upgrades, Gear, Paths, Summon, and More (Sockets, '
+            'Wardrobe, Stats) below. Settings lives on the top right.',
         'BEGIN JOURNEY',
         BrushIconType.play,
         () => controller.completeTutorial(),

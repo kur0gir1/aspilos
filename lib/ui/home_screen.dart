@@ -611,7 +611,7 @@ class _BottomNavBar extends StatelessWidget {
     (int windowIndex, String label, String subtitle, BrushIconType icon)
   >
   _moreTabs = <(int, String, String, BrushIconType)>[
-    (2, 'SOCKETS', 'Discipline Ultimates (F10–F50)', BrushIconType.socket),
+    (2, 'SOCKETS', 'Unlocks per Maxed Class', BrushIconType.socket),
     (4, 'WARDROBE', 'Mastered Brush Layers', BrushIconType.wardrobe),
     (5, 'STATS', 'Combat & Economy Totals', BrushIconType.stats),
   ];

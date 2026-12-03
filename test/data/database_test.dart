@@ -58,8 +58,11 @@ void main() {
         isTrue,
       );
 
-      expect(sockets.length, 5);
-      expect(sockets.map((s) => s.socketIndex).toList(), [0, 1, 2, 3, 4]);
+      expect(sockets.length, PathId.values.length);
+      expect(
+        sockets.map((s) => s.socketIndex).toList(),
+        List<int>.generate(PathId.values.length, (i) => i),
+      );
       expect(sockets.every((s) => s.equippedPathUltimate == null), isTrue);
 
       expect(strokes.length, PathId.values.length);

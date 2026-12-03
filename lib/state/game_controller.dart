@@ -773,7 +773,7 @@ class GameController extends Notifier<GameUiState> {
           BigNum.zero;
     }
 
-    final sockets = List<PathId?>.filled(kSocketUnlockFloors.length, null);
+    final sockets = List<PathId?>.filled(kDisciplineSocketCount, null);
     for (final row in socketRows) {
       if (row.socketIndex < 0 || row.socketIndex >= sockets.length) continue;
       final ult = row.equippedPathUltimate;

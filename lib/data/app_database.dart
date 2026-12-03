@@ -158,7 +158,7 @@ class AppDatabase extends _$AppDatabase {
         );
       }
 
-      for (var i = 0; i < kSocketUnlockFloors.length; i++) {
+      for (var i = 0; i < kDisciplineSocketCount; i++) {
         await into(disciplineSockets).insert(
           DisciplineSocketsCompanion.insert(socketIndex: Value(i)),
           mode: InsertMode.insertOrIgnore,

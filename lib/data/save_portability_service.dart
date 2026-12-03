@@ -680,10 +680,10 @@ class SavePortabilityService {
     required Set<String> masteredPaths,
     required int highestFloor,
   }) {
-    if (list.length != kSocketUnlockFloors.length) {
-      throw const SaveImportException(
+    if (list.isEmpty || list.length > kDisciplineSocketCount) {
+      throw SaveImportException(
         'invalid_sockets_count',
-        'sockets must contain exactly 5 socket entries.',
+        'sockets must contain between 1 and $kDisciplineSocketCount socket entries.',
       );
     }
 
@@ -700,7 +700,7 @@ class SavePortabilityService {
       }
       final index = _requireInt(item, 'socketIndex');
       if (index < 0 ||
-          index >= kSocketUnlockFloors.length ||
+          index >= kDisciplineSocketCount ||
           !seenIndices.add(index)) {
         throw SaveImportException(
           'invalid_socket_index',
@@ -727,10 +727,10 @@ class SavePortabilityService {
             'Ultimate $ult is not mastered.',
           );
         }
-        if (!isSocketUnlocked(index, highestFloor)) {
+        if (!isSocketUnlocked(index, masteredPaths.length)) {
           throw SaveImportException(
             'locked_socket',
-            'Socket $index is locked at highestFloor=$highestFloor.',
+            'Socket $index is locked (requires ${index + 1} mastered classes, have ${masteredPaths.length}).',
           );
         }
       }
@@ -741,6 +741,17 @@ class SavePortabilityService {
           equippedPathUltimate: Value(ult as String?),
         ),
       );
+    }
+
+    for (var i = 0; i < kDisciplineSocketCount; i++) {
+      if (!seenIndices.contains(i)) {
+        companions.add(
+          DisciplineSocketsCompanion.insert(
+            socketIndex: Value(i),
+            equippedPathUltimate: const Value(null),
+          ),
+        );
+      }
     }
 
     return companions;

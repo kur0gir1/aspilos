@@ -237,8 +237,8 @@ class _SocketPickerSheet extends ConsumerWidget {
     final colors = Theme.of(context).extension<AspilosColors>()!;
     final combat = ref.watch(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
-    final unlockFloor = kSocketUnlockFloors[socketIndex];
-    final unlocked = isSocketUnlocked(socketIndex, combat.highestFloor);
+    final requiredMastered = socketIndex + 1;
+    final unlocked = isSocketUnlocked(socketIndex, combat.masteredCount);
     final currentEquipped = combat.sockets[socketIndex];
 
     return _SheetScaffold(
@@ -256,8 +256,10 @@ class _SocketPickerSheet extends ConsumerWidget {
                   border: Border.all(color: colors.borderControl, width: 1.5),
                 ),
                 child: Text(
-                  '[LOCKED] Reach Floor $unlockFloor to unlock this Discipline '
-                  'Socket (Highest Floor: ${combat.highestFloor}).',
+                  '[LOCKED] Max out $requiredMastered '
+                  '${requiredMastered == 1 ? "class" : "classes"} (Lv. 100) '
+                  'to unlock this Discipline Socket '
+                  '(${combat.masteredCount} maxed).',
                   style: TextStyle(fontSize: 13, color: colors.inkBody),
                 ),
               )

@@ -91,7 +91,7 @@ void main() {
       expect(s.activePath, PathId.warrior);
       expect(s.paths.length, PathId.values.length);
       expect(s.materials.length, PathId.values.length);
-      expect(s.sockets.length, 5);
+      expect(s.sockets.length, PathId.values.length);
       expect(s.strokes.length, PathId.values.length);
       expect(s.masteredCount, 0);
       expect(s.visibleMasteredStrokes, isEmpty);
@@ -225,69 +225,47 @@ void main() {
       expect(after.isBossEncounter, isFalse);
     });
 
-    test(
-      'milestone flag fires on crossing socket floor 10 and on Lv. 100 mastery',
-      () {
-        // 1. Crossing Floor 9 -> 10 triggers didMilestone.
-        var s = _withStatLevel(
-          CombatState.initial(nowEpochMs: baseEpoch)
-              .copyWith(currentFloor: 9, highestFloor: 9, floorKills: 9),
-          PathId.warrior,
-          500,
-        );
-        s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
+    test('milestone flag fires on Lv. 100 mastery', () {
+      var s = _withStatLevel(
+        CombatState.initial(nowEpochMs: baseEpoch),
+        PathId.warrior,
+        500,
+      );
+      s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
 
-        var sawFloorMilestone = false;
-        for (var i = 0; i < 40; i++) {
-          final res = CombatEngine.tick(s, critRoll: (_) => false);
-          s = res.state;
-          if (res.didMilestone) {
-            sawFloorMilestone = true;
-            break;
-          }
-        }
-        expect(sawFloorMilestone, isTrue);
-        expect(s.highestFloor, 10);
+      // Reaching Lv. 100 triggers didMilestone & mastery log.
+      final almostMasteredPaths = Map<PathId, PathProgressState>.of(s.paths);
+      almostMasteredPaths[PathId.warrior] = almostMasteredPaths[PathId.warrior]!
+          .copyWith(
+            level: 99,
+            exp: pathExpRequired(99) - BigNum.one,
+            isMastered: false,
+          );
+      var mState = s.copyWith(
+        currentFloor: 50,
+        highestFloor: 100,
+        floorKills: 0,
+        paths: Map<PathId, PathProgressState>.unmodifiable(almostMasteredPaths),
+      );
+      mState = CombatEngine.spawnEnemyForFloor(mState, resetFloorTimers: true);
 
-        // 2. Reaching Lv. 100 triggers didMilestone & mastery log.
-        final almostMasteredPaths = Map<PathId, PathProgressState>.of(s.paths);
-        almostMasteredPaths[PathId.warrior] =
-            almostMasteredPaths[PathId.warrior]!.copyWith(
-              level: 99,
-              exp: pathExpRequired(99) - BigNum.one,
-              isMastered: false,
-            );
-        var mState = s.copyWith(
-          currentFloor: 50,
-          highestFloor: 100,
-          floorKills: 0,
-          paths: Map<PathId, PathProgressState>.unmodifiable(
-            almostMasteredPaths,
-          ),
-        );
-        mState = CombatEngine.spawnEnemyForFloor(
-          mState,
-          resetFloorTimers: true,
-        );
-
-        var sawMasteryMilestone = false;
-        var sawLevelUp = false;
-        for (var i = 0; i < 40; i++) {
-          final res = CombatEngine.tick(mState, critRoll: (_) => false);
-          mState = res.state;
-          if (res.didMilestone) sawMasteryMilestone = true;
-          if (res.didLevelUp) sawLevelUp = true;
-          if (mState.activePathProgress.isMastered) break;
-        }
-        expect(sawMasteryMilestone, isTrue);
-        expect(sawLevelUp, isTrue);
-        expect(mState.activePathProgress.level, kMaxPathLevel);
-        expect(mState.activePathProgress.exp, BigNum.zero);
-        expect(mState.activePathProgress.isMastered, isTrue);
-        expect(mState.activePathProgress.masteredAtEpochMs, isNotNull);
-        expect(mState.combatLog.any((e) => e.tag == LogTag.mastery), isTrue);
-      },
-    );
+      var sawMasteryMilestone = false;
+      var sawLevelUp = false;
+      for (var i = 0; i < 40; i++) {
+        final res = CombatEngine.tick(mState, critRoll: (_) => false);
+        mState = res.state;
+        if (res.didMilestone) sawMasteryMilestone = true;
+        if (res.didLevelUp) sawLevelUp = true;
+        if (mState.activePathProgress.isMastered) break;
+      }
+      expect(sawMasteryMilestone, isTrue);
+      expect(sawLevelUp, isTrue);
+      expect(mState.activePathProgress.level, kMaxPathLevel);
+      expect(mState.activePathProgress.exp, BigNum.zero);
+      expect(mState.activePathProgress.isMastered, isTrue);
+      expect(mState.activePathProgress.masteredAtEpochMs, isNotNull);
+      expect(mState.combatLog.any((e) => e.tag == LogTag.mastery), isTrue);
+    });
   });
 
   group('All 6 Launch Paths (Active Profiles)', () {
@@ -788,44 +766,42 @@ void main() {
       expect(hugeBuy.totalCost <= BigNum.powBase(10.0, 100), isTrue);
     });
 
-    test(
-      'Discipline Sockets enforce floor unlocks, mastery, and uniqueness',
-      () {
-        var s = CombatState.initial(nowEpochMs: baseEpoch);
-        s = _masterPath(s, PathId.warrior);
-        s = _masterPath(s, PathId.rogue);
+    test('Discipline Sockets unlock automatically per maxed class with mastery and uniqueness', () {
+      var s = CombatState.initial(nowEpochMs: baseEpoch);
 
-        // Locked at highestFloor = 9.
-        s = s.copyWith(highestFloor: 9);
-        expect(
-          CombatEngine.equipSocket(s, 0, PathId.warrior).sockets[0],
-          isNull,
-        );
+      // Locked when 0 classes are maxed (even at high floor).
+      s = s.copyWith(highestFloor: 500);
+      expect(CombatEngine.equipSocket(s, 0, PathId.warrior).sockets[0], isNull);
 
-        // Floor 10 unlocks Socket 0 only (Socket 1 still locked).
-        s = s.copyWith(highestFloor: 10);
-        s = CombatEngine.equipSocket(s, 0, PathId.warrior);
-        expect(s.sockets[0], PathId.warrior);
-        expect(CombatEngine.equipSocket(s, 1, PathId.rogue).sockets[1], isNull);
+      // Maxing 1 class (Warrior) automatically unlocks Socket 0 only (Socket 1 still locked).
+      s = _masterPath(s, PathId.warrior);
+      s = CombatEngine.equipSocket(s, 0, PathId.warrior);
+      expect(s.sockets[0], PathId.warrior);
+      expect(CombatEngine.equipSocket(s, 1, PathId.rogue).sockets[1], isNull);
 
-        // Floor 50 unlocks all 5 sockets; reject unmastered Mage and duplicate Warrior.
-        s = s.copyWith(highestFloor: 50);
-        expect(CombatEngine.equipSocket(s, 1, PathId.mage).sockets[1], isNull);
-        expect(
-          CombatEngine.equipSocket(s, 1, PathId.warrior).sockets[1],
-          isNull,
-        );
+      // Maxing 6 classes unlocks Sockets 0..5 (beyond the old 5-socket limit).
+      for (final p in const [
+        PathId.rogue,
+        PathId.scribe,
+        PathId.cook,
+        PathId.blacksmith,
+        PathId.archer,
+      ]) {
+        s = _masterPath(s, p);
+      }
+      // Reject unmastered Mage and duplicate Warrior.
+      expect(CombatEngine.equipSocket(s, 1, PathId.mage).sockets[1], isNull);
+      expect(CombatEngine.equipSocket(s, 1, PathId.warrior).sockets[1], isNull);
 
-        // Equipping distinct mastered Rogue in Socket 4 succeeds; clearing Socket 0 succeeds.
-        s = CombatEngine.equipSocket(s, 4, PathId.rogue);
-        expect(s.sockets[4], PathId.rogue);
-        expect(s.equippedUltimates, {PathId.warrior, PathId.rogue});
+      // Equipping distinct mastered Rogue in Socket 5 (6th socket) succeeds; clearing Socket 0 succeeds.
+      s = CombatEngine.equipSocket(s, 5, PathId.rogue);
+      expect(s.sockets[5], PathId.rogue);
+      expect(s.equippedUltimates, {PathId.warrior, PathId.rogue});
 
-        s = CombatEngine.equipSocket(s, 0, null);
-        expect(s.sockets[0], isNull);
-        expect(s.equippedUltimates, {PathId.rogue});
-      },
-    );
+      s = CombatEngine.equipSocket(s, 0, null);
+      expect(s.sockets[0], isNull);
+      expect(s.equippedUltimates, {PathId.rogue});
+    });
 
     test(
       'Layer Wardrobe toggles visibility & draw order independently of sockets',

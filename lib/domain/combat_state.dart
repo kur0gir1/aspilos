@@ -233,7 +233,7 @@ class CombatState {
         for (final p in PathId.values) p.materialId: BigNum.zero,
       }),
       sockets: List<PathId?>.unmodifiable(
-        List<PathId?>.filled(kSocketUnlockFloors.length, null),
+        List<PathId?>.filled(kDisciplineSocketCount, null),
       ),
       strokes: List<StrokeLayerState>.unmodifiable(<StrokeLayerState>[
         for (final p in PathId.values)

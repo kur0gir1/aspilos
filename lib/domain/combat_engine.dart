@@ -807,15 +807,10 @@ class CombatEngine {
           'Boss F$killedFloor defeated! +${matDrop.formatCompact()} '
           '${activePath.materialName}',
         );
-        final prevHighest = highestFloor;
         currentFloor = killedFloor + 1;
         floorKills = 0;
         highestFloor = math.max(highestFloor, currentFloor);
         resetFloorTimers = true;
-        if (_crossedSocketMilestone(prevHighest, highestFloor) ||
-            kSocketUnlockFloors.contains(killedFloor)) {
-          didMilestone = true;
-        }
       } else {
         final nextKills = floorKills + 1;
         appendLog(
@@ -825,14 +820,10 @@ class CombatEngine {
         );
         if (nextKills >= kKillsPerFloor) {
           if (state.autoAdvance) {
-            final prevHighest = highestFloor;
             currentFloor = killedFloor + 1;
             floorKills = 0;
             highestFloor = math.max(highestFloor, currentFloor);
             resetFloorTimers = true;
-            if (_crossedSocketMilestone(prevHighest, highestFloor)) {
-              didMilestone = true;
-            }
           } else {
             floorKills = 0;
           }
@@ -1320,7 +1311,7 @@ class CombatEngine {
     PathId? ultimate,
   ) {
     if (socketIndex < 0 || socketIndex >= state.sockets.length) return state;
-    if (!isSocketUnlocked(socketIndex, state.highestFloor)) return state;
+    if (!isSocketUnlocked(socketIndex, state.masteredCount)) return state;
 
     if (ultimate != null) {
       if (!(state.paths[ultimate]?.isMastered ?? false)) return state;
@@ -1788,15 +1779,6 @@ class CombatEngine {
     final factor = (BigNum.powBase(_statCostGrowthRate, count) - BigNum.one)
         .scale(1.0 / _statCostGrowthDelta);
     return firstCost * factor;
-  }
-
-  static bool _crossedSocketMilestone(int prevHighest, int nextHighest) {
-    for (final milestone in kSocketUnlockFloors) {
-      if (prevHighest < milestone && nextHighest >= milestone) {
-        return true;
-      }
-    }
-    return false;
   }
 
   static bool _defaultCritRoll(double chance, int tick, int hit, int floor) {

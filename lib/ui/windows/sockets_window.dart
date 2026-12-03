@@ -10,7 +10,7 @@ import '../widgets/brush_frame.dart';
 import '../widgets/brush_icons.dart';
 import '../widgets/sheets.dart';
 
-/// Window 3: 5 Discipline Sockets (unlocked at Floors 10, 20, 30, 40, 50).
+/// Window 3: Unlimited Discipline Sockets (1 unlocked automatically per maxed class).
 class SocketsWindow extends ConsumerWidget {
   const SocketsWindow({super.key});
 
@@ -20,11 +20,15 @@ class SocketsWindow extends ConsumerWidget {
     ref.watch(
       gameControllerProvider.select((s) {
         final c = s.combat;
-        return (c.highestFloor, c.paths, c.sockets, c.hapticsEnabled);
+        return (c.paths, c.sockets, c.hapticsEnabled);
       }),
     );
     final combat = ref.read(gameControllerProvider).combat;
     final resonance = globalResonance(combat.masteredCount);
+    final unlockedCount = unlockedSocketCount(combat.masteredCount);
+    final visibleCount = unlockedCount < kDisciplineSocketCount
+        ? unlockedCount + 1
+        : kDisciplineSocketCount;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(10),
@@ -44,7 +48,7 @@ class SocketsWindow extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     'DISCIPLINE SOCKETS • RESONANCE ${resonance.formatCompact()}x '
-                    '(${combat.masteredCount}/6 MASTERED)',
+                    '(${combat.masteredCount}/${PathId.values.length} MAXED)',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -56,11 +60,11 @@ class SocketsWindow extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 8),
-          for (var i = 0; i < kSocketUnlockFloors.length; i++) ...[
+          for (var i = 0; i < visibleCount; i++) ...[
             _SocketRowCard(
               socketIndex: i,
-              unlockFloor: kSocketUnlockFloors[i],
-              unlocked: isSocketUnlocked(i, combat.highestFloor),
+              requiredMastered: i + 1,
+              unlocked: isSocketUnlocked(i, combat.masteredCount),
               equipped: combat.sockets[i],
               onTap: () => showSocketPickerSheet(context, i),
             ),
@@ -75,14 +79,14 @@ class SocketsWindow extends ConsumerWidget {
 class _SocketRowCard extends StatelessWidget {
   const _SocketRowCard({
     required this.socketIndex,
-    required this.unlockFloor,
+    required this.requiredMastered,
     required this.unlocked,
     required this.equipped,
     required this.onTap,
   });
 
   final int socketIndex;
-  final int unlockFloor;
+  final int requiredMastered;
   final bool unlocked;
   final PathId? equipped;
   final VoidCallback onTap;
@@ -91,11 +95,12 @@ class _SocketRowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
     final spec = equipped != null ? kPathCatalog[equipped!] : null;
+    final classNoun = requiredMastered == 1 ? 'CLASS' : 'CLASSES';
 
     return Semantics(
       button: true,
       label: !unlocked
-          ? 'Socket ${socketIndex + 1}, locked until Floor $unlockFloor'
+          ? 'Socket ${socketIndex + 1}, locked until $requiredMastered ${classNoun.toLowerCase()} maxed'
           : (equipped == null
                 ? 'Socket ${socketIndex + 1}, empty, tap to equip Ultimate'
                 : 'Socket ${socketIndex + 1}, equipped with ${spec!.ultimateName}'),
@@ -126,7 +131,7 @@ class _SocketRowCard extends StatelessWidget {
                   children: [
                     Text(
                       !unlocked
-                          ? 'SOCKET ${socketIndex + 1} [LOCKED — F$unlockFloor]'
+                          ? 'SOCKET ${socketIndex + 1} [LOCKED — MAX $requiredMastered $classNoun]'
                           : (spec == null
                                 ? 'SOCKET ${socketIndex + 1} [EMPTY — TAP TO EQUIP]'
                                 : 'SOCKET ${socketIndex + 1}: '
