@@ -16,7 +16,25 @@ class StatsWindow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
-    final combat = ref.watch(gameControllerProvider).combat;
+    ref.watch(
+      gameControllerProvider.select((s) {
+        final c = s.combat;
+        return (
+          c.characterLevel,
+          c.activePath,
+          c.activePathProgress,
+          c.currentFloor,
+          c.highestFloor,
+          c.masteredCount,
+          c.baseStatLevels,
+          c.shrineLevels,
+          c.equippedArtifacts,
+          c.sockets,
+          c.cookRampStacks,
+        );
+      }),
+    );
+    final combat = ref.read(gameControllerProvider).combat;
     final s = combat.statSummary;
     final liveDps = CombatEngine.estimateEffectiveDps(combat);
     final offlineHours = (s.offlineCapSeconds / 3600).toStringAsFixed(0);
@@ -103,7 +121,7 @@ class StatsWindow extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'PERMANENT PATH LEVEL-UP GROWTH (${s.totalPathLevelUps} LVL UPS)',
+                  'GLOBAL CHARACTER LEVEL (LV. ${combat.characterLevel} • ${s.totalPathLevelUps} LVL UPS)',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,

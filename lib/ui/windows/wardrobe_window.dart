@@ -15,7 +15,13 @@ class WardrobeWindow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
-    final combat = ref.watch(gameControllerProvider).combat;
+    ref.watch(
+      gameControllerProvider.select((s) {
+        final c = s.combat;
+        return (c.paths, c.strokes);
+      }),
+    );
+    final combat = ref.read(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
     final ordered = List<StrokeLayerState>.of(combat.strokes)
       ..sort((a, b) => a.drawOrder.compareTo(b.drawOrder));

@@ -322,6 +322,41 @@ class $PlayerProfilesTable extends PlayerProfiles
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _characterLevelMeta = const VerificationMeta(
+    'characterLevel',
+  );
+  @override
+  late final GeneratedColumn<int> characterLevel = GeneratedColumn<int>(
+    'character_level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _characterExpMantissaMeta =
+      const VerificationMeta('characterExpMantissa');
+  @override
+  late final GeneratedColumn<double> characterExpMantissa =
+      GeneratedColumn<double>(
+        'character_exp_mantissa',
+        aliasedName,
+        false,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0.0),
+      );
+  static const VerificationMeta _characterExpExponentMeta =
+      const VerificationMeta('characterExpExponent');
+  @override
+  late final GeneratedColumn<int> characterExpExponent = GeneratedColumn<int>(
+    'character_exp_exponent',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -349,6 +384,9 @@ class $PlayerProfilesTable extends PlayerProfiles
     tutorialCompleted,
     specialtyBuyMode,
     autoUpgradeArtifacts,
+    characterLevel,
+    characterExpMantissa,
+    characterExpExponent,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -574,6 +612,33 @@ class $PlayerProfilesTable extends PlayerProfiles
         ),
       );
     }
+    if (data.containsKey('character_level')) {
+      context.handle(
+        _characterLevelMeta,
+        characterLevel.isAcceptableOrUnknown(
+          data['character_level']!,
+          _characterLevelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('character_exp_mantissa')) {
+      context.handle(
+        _characterExpMantissaMeta,
+        characterExpMantissa.isAcceptableOrUnknown(
+          data['character_exp_mantissa']!,
+          _characterExpMantissaMeta,
+        ),
+      );
+    }
+    if (data.containsKey('character_exp_exponent')) {
+      context.handle(
+        _characterExpExponentMeta,
+        characterExpExponent.isAcceptableOrUnknown(
+          data['character_exp_exponent']!,
+          _characterExpExponentMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -683,6 +748,18 @@ class $PlayerProfilesTable extends PlayerProfiles
         DriftSqlType.bool,
         data['${effectivePrefix}auto_upgrade_artifacts'],
       )!,
+      characterLevel: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}character_level'],
+      )!,
+      characterExpMantissa: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}character_exp_mantissa'],
+      )!,
+      characterExpExponent: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}character_exp_exponent'],
+      )!,
     );
   }
 
@@ -718,6 +795,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
   final bool tutorialCompleted;
   final String specialtyBuyMode;
   final bool autoUpgradeArtifacts;
+  final int characterLevel;
+  final double characterExpMantissa;
+  final int characterExpExponent;
   const PlayerProfile({
     required this.id,
     required this.currentFloor,
@@ -744,6 +824,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     required this.tutorialCompleted,
     required this.specialtyBuyMode,
     required this.autoUpgradeArtifacts,
+    required this.characterLevel,
+    required this.characterExpMantissa,
+    required this.characterExpExponent,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -773,6 +856,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     map['tutorial_completed'] = Variable<bool>(tutorialCompleted);
     map['specialty_buy_mode'] = Variable<String>(specialtyBuyMode);
     map['auto_upgrade_artifacts'] = Variable<bool>(autoUpgradeArtifacts);
+    map['character_level'] = Variable<int>(characterLevel);
+    map['character_exp_mantissa'] = Variable<double>(characterExpMantissa);
+    map['character_exp_exponent'] = Variable<int>(characterExpExponent);
     return map;
   }
 
@@ -803,6 +889,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       tutorialCompleted: Value(tutorialCompleted),
       specialtyBuyMode: Value(specialtyBuyMode),
       autoUpgradeArtifacts: Value(autoUpgradeArtifacts),
+      characterLevel: Value(characterLevel),
+      characterExpMantissa: Value(characterExpMantissa),
+      characterExpExponent: Value(characterExpExponent),
     );
   }
 
@@ -839,6 +928,13 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       autoUpgradeArtifacts: serializer.fromJson<bool>(
         json['autoUpgradeArtifacts'],
       ),
+      characterLevel: serializer.fromJson<int>(json['characterLevel']),
+      characterExpMantissa: serializer.fromJson<double>(
+        json['characterExpMantissa'],
+      ),
+      characterExpExponent: serializer.fromJson<int>(
+        json['characterExpExponent'],
+      ),
     );
   }
   @override
@@ -870,6 +966,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       'tutorialCompleted': serializer.toJson<bool>(tutorialCompleted),
       'specialtyBuyMode': serializer.toJson<String>(specialtyBuyMode),
       'autoUpgradeArtifacts': serializer.toJson<bool>(autoUpgradeArtifacts),
+      'characterLevel': serializer.toJson<int>(characterLevel),
+      'characterExpMantissa': serializer.toJson<double>(characterExpMantissa),
+      'characterExpExponent': serializer.toJson<int>(characterExpExponent),
     };
   }
 
@@ -899,6 +998,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     bool? tutorialCompleted,
     String? specialtyBuyMode,
     bool? autoUpgradeArtifacts,
+    int? characterLevel,
+    double? characterExpMantissa,
+    int? characterExpExponent,
   }) => PlayerProfile(
     id: id ?? this.id,
     currentFloor: currentFloor ?? this.currentFloor,
@@ -925,6 +1027,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     tutorialCompleted: tutorialCompleted ?? this.tutorialCompleted,
     specialtyBuyMode: specialtyBuyMode ?? this.specialtyBuyMode,
     autoUpgradeArtifacts: autoUpgradeArtifacts ?? this.autoUpgradeArtifacts,
+    characterLevel: characterLevel ?? this.characterLevel,
+    characterExpMantissa: characterExpMantissa ?? this.characterExpMantissa,
+    characterExpExponent: characterExpExponent ?? this.characterExpExponent,
   );
   PlayerProfile copyWithCompanion(PlayerProfilesCompanion data) {
     return PlayerProfile(
@@ -997,6 +1102,15 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       autoUpgradeArtifacts: data.autoUpgradeArtifacts.present
           ? data.autoUpgradeArtifacts.value
           : this.autoUpgradeArtifacts,
+      characterLevel: data.characterLevel.present
+          ? data.characterLevel.value
+          : this.characterLevel,
+      characterExpMantissa: data.characterExpMantissa.present
+          ? data.characterExpMantissa.value
+          : this.characterExpMantissa,
+      characterExpExponent: data.characterExpExponent.present
+          ? data.characterExpExponent.value
+          : this.characterExpExponent,
     );
   }
 
@@ -1027,7 +1141,10 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
           ..write('autoSalvageRarity: $autoSalvageRarity, ')
           ..write('tutorialCompleted: $tutorialCompleted, ')
           ..write('specialtyBuyMode: $specialtyBuyMode, ')
-          ..write('autoUpgradeArtifacts: $autoUpgradeArtifacts')
+          ..write('autoUpgradeArtifacts: $autoUpgradeArtifacts, ')
+          ..write('characterLevel: $characterLevel, ')
+          ..write('characterExpMantissa: $characterExpMantissa, ')
+          ..write('characterExpExponent: $characterExpExponent')
           ..write(')'))
         .toString();
   }
@@ -1059,6 +1176,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     tutorialCompleted,
     specialtyBuyMode,
     autoUpgradeArtifacts,
+    characterLevel,
+    characterExpMantissa,
+    characterExpExponent,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1088,7 +1208,10 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
           other.autoSalvageRarity == this.autoSalvageRarity &&
           other.tutorialCompleted == this.tutorialCompleted &&
           other.specialtyBuyMode == this.specialtyBuyMode &&
-          other.autoUpgradeArtifacts == this.autoUpgradeArtifacts);
+          other.autoUpgradeArtifacts == this.autoUpgradeArtifacts &&
+          other.characterLevel == this.characterLevel &&
+          other.characterExpMantissa == this.characterExpMantissa &&
+          other.characterExpExponent == this.characterExpExponent);
 }
 
 class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
@@ -1117,6 +1240,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
   final Value<bool> tutorialCompleted;
   final Value<String> specialtyBuyMode;
   final Value<bool> autoUpgradeArtifacts;
+  final Value<int> characterLevel;
+  final Value<double> characterExpMantissa;
+  final Value<int> characterExpExponent;
   const PlayerProfilesCompanion({
     this.id = const Value.absent(),
     this.currentFloor = const Value.absent(),
@@ -1143,6 +1269,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     this.tutorialCompleted = const Value.absent(),
     this.specialtyBuyMode = const Value.absent(),
     this.autoUpgradeArtifacts = const Value.absent(),
+    this.characterLevel = const Value.absent(),
+    this.characterExpMantissa = const Value.absent(),
+    this.characterExpExponent = const Value.absent(),
   });
   PlayerProfilesCompanion.insert({
     this.id = const Value.absent(),
@@ -1170,6 +1299,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     this.tutorialCompleted = const Value.absent(),
     this.specialtyBuyMode = const Value.absent(),
     this.autoUpgradeArtifacts = const Value.absent(),
+    this.characterLevel = const Value.absent(),
+    this.characterExpMantissa = const Value.absent(),
+    this.characterExpExponent = const Value.absent(),
   }) : lastEpochMs = Value(lastEpochMs);
   static Insertable<PlayerProfile> custom({
     Expression<int>? id,
@@ -1197,6 +1329,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     Expression<bool>? tutorialCompleted,
     Expression<String>? specialtyBuyMode,
     Expression<bool>? autoUpgradeArtifacts,
+    Expression<int>? characterLevel,
+    Expression<double>? characterExpMantissa,
+    Expression<int>? characterExpExponent,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1225,6 +1360,11 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
       if (specialtyBuyMode != null) 'specialty_buy_mode': specialtyBuyMode,
       if (autoUpgradeArtifacts != null)
         'auto_upgrade_artifacts': autoUpgradeArtifacts,
+      if (characterLevel != null) 'character_level': characterLevel,
+      if (characterExpMantissa != null)
+        'character_exp_mantissa': characterExpMantissa,
+      if (characterExpExponent != null)
+        'character_exp_exponent': characterExpExponent,
     });
   }
 
@@ -1254,6 +1394,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     Value<bool>? tutorialCompleted,
     Value<String>? specialtyBuyMode,
     Value<bool>? autoUpgradeArtifacts,
+    Value<int>? characterLevel,
+    Value<double>? characterExpMantissa,
+    Value<int>? characterExpExponent,
   }) {
     return PlayerProfilesCompanion(
       id: id ?? this.id,
@@ -1281,6 +1424,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
       tutorialCompleted: tutorialCompleted ?? this.tutorialCompleted,
       specialtyBuyMode: specialtyBuyMode ?? this.specialtyBuyMode,
       autoUpgradeArtifacts: autoUpgradeArtifacts ?? this.autoUpgradeArtifacts,
+      characterLevel: characterLevel ?? this.characterLevel,
+      characterExpMantissa: characterExpMantissa ?? this.characterExpMantissa,
+      characterExpExponent: characterExpExponent ?? this.characterExpExponent,
     );
   }
 
@@ -1364,6 +1510,17 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
         autoUpgradeArtifacts.value,
       );
     }
+    if (characterLevel.present) {
+      map['character_level'] = Variable<int>(characterLevel.value);
+    }
+    if (characterExpMantissa.present) {
+      map['character_exp_mantissa'] = Variable<double>(
+        characterExpMantissa.value,
+      );
+    }
+    if (characterExpExponent.present) {
+      map['character_exp_exponent'] = Variable<int>(characterExpExponent.value);
+    }
     return map;
   }
 
@@ -1394,7 +1551,10 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
           ..write('autoSalvageRarity: $autoSalvageRarity, ')
           ..write('tutorialCompleted: $tutorialCompleted, ')
           ..write('specialtyBuyMode: $specialtyBuyMode, ')
-          ..write('autoUpgradeArtifacts: $autoUpgradeArtifacts')
+          ..write('autoUpgradeArtifacts: $autoUpgradeArtifacts, ')
+          ..write('characterLevel: $characterLevel, ')
+          ..write('characterExpMantissa: $characterExpMantissa, ')
+          ..write('characterExpExponent: $characterExpExponent')
           ..write(')'))
         .toString();
   }
@@ -3946,6 +4106,9 @@ typedef $$PlayerProfilesTableCreateCompanionBuilder =
       Value<bool> tutorialCompleted,
       Value<String> specialtyBuyMode,
       Value<bool> autoUpgradeArtifacts,
+      Value<int> characterLevel,
+      Value<double> characterExpMantissa,
+      Value<int> characterExpExponent,
     });
 typedef $$PlayerProfilesTableUpdateCompanionBuilder =
     PlayerProfilesCompanion Function({
@@ -3974,6 +4137,9 @@ typedef $$PlayerProfilesTableUpdateCompanionBuilder =
       Value<bool> tutorialCompleted,
       Value<String> specialtyBuyMode,
       Value<bool> autoUpgradeArtifacts,
+      Value<int> characterLevel,
+      Value<double> characterExpMantissa,
+      Value<int> characterExpExponent,
     });
 
 class $$PlayerProfilesTableFilterComposer
@@ -4107,6 +4273,21 @@ class $$PlayerProfilesTableFilterComposer
 
   ColumnFilters<bool> get autoUpgradeArtifacts => $composableBuilder(
     column: $table.autoUpgradeArtifacts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get characterLevel => $composableBuilder(
+    column: $table.characterLevel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get characterExpMantissa => $composableBuilder(
+    column: $table.characterExpMantissa,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get characterExpExponent => $composableBuilder(
+    column: $table.characterExpExponent,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4244,6 +4425,21 @@ class $$PlayerProfilesTableOrderingComposer
     column: $table.autoUpgradeArtifacts,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get characterLevel => $composableBuilder(
+    column: $table.characterLevel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get characterExpMantissa => $composableBuilder(
+    column: $table.characterExpMantissa,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get characterExpExponent => $composableBuilder(
+    column: $table.characterExpExponent,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PlayerProfilesTableAnnotationComposer
@@ -4373,6 +4569,21 @@ class $$PlayerProfilesTableAnnotationComposer
     column: $table.autoUpgradeArtifacts,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get characterLevel => $composableBuilder(
+    column: $table.characterLevel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get characterExpMantissa => $composableBuilder(
+    column: $table.characterExpMantissa,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get characterExpExponent => $composableBuilder(
+    column: $table.characterExpExponent,
+    builder: (column) => column,
+  );
 }
 
 class $$PlayerProfilesTableTableManager
@@ -4433,6 +4644,9 @@ class $$PlayerProfilesTableTableManager
                 Value<bool> tutorialCompleted = const Value.absent(),
                 Value<String> specialtyBuyMode = const Value.absent(),
                 Value<bool> autoUpgradeArtifacts = const Value.absent(),
+                Value<int> characterLevel = const Value.absent(),
+                Value<double> characterExpMantissa = const Value.absent(),
+                Value<int> characterExpExponent = const Value.absent(),
               }) => PlayerProfilesCompanion(
                 id: id,
                 currentFloor: currentFloor,
@@ -4459,6 +4673,9 @@ class $$PlayerProfilesTableTableManager
                 tutorialCompleted: tutorialCompleted,
                 specialtyBuyMode: specialtyBuyMode,
                 autoUpgradeArtifacts: autoUpgradeArtifacts,
+                characterLevel: characterLevel,
+                characterExpMantissa: characterExpMantissa,
+                characterExpExponent: characterExpExponent,
               ),
           createCompanionCallback:
               ({
@@ -4487,6 +4704,9 @@ class $$PlayerProfilesTableTableManager
                 Value<bool> tutorialCompleted = const Value.absent(),
                 Value<String> specialtyBuyMode = const Value.absent(),
                 Value<bool> autoUpgradeArtifacts = const Value.absent(),
+                Value<int> characterLevel = const Value.absent(),
+                Value<double> characterExpMantissa = const Value.absent(),
+                Value<int> characterExpExponent = const Value.absent(),
               }) => PlayerProfilesCompanion.insert(
                 id: id,
                 currentFloor: currentFloor,
@@ -4513,6 +4733,9 @@ class $$PlayerProfilesTableTableManager
                 tutorialCompleted: tutorialCompleted,
                 specialtyBuyMode: specialtyBuyMode,
                 autoUpgradeArtifacts: autoUpgradeArtifacts,
+                characterLevel: characterLevel,
+                characterExpMantissa: characterExpMantissa,
+                characterExpExponent: characterExpExponent,
               ),
           withReferenceMapper: (p0) => p0
               .map(

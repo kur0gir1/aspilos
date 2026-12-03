@@ -37,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -64,11 +64,28 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(playerProfiles, playerProfiles.autoUpgradeArtifacts);
         await _normalizeEquippedArtifacts();
       }
-      if (from < 2) {
+      if (from < 4) {
+        await m.addColumn(playerProfiles, playerProfiles.characterLevel);
+        await m.addColumn(playerProfiles, playerProfiles.characterExpMantissa);
+        await m.addColumn(playerProfiles, playerProfiles.characterExpExponent);
+        await _backfillCharacterLevel();
+      }
+      if (from < 4) {
         await seedInitialData();
       }
     },
   );
+
+  /// Backfills Global Character Level from legacy Path levels (`1 + sum(level - 1)`)
+  /// so upgrading from v1/v2/v3 preserves earned level-up base stats.
+  Future<void> _backfillCharacterLevel() async {
+    final rows = await select(pathMasteries).get();
+    final totalUps = rows.fold<int>(0, (sum, r) => sum + (r.currentLevel - 1));
+    final level = 1 + (totalUps > 0 ? totalUps : 0);
+    await (update(playerProfiles)..where((t) => t.id.equals(1))).write(
+      PlayerProfilesCompanion(characterLevel: Value(level)),
+    );
+  }
 
   /// Unequips any duplicate or mismatched `(setPathId, equippedSlotId)` rows
   /// into the bag so each class has at most one equipped artifact per slot.

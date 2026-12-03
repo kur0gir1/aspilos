@@ -46,22 +46,28 @@ BigNum pathExpRequired(int level) {
   return BigNum.powBase(1.085, clamped).scale(50.0);
 }
 
-/// EXP dropped per kill on [floor]: $12 \times F^{1.10}$ ($5\times$ for bosses).
+/// EXP required for uncapped Global Character Level to advance from [level] to `level + 1`.
+BigNum characterExpRequired(int level) {
+  final safeLevel = math.max(1, level);
+  return BigNum.powBase(1.07, safeLevel).scale(60.0);
+}
+
+/// EXP dropped per kill on [floor]: $35 \times F^{1.20}$ ($5\times$ for bosses).
 BigNum mobExpDrop(int floor, {bool isBoss = false}) {
   assert(floor >= 1, 'Floor must be >= 1');
   final f = math.max(1, floor);
-  return BigNum.powBase(f.toDouble(), 1.10).scale(isBoss ? 60.0 : 12.0);
+  return BigNum.powBase(f.toDouble(), 1.20).scale(isBoss ? 175.0 : 35.0);
 }
 
-/// Active Path level scaling for dedicated material drops: $1 + 0.03 \times (L - 1)$.
+/// Active Path level scaling for dedicated material drops: $1 + 0.05 \times (L - 1)$.
 ///
-/// Scales from `1.00x` at Lv. 1 to `3.97x` at Lv. 100 (`specs.md §5.4`).
+/// Scales from `1.00x` at Lv. 1 to `5.95x` at Lv. 100 (`specs.md §5.4`).
 double classLevelMaterialMultiplier(int pathLevel) {
   final clamped = pathLevel.clamp(1, kMaxPathLevel);
-  return 1.0 + 0.03 * (clamped - 1);
+  return 1.0 + 0.05 * (clamped - 1);
 }
 
-/// Material dropped per kill on [floor]: $\max(1, \lfloor F^{0.95} / 3 \rfloor) \times \text{mult}$.
+/// Material dropped per kill on [floor]: $\max(5, \lfloor 5 \times F^{1.15} \rfloor) \times \text{mult}$.
 BigNum floorMaterialDrop(
   int floor, {
   bool isBoss = false,
@@ -69,13 +75,14 @@ BigNum floorMaterialDrop(
 }) {
   assert(floor >= 1, 'Floor must be >= 1');
   final f = math.max(1, floor);
-  final base = BigNum.powBase(f.toDouble(), 0.95).scale(1.0 / 3.0).floor();
-  final clampedBase = base < BigNum.one ? BigNum.one : base;
+  final base = BigNum.powBase(f.toDouble(), 1.15).scale(5.0).floor();
+  final minBase = BigNum.fromInt(5);
+  final clampedBase = base < minBase ? minBase : base;
   final scaled = clampedBase.scale(materialMultiplier * (isBoss ? 5.0 : 1.0));
   return scaled < BigNum.one ? BigNum.one : scaled;
 }
 
-/// Gold dropped per kill on [floor]: $8 \times F^{1.05} \times \text{goldMult}$ ($5\times$ for bosses).
+/// Gold dropped per kill on [floor]: $25 \times F^{1.20} \times \text{goldMult}$ ($5\times$ for bosses).
 BigNum goldDrop(int floor, {bool isBoss = false, double goldMultiplier = 1.0}) {
   assert(floor >= 1, 'Floor must be >= 1');
   final f = math.max(1, floor);
@@ -84,8 +91,8 @@ BigNum goldDrop(int floor, {bool isBoss = false, double goldMultiplier = 1.0}) {
       : 1.0;
   final amount = BigNum.powBase(
     f.toDouble(),
-    1.05,
-  ).scale((isBoss ? 40.0 : 8.0) * safeMult).floor();
+    1.20,
+  ).scale((isBoss ? 125.0 : 25.0) * safeMult).floor();
   return amount < BigNum.one ? BigNum.one : amount;
 }
 

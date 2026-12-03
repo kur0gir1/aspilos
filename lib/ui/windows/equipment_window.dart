@@ -49,7 +49,22 @@ class EquipmentWindow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
-    final combat = ref.watch(gameControllerProvider).combat;
+    ref.watch(
+      gameControllerProvider.select((s) {
+        final c = s.combat;
+        return (
+          c.activePath,
+          c.equippedArtifacts,
+          c.artifactBag,
+          c.autoSalvageRarity,
+          c.autoUpgradeArtifacts,
+          c.inkDust,
+          c.reforgeStones,
+          c.masteredCount,
+        );
+      }),
+    );
+    final combat = ref.read(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
     final summary = combat.statSummary;
     final activeClassName = combat.activePath.displayName;
@@ -512,7 +527,20 @@ class _ArtifactDetailDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
-    final combat = ref.watch(gameControllerProvider).combat;
+    ref.watch(
+      gameControllerProvider.select((s) {
+        final c = s.combat;
+        return (
+          c.equippedArtifacts,
+          c.artifactBag,
+          c.inkDust,
+          c.reforgeStones,
+          c.masteredCount,
+          c.shrineLevels,
+        );
+      }),
+    );
+    final combat = ref.read(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
 
     ArtifactItem? found;
@@ -565,9 +593,7 @@ class _ArtifactDetailDialog extends ConsumerWidget {
         ? accentColor.withValues(alpha: 0.25)
         : colors.dividerSubtle;
     final enhanceCost = ArtifactEnhancer.enhanceCost(item);
-    final canEnhance =
-        item.enhanceLevel < kMaxArtifactEnhanceLevel &&
-        combat.inkDust >= enhanceCost;
+    final canEnhance = !item.isMaxEnhanced && combat.inkDust >= enhanceCost;
     final canReforge =
         item.rarity.hasUniqueEffect &&
         !item.isLocked &&
@@ -615,7 +641,7 @@ class _ArtifactDetailDialog extends ConsumerWidget {
                                 Text(
                                   '[${item.rarity.tag}] '
                                   '${item.slot.displayName.toUpperCase()} '
-                                  '+${item.enhanceLevel}',
+                                  '+${item.enhanceLevel}/${item.maxEnhanceLevel}',
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
@@ -750,8 +776,8 @@ class _ArtifactDetailDialog extends ConsumerWidget {
                           },
                         ),
                       BrushButton(
-                        label: item.enhanceLevel >= kMaxArtifactEnhanceLevel
-                            ? 'MAX +20'
+                        label: item.isMaxEnhanced
+                            ? 'MAX +${item.maxEnhanceLevel}'
                             : 'ENHANCE (${enhanceCost.formatCompact()} DUST)',
                         icon: BrushIconType.dust,
                         onPressed: canEnhance

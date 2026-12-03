@@ -65,6 +65,12 @@ class CombatEngine {
     }
 
     final bossLimit = state.statSummary.bossTimerSeconds;
+    final initialCookStacks = resetFloorTimers
+        ? (state.activePath == PathId.cook &&
+                  state.activePathProgress.level >= 40
+              ? 50
+              : 0)
+        : state.cookRampStacks;
     return state.copyWith(
       enemyMaxHp: maxHp,
       enemyCurrentHp: maxHp,
@@ -75,19 +81,32 @@ class CombatEngine {
       attackAccumulator: resetFloorTimers ? 0.0 : state.attackAccumulator,
       dotAccumulator: 0.0,
       dotActive: false,
-      cookRampStacks: resetFloorTimers ? 0 : state.cookRampStacks,
+      cookRampStacks: initialCookStacks,
+      lastTriggeredUltimate:
+          boss && state.equippedUltimates.contains(PathId.scribe)
+          ? PathId.scribe
+          : state.lastTriggeredUltimate,
+      lastUltimateTick: boss && state.equippedUltimates.contains(PathId.scribe)
+          ? state.tickCount
+          : state.lastUltimateTick,
     );
   }
 
-  /// Estimates sustained effective DPS combining Path level-up growth, Gold
-  /// upgrades, equipped artifacts, 2pc/4pc sets, shrines, and Resonance.
+  /// Estimates sustained effective DPS combining Global Character Level, Gold
+  /// upgrades, equipped artifacts, 2pc/4pc sets, shrines, Resonance, and
+  /// active or mastered Cook Attack Cadence Ramp.
   static BigNum estimateEffectiveDps(CombatState state) {
     final summary = state.statSummary;
-    if (state.activePath != PathId.cook || state.cookRampStacks <= 0) {
+    if (!state.isCookRampEnabled || state.cookRampStacks <= 0) {
       return summary.effectiveDps;
     }
-    final perHit = _cookRampPerHit * (1 + state.activePathProgress.statLevel);
-    final rampBonus = math.min(_cookRampCap, state.cookRampStacks * perHit);
+    final cookN = state.effectiveStatLevel(PathId.cook);
+    final perHit = _cookRampPerHit * (1 + cookN);
+    final cap =
+        state.activePath == PathId.cook && state.activePathProgress.level >= 100
+        ? 3.0
+        : _cookRampCap;
+    final rampBonus = math.min(cap, state.cookRampStacks * perHit);
     return summary.effectiveDps.scale(1.0 + rampBonus);
   }
 
@@ -177,13 +196,18 @@ class CombatEngine {
         : 1.0;
     final critChance = summary.critChance;
     final critMult = summary.critMultiplier;
+    final activeLevel = state.activePathProgress.level;
+    final maxBossArmor = state.activePath == PathId.archer && activeLevel >= 100
+        ? 0.30
+        : 0.60;
     final effectiveArmor = state.isBossEncounter
         ? (bossArmorMitigation(state.currentFloor) - state.armorShred).clamp(
             0.0,
-            0.60,
+            maxBossArmor,
           )
         : 0.0;
     final armorFactor = 1.0 - effectiveArmor;
+    final corrosionFactor = summary.corrosionDamageMult;
 
     var floorCombatSeconds = state.floorCombatSeconds + dt;
     var bossElapsedSeconds = state.isBossEncounter
@@ -206,11 +230,34 @@ class CombatEngine {
     var dotActive = state.dotActive;
     var hitCounter = state.hitCounter;
     var cookRampStacks = state.cookRampStacks;
+    var skillCooldownRemaining = math.max(
+      0.0,
+      state.skillCooldownRemaining - dt,
+    );
+    var ultimateTimerAccumulator = state.ultimateTimerAccumulator + dt;
+    var summonAccumulator = state.summonAccumulator;
+    var lastTriggeredUltimate = state.lastTriggeredUltimate;
+    var lastUltimateTick = state.lastUltimateTick;
     var enemyCurrentHp = state.enemyCurrentHp;
     final enemyMaxHp = state.enemyMaxHp;
     var lastCritTick = state.lastCritTick;
     var nextDamageSeq = state.nextDamageSeq;
     var nextArtifactSeq = state.nextArtifactSeq;
+
+    void markUltimateVfx(PathId ultPath) {
+      lastTriggeredUltimate = ultPath;
+      lastUltimateTick = nextTick;
+    }
+
+    if (state.isBossEncounter &&
+        state.bossElapsedSeconds == 0.0 &&
+        ultimates.contains(PathId.cook)) {
+      markUltimateVfx(PathId.cook);
+    } else if (state.isBossEncounter &&
+        state.bossElapsedSeconds == 0.0 &&
+        ultimates.contains(PathId.astronomer)) {
+      markUltimateVfx(PathId.astronomer);
+    }
 
     var deathProgress = state.enemyDeathProgress;
     if (deathProgress > 0.0) {
@@ -268,7 +315,7 @@ class CombatEngine {
       }
     }
 
-    // 1. Direct attack strikes
+    // 1. Direct attack strikes (with class-bound Lv.20/40/80/100 skills & global mastered attributes)
     while (attackAccumulator + _tickEpsilon >= 1.0 && !enemyCurrentHp.isZero) {
       attackAccumulator = math.max(0.0, attackAccumulator - 1.0);
       hitCounter += 1;
@@ -276,22 +323,108 @@ class CombatEngine {
       final isFlurry =
           ultimates.contains(PathId.rogue) &&
           (hitCounter % _rogueFlurryInterval == 0);
+      final effectiveCritChance =
+          (state.activePath == PathId.rogue &&
+              activeLevel >= 40 &&
+              enemyCurrentHp > enemyMaxHp.scale(0.70))
+          ? (critChance + 0.05).clamp(0.0, 1.0)
+          : critChance;
       final isCrit =
           isFlurry ||
           (critRoll != null
-              ? critRoll(critChance)
+              ? critRoll(effectiveCritChance)
               : _defaultCritRoll(
-                  critChance,
+                  effectiveCritChance,
                   nextTick,
                   hitCounter,
                   state.currentFloor,
                 ));
 
-      final mult = isFlurry
-          ? critMult * _rogueFlurryCritMult
-          : (isCrit ? critMult : 1.0);
+      final isSuperCrit =
+          isCrit &&
+          summary.superCritChance > 0.0 &&
+          _deterministicRoll(nextTick + 7, hitCounter, state.currentFloor) <
+              summary.superCritChance;
+
+      var hitSkillMult = 1.0;
+      if (state.activePath == PathId.warrior) {
+        if (activeLevel >= 20 && hitCounter % 4 == 0) hitSkillMult *= 2.5;
+        if (activeLevel >= 100 && enemyCurrentHp < enemyMaxHp.scale(0.50)) {
+          hitSkillMult *= 1.35;
+        }
+      } else if (state.activePath == PathId.rogue) {
+        if (activeLevel >= 20 && hitCounter % 3 == 0) hitSkillMult *= 1.2;
+        if (activeLevel >= 100 && hitCounter % 10 == 0) hitSkillMult *= 2.0;
+      } else if (state.activePath == PathId.scribe) {
+        if (activeLevel >= 100 &&
+            state.isBossEncounter &&
+            bossTimerRemaining <= 10.0) {
+          hitSkillMult *= 1.25;
+        }
+      } else if (state.activePath == PathId.cook) {
+        if (activeLevel >= 20) {
+          hitSkillMult *= 1.0 + math.min(0.30, cookRampStacks * 0.015);
+        }
+        if (activeLevel >= 80 && cookRampStacks >= 84) hitSkillMult *= 1.20;
+      } else if (state.activePath == PathId.blacksmith) {
+        if (activeLevel >= 20 && hitCounter % 5 == 0) hitSkillMult *= 2.2;
+      } else if (state.activePath == PathId.archer) {
+        if (activeLevel >= 20 && hitCounter % 4 == 0) hitSkillMult *= 2.8;
+      } else if (state.activePath == PathId.merchant) {
+        if (activeLevel >= 20 && hitCounter % 5 == 0) hitSkillMult *= 2.5;
+      }
+
+      if (state.activePath == PathId.warrior && activeLevel >= 80 && isCrit) {
+        skillCooldownRemaining = math.max(0.0, skillCooldownRemaining - 1.0);
+      } else if (state.activePath == PathId.monk &&
+          activeLevel >= 40 &&
+          hitCounter % 6 == 0) {
+        skillCooldownRemaining = math.max(0.0, skillCooldownRemaining - 1.0);
+      }
+
+      var critFactor = 1.0;
+      if (isFlurry) {
+        critFactor = critMult * _rogueFlurryCritMult;
+        markUltimateVfx(PathId.rogue);
+      } else if (isSuperCrit) {
+        critFactor = critMult * (ultimates.contains(PathId.archer) ? 2.0 : 1.5);
+        if (ultimates.contains(PathId.archer)) {
+          markUltimateVfx(PathId.archer);
+        }
+      } else if (isCrit) {
+        critFactor = critMult;
+      }
+
+      // Echo Strikes (Monk active/mastered Specialty + Monk Ultimate Thousand Palms)
+      var echoMultiplier = 1.0;
+      final effectiveEchoChance =
+          (summary.echoStrikeChance +
+                  (state.activePath == PathId.monk &&
+                          activeLevel >= 80 &&
+                          isCrit
+                      ? 0.10
+                      : 0.0))
+              .clamp(0.0, 0.95);
+      if (effectiveEchoChance > 0.0 &&
+          _deterministicRoll(nextTick + 13, hitCounter, state.currentFloor) <
+              effectiveEchoChance) {
+        echoMultiplier +=
+            (state.activePath == PathId.monk && activeLevel >= 100)
+            ? 1.15
+            : 1.0;
+      }
+      if (ultimates.contains(PathId.monk) && hitCounter % 10 == 0) {
+        echoMultiplier += 3.0;
+        markUltimateVfx(PathId.monk);
+      }
+
       final damage = (scaledStrike * resonance).scale(
-        mult * armorFactor * bossBonusFactor,
+        critFactor *
+            hitSkillMult *
+            echoMultiplier *
+            armorFactor *
+            bossBonusFactor *
+            corrosionFactor,
       );
       enemyCurrentHp = enemyCurrentHp - damage;
 
@@ -302,7 +435,8 @@ class CombatEngine {
         addFloatingDamage('${damage.formatCompact()}!', isCrit: true);
         appendLog(
           LogTag.crit,
-          '${isFlurry ? 'FLURRY CRIT' : 'CRIT'} ${damage.formatCompact()}',
+          '${isFlurry ? 'FLURRY CRIT' : (isSuperCrit ? 'SUPER CRIT' : 'CRIT')} '
+          '${damage.formatCompact()}',
         );
       } else {
         hitShake = math.max(hitShake, 0.45);
@@ -311,12 +445,13 @@ class CombatEngine {
         appendLog(LogTag.hit, '$attackName ${damage.formatCompact()}');
       }
 
-      if (state.activePath == PathId.cook &&
-          cookRampStacks < _maxCookRampStacks) {
+      if (state.isCookRampEnabled && cookRampStacks < _maxCookRampStacks) {
         cookRampStacks += 1;
       }
 
-      if (state.activePath == PathId.mage || ultimates.contains(PathId.mage)) {
+      if (state.activePath == PathId.mage ||
+          ultimates.contains(PathId.mage) ||
+          (state.activePath == PathId.alchemist && activeLevel >= 40)) {
         dotActive = true;
       }
 
@@ -324,6 +459,7 @@ class CombatEngine {
           ultimates.contains(PathId.warrior) &&
           enemyCurrentHp < enemyMaxHp.scale(_warriorExecuteThreshold)) {
         enemyCurrentHp = BigNum.zero;
+        markUltimateVfx(PathId.warrior);
         addFloatingDamage('EXEC!', isExecute: true);
         appendLog(
           LogTag.exec,
@@ -337,25 +473,146 @@ class CombatEngine {
       }
     }
 
-    // 2. Continuous DoT ticks (bypasses Boss Armor)
+    // 1b. Class-Bound Lv. 60 Burst Skill (and Astronomer Lv. 20 Starlight Pulse)
+    if (!enemyKilled &&
+        !enemyCurrentHp.isZero &&
+        skillCooldownRemaining <= _tickEpsilon &&
+        (activeLevel >= 60 ||
+            (state.activePath == PathId.astronomer && activeLevel >= 20))) {
+      final burst = _classBurstSkill(state.activePath, activeLevel);
+      if (burst != null) {
+        final ultBoost = ultimates.contains(PathId.astronomer) ? 1.25 : 1.0;
+        final astroMasteryBoost =
+            state.activePath == PathId.astronomer && activeLevel >= 100
+            ? 1.40
+            : 1.0;
+        final burstArmorFactor = burst.ignoreHalfArmor
+            ? 1.0 - (effectiveArmor * 0.5)
+            : armorFactor;
+        final burstCrit = burst.guaranteedCrit ? critMult : 1.0;
+        final burstBossDouble = burst.doubleOnBoss && state.isBossEncounter
+            ? 2.0
+            : 1.0;
+        final burstDamage = (scaledStrike * resonance).scale(
+          burst.multiplier *
+              burstCrit *
+              burstBossDouble *
+              ultBoost *
+              astroMasteryBoost *
+              burstArmorFactor *
+              bossBonusFactor *
+              corrosionFactor,
+        );
+        enemyCurrentHp = enemyCurrentHp - burstDamage;
+        skillCooldownRemaining =
+            burst.cooldownSeconds * summary.skillCooldownMult;
+        hitShake = math.max(hitShake, 0.85);
+        addFloatingDamage(
+          '${burstDamage.formatCompact()}!',
+          isCrit: burst.guaranteedCrit,
+        );
+        appendLog(LogTag.hit, '${burst.name} ${burstDamage.formatCompact()}');
+        if (burst.guaranteedCrit) {
+          didCrit = true;
+          lastCritTick = nextTick;
+        }
+        if (enemyCurrentHp.isZero) {
+          enemyKilled = true;
+        }
+      }
+    }
+
+    // 1c. Periodic Alchemist Ultimate (Volatile Catalyst every 10s) & Puppeteer Cranes
+    if (!enemyKilled && !enemyCurrentHp.isZero) {
+      if (ultimates.contains(PathId.alchemist) &&
+          ultimateTimerAccumulator >= 10.0) {
+        ultimateTimerAccumulator -= 10.0;
+        final blast = (scaledStrike * resonance).scale(
+          8.0 * bossBonusFactor * corrosionFactor,
+        );
+        enemyCurrentHp = enemyCurrentHp - blast;
+        markUltimateVfx(PathId.alchemist);
+        addFloatingDamage('${blast.formatCompact()}!', isDot: true);
+        appendLog(LogTag.dot, 'Volatile Catalyst ${blast.formatCompact()}');
+        if (enemyCurrentHp.isZero) {
+          enemyKilled = true;
+        }
+      }
+
+      var craneStrikeFactor = 0.0;
+      if (state.activePath == PathId.puppeteer && activeLevel >= 20) {
+        craneStrikeFactor += activeLevel >= 100 ? 0.875 : 0.35;
+      }
+      if (ultimates.contains(PathId.puppeteer)) {
+        craneStrikeFactor += 0.80;
+      }
+      if (!enemyKilled && craneStrikeFactor > 0.0) {
+        final craneRate =
+            1.0 + 0.20 * state.effectiveStatLevel(PathId.puppeteer);
+        summonAccumulator += dt * craneRate;
+        while (summonAccumulator + _tickEpsilon >= 1.0 &&
+            !enemyCurrentHp.isZero) {
+          summonAccumulator = math.max(0.0, summonAccumulator - 1.0);
+          final craneCrit =
+              (state.activePath == PathId.puppeteer && activeLevel >= 40)
+              ? (1.0 - critChance + critChance * critMult)
+              : 1.0;
+          final craneDmg = (scaledStrike * resonance).scale(
+            craneStrikeFactor *
+                craneCrit *
+                armorFactor *
+                bossBonusFactor *
+                corrosionFactor,
+          );
+          enemyCurrentHp = enemyCurrentHp - craneDmg;
+          if (ultimates.contains(PathId.puppeteer)) {
+            markUltimateVfx(PathId.puppeteer);
+          }
+          addFloatingDamage(craneDmg.formatCompact());
+          if (enemyCurrentHp.isZero) {
+            enemyKilled = true;
+            break;
+          }
+        }
+      }
+    }
+
+    // 2. Continuous DoT ticks (bypasses Boss Armor; Mage Specialty is 100% global when mastered)
     final hasDotSource =
-        state.activePath == PathId.mage || ultimates.contains(PathId.mage);
+        state.activePath == PathId.mage ||
+        ultimates.contains(PathId.mage) ||
+        (state.activePath == PathId.alchemist && activeLevel >= 40);
     if (!enemyKilled && dotActive && hasDotSource) {
-      final dotTickRate = state.activePath == PathId.mage
-          ? 1.0 + 0.15 * state.activePathProgress.statLevel
-          : 1.0;
+      var dotTickRate = 1.0 + 0.15 * state.effectiveStatLevel(PathId.mage);
+      if (state.activePath == PathId.mage &&
+          activeLevel >= 100 &&
+          state.isBossEncounter) {
+        dotTickRate *= 1.5;
+      }
       dotAccumulator += dt * dotTickRate;
 
       while (dotAccumulator + _tickEpsilon >= 1.0 && !enemyCurrentHp.isZero) {
         dotAccumulator = math.max(0.0, dotAccumulator - 1.0);
-        final baseRatio = state.activePath == PathId.mage
+        var baseRatio = state.activePath == PathId.mage
             ? 1.0
-            : _mageNonMageBurnRatio;
+            : (state.activePath == PathId.alchemist && activeLevel >= 40
+                  ? 0.15
+                  : _mageNonMageBurnRatio);
+        if (state.activePath == PathId.mage) {
+          if (activeLevel >= 20) baseRatio *= 1.25;
+          if (activeLevel >= 40) {
+            baseRatio *= 1.0 + math.min(0.75, 0.15 * floorCombatSeconds);
+          }
+          if (activeLevel >= 80) baseRatio *= 1.25;
+        }
         final dotRamp = ultimates.contains(PathId.mage)
             ? (1.0 + _mageDotRampPerSec * floorCombatSeconds)
             : 1.0;
+        if (ultimates.contains(PathId.mage)) {
+          markUltimateVfx(PathId.mage);
+        }
         final dotDamage = (scaledStrike * resonance).scale(
-          baseRatio * dotRamp * bossBonusFactor,
+          baseRatio * dotRamp * bossBonusFactor * corrosionFactor,
         );
         enemyCurrentHp = enemyCurrentHp - dotDamage;
         addFloatingDamage(dotDamage.formatCompact(), isDot: true);
@@ -365,6 +622,7 @@ class CombatEngine {
             ultimates.contains(PathId.warrior) &&
             enemyCurrentHp < enemyMaxHp.scale(_warriorExecuteThreshold)) {
           enemyCurrentHp = BigNum.zero;
+          markUltimateVfx(PathId.warrior);
           addFloatingDamage('EXEC!', isExecute: true);
           appendLog(
             LogTag.exec,
@@ -390,6 +648,11 @@ class CombatEngine {
       dotActive: dotActive,
       hitCounter: hitCounter,
       cookRampStacks: cookRampStacks,
+      skillCooldownRemaining: skillCooldownRemaining,
+      ultimateTimerAccumulator: ultimateTimerAccumulator,
+      summonAccumulator: summonAccumulator,
+      lastTriggeredUltimate: lastTriggeredUltimate,
+      lastUltimateTick: lastUltimateTick,
       tickCount: nextTick,
       lastCritTick: lastCritTick,
       combatLog: List<CombatLogEntry>.unmodifiable(log),
@@ -472,6 +735,22 @@ class CombatEngine {
       }
 
       final expDrop = mobExpDrop(killedFloor, isBoss: wasBoss);
+
+      // Track 1: Uncapped Global Character Level (always gains EXP on every kill)
+      var updatedCharLevel = state.characterLevel;
+      var updatedCharExp = state.characterExp + expDrop;
+      while (true) {
+        final req = characterExpRequired(updatedCharLevel);
+        if (updatedCharExp >= req) {
+          updatedCharExp = updatedCharExp - req;
+          updatedCharLevel++;
+          didLevelUp = true;
+        } else {
+          break;
+        }
+      }
+
+      // Track 2: Per-Class Mastery (Lv. 1..100, unlocks Skills every 20 levels)
       final updatedPaths = Map<PathId, PathProgressState>.of(state.paths);
       final currentProgress = updatedPaths[activePath]!;
 
@@ -561,6 +840,8 @@ class CombatEngine {
         currentFloor: currentFloor,
         highestFloor: highestFloor,
         floorKills: floorKills,
+        characterLevel: updatedCharLevel,
+        characterExp: updatedCharExp,
         paths: Map<PathId, PathProgressState>.unmodifiable(updatedPaths),
         materials: Map<String, BigNum>.unmodifiable(updatedMaterials),
         gold: updatedGold,
@@ -773,7 +1054,7 @@ class CombatEngine {
     return _applyAutoUpgrade(updated);
   }
 
-  /// Enhances an equipped or bagged artifact by `+1` (up to `+20`) using Ink Dust.
+  /// Enhances an equipped or bagged artifact by `+1` (up to its rarity cap) using Ink Dust.
   static CombatState enhanceArtifact(CombatState state, String artifactId) {
     for (final entry in state.equippedArtifactsByPath.entries) {
       for (final slot in ArtifactSlot.values) {
@@ -1101,7 +1382,7 @@ class CombatEngine {
     );
     var dust = state.inkDust;
     var upgradedAny = false;
-    const maxSteps = 100; // 5 slots * 20 levels
+    const maxSteps = 5 * kMaxArtifactEnhanceLevel; // 5 slots * Rainbow cap
 
     for (var step = 0; step < maxSteps; step++) {
       ArtifactSlot? bestSlot;
@@ -1110,7 +1391,7 @@ class CombatEngine {
 
       for (final slot in ArtifactSlot.values) {
         final item = nextEquipped[slot];
-        if (item == null || item.enhanceLevel >= kMaxArtifactEnhanceLevel) {
+        if (item == null || item.isMaxEnhanced) {
           continue;
         }
         final cost = ArtifactEnhancer.enhanceCost(item);
@@ -1139,15 +1420,141 @@ class CombatEngine {
     );
   }
 
+  static ({
+    String name,
+    double cooldownSeconds,
+    double multiplier,
+    bool ignoreHalfArmor,
+    bool guaranteedCrit,
+    bool doubleOnBoss,
+  })?
+  _classBurstSkill(PathId path, int level) {
+    if (path == PathId.astronomer && level >= 20 && level < 60) {
+      return (
+        name: 'Starlight Pulse',
+        cooldownSeconds: 5.0,
+        multiplier: 3.0,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      );
+    }
+    if (level < 60) return null;
+    return switch (path) {
+      PathId.warrior => (
+        name: 'Bloodline Rend',
+        cooldownSeconds: 8.0,
+        multiplier: 6.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.mage => (
+        name: 'Ink Vortex',
+        cooldownSeconds: 9.0,
+        multiplier: 5.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.rogue => (
+        name: 'Shadow Step',
+        cooldownSeconds: 7.0,
+        multiplier: 3.5,
+        ignoreHalfArmor: false,
+        guaranteedCrit: true,
+        doubleOnBoss: false,
+      ),
+      PathId.scribe => (
+        name: 'Sealed Verdict',
+        cooldownSeconds: 10.0,
+        multiplier: 5.0,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: true,
+      ),
+      PathId.cook => (
+        name: 'Cleaver Chop',
+        cooldownSeconds: 6.0,
+        multiplier: 4.8,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.blacksmith => (
+        name: 'Molten Quench',
+        cooldownSeconds: 10.0,
+        multiplier: 4.5,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.archer => (
+        name: 'Rain of Quills',
+        cooldownSeconds: 8.0,
+        multiplier: 7.5,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.monk => (
+        name: 'Cinnabar Bell',
+        cooldownSeconds: 9.0,
+        multiplier: 4.5,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.alchemist => (
+        name: 'Flask Shatter',
+        cooldownSeconds: 8.0,
+        multiplier: 3.5,
+        ignoreHalfArmor: true,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.puppeteer => (
+        name: 'Origami Swarm',
+        cooldownSeconds: 10.0,
+        multiplier: 6.0,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.merchant => (
+        name: 'Abacus Strike',
+        cooldownSeconds: 9.0,
+        multiplier: 4.0,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.astronomer => (
+        name: 'Comet Fall',
+        cooldownSeconds: 12.0,
+        multiplier: 8.0,
+        ignoreHalfArmor: false,
+        guaranteedCrit: true,
+        doubleOnBoss: false,
+      ),
+    };
+  }
+
   static double _liveAps(
     CombatState state, {
     required double baseSummaryAps,
     required double bossElapsedAtTickStart,
   }) {
     var aps = baseSummaryAps;
-    if (state.activePath == PathId.cook) {
-      final perHit = _cookRampPerHit * (1 + state.activePathProgress.statLevel);
-      final rampBonus = math.min(_cookRampCap, state.cookRampStacks * perHit);
+    if (state.isCookRampEnabled) {
+      final cookN = state.effectiveStatLevel(PathId.cook);
+      final perHit = _cookRampPerHit * (1 + cookN);
+      final cap =
+          state.activePath == PathId.cook &&
+              state.activePathProgress.level >= 100
+          ? 3.0
+          : _cookRampCap;
+      final rampBonus = math.min(cap, state.cookRampStacks * perHit);
       aps *= 1.0 + rampBonus;
     }
     if (state.isBossEncounter &&

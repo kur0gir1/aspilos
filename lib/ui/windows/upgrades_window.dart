@@ -18,7 +18,24 @@ class UpgradesWindow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
-    final combat = ref.watch(gameControllerProvider).combat;
+    ref.watch(
+      gameControllerProvider.select((s) {
+        final c = s.combat;
+        return (
+          c.activePath,
+          c.activePathProgress,
+          c.activeMaterialAmount,
+          c.costMultiplier,
+          c.gold,
+          c.bossSeals,
+          c.baseStatLevels,
+          c.shrineLevels,
+          c.specialtyBuyMode,
+          c.hapticsEnabled,
+        );
+      }),
+    );
+    final combat = ref.read(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
 
     final activePath = combat.activePath;

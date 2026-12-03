@@ -42,19 +42,87 @@ void main() {
     test('defines exact 10 tiers with ROYGBIV + W/B/Rainbow ladder', () {
       expect(ArtifactRarity.values.length, 10);
       expect(kMaxArtifactBagCapacity, 100);
-      expect(kMaxArtifactEnhanceLevel, 20);
+      expect(kMaxArtifactEnhanceLevel, 50);
 
       final expected =
-          <(ArtifactRarity, int, String, int, double, int, int, int, bool)>[
-            (ArtifactRarity.red, 0, 'R1 RED', 1, 1.0, 1, 5, 0, false),
-            (ArtifactRarity.orange, 1, 'R2 ORANGE', 15, 1.3, 1, 10, 0, false),
-            (ArtifactRarity.yellow, 2, 'R3 YELLOW', 35, 1.7, 2, 20, 0, false),
-            (ArtifactRarity.green, 3, 'R4 GREEN', 60, 2.2, 2, 35, 0, false),
-            (ArtifactRarity.blue, 4, 'R5 BLUE', 90, 2.9, 3, 60, 0, false),
-            (ArtifactRarity.indigo, 5, 'R6 INDIGO', 130, 3.8, 3, 100, 0, false),
-            (ArtifactRarity.violet, 6, 'R7 VIOLET', 180, 5.0, 4, 160, 1, false),
-            (ArtifactRarity.white, 7, 'R8 WHITE', 250, 7.0, 4, 260, 2, true),
-            (ArtifactRarity.black, 8, 'R9 BLACK', 350, 10.0, 4, 420, 4, true),
+          <
+            (ArtifactRarity, int, String, int, double, int, int, int, bool, int)
+          >[
+            (ArtifactRarity.red, 0, 'R1 RED', 1, 1.0, 1, 15, 0, false, 5),
+            (
+              ArtifactRarity.orange,
+              1,
+              'R2 ORANGE',
+              15,
+              1.3,
+              1,
+              30,
+              0,
+              false,
+              10,
+            ),
+            (
+              ArtifactRarity.yellow,
+              2,
+              'R3 YELLOW',
+              35,
+              1.7,
+              2,
+              55,
+              0,
+              false,
+              15,
+            ),
+            (ArtifactRarity.green, 3, 'R4 GREEN', 60, 2.2, 2, 95, 0, false, 20),
+            (ArtifactRarity.blue, 4, 'R5 BLUE', 90, 2.9, 3, 150, 0, false, 25),
+            (
+              ArtifactRarity.indigo,
+              5,
+              'R6 INDIGO',
+              130,
+              3.8,
+              3,
+              240,
+              0,
+              false,
+              30,
+            ),
+            (
+              ArtifactRarity.violet,
+              6,
+              'R7 VIOLET',
+              180,
+              5.0,
+              4,
+              380,
+              1,
+              false,
+              35,
+            ),
+            (
+              ArtifactRarity.white,
+              7,
+              'R8 WHITE',
+              250,
+              7.0,
+              4,
+              600,
+              2,
+              true,
+              40,
+            ),
+            (
+              ArtifactRarity.black,
+              8,
+              'R9 BLACK',
+              350,
+              10.0,
+              4,
+              950,
+              4,
+              true,
+              45,
+            ),
             (
               ArtifactRarity.rainbow,
               9,
@@ -62,9 +130,10 @@ void main() {
               500,
               15.0,
               4,
-              700,
+              1500,
               8,
               true,
+              50,
             ),
           ];
 
@@ -78,6 +147,7 @@ void main() {
         expect(r.salvageDust, row.$7);
         expect(r.salvageReforgeStones, row.$8);
         expect(r.hasUniqueEffect, row.$9);
+        expect(r.maxEnhanceLevel, row.$10);
       }
     });
 
@@ -170,6 +240,18 @@ void main() {
         expect(decoded.mainStat, item.mainStat);
         expect(decoded.substats, item.substats);
         expect(decoded.uniqueEffect, UniqueEffectId.bossBane);
+
+        // Legacy Red item with enhanceLevel > 5 clamps cleanly to Red's +5 cap.
+        final legacyRedJson = _makeArtifact(
+          id: 'legacy_red',
+          setPath: PathId.warrior,
+          slot: ArtifactSlot.weapon,
+          rarity: ArtifactRarity.red,
+          enhanceLevel: 15,
+        ).toJson();
+        final clampedRed = ArtifactItem.fromJson(legacyRedJson);
+        expect(clampedRed.enhanceLevel, ArtifactRarity.red.maxEnhanceLevel);
+        expect(clampedRed.isMaxEnhanced, isTrue);
       },
     );
 
@@ -245,34 +327,45 @@ void main() {
 
   group('ArtifactEnhancer & Unique Effects', () {
     test(
-      'enhance progresses +0 -> +20 and caps at 20 with monotonic costs',
+      'enhance progresses to per-rarity maxEnhanceLevel with monotonic costs',
       () {
-        var item = _makeArtifact(
-          id: 'enh_1',
-          setPath: PathId.warrior,
-          slot: ArtifactSlot.weapon,
-          rarity: ArtifactRarity.blue,
-          mainStat: const ArtifactStatRoll(
-            type: ArtifactStatType.flatStrike,
-            value: 100.0,
-          ),
-        );
+        for (final rarity in <ArtifactRarity>[
+          ArtifactRarity.red,
+          ArtifactRarity.blue,
+          ArtifactRarity.rainbow,
+        ]) {
+          var item = _makeArtifact(
+            id: 'enh_${rarity.id}',
+            setPath: PathId.warrior,
+            slot: ArtifactSlot.weapon,
+            rarity: rarity,
+            mainStat: const ArtifactStatRoll(
+              type: ArtifactStatType.flatStrike,
+              value: 100.0,
+            ),
+          );
 
-        BigNum prevCost = BigNum.zero;
-        for (var lvl = 0; lvl < kMaxArtifactEnhanceLevel; lvl++) {
-          final cost = ArtifactEnhancer.enhanceCost(item);
-          expect(cost > prevCost, isTrue);
-          prevCost = cost;
-          item = ArtifactEnhancer.enhance(item);
-          expect(item.enhanceLevel, lvl + 1);
+          BigNum prevCost = BigNum.zero;
+          for (var lvl = 0; lvl < rarity.maxEnhanceLevel; lvl++) {
+            expect(item.isMaxEnhanced, isFalse);
+            final cost = ArtifactEnhancer.enhanceCost(item);
+            expect(cost > prevCost, isTrue);
+            prevCost = cost;
+            item = ArtifactEnhancer.enhance(item);
+            expect(item.enhanceLevel, lvl + 1);
+          }
+
+          expect(item.enhanceLevel, rarity.maxEnhanceLevel);
+          expect(item.isMaxEnhanced, isTrue);
+          expect(
+            item.effectiveMainValue,
+            closeTo(100.0 * (1.0 + 0.08 * rarity.maxEnhanceLevel), 1e-9),
+          );
+          expect(ArtifactEnhancer.enhanceCost(item), BigNum.zero);
+
+          final capped = ArtifactEnhancer.enhance(item);
+          expect(capped.enhanceLevel, rarity.maxEnhanceLevel);
         }
-
-        expect(item.enhanceLevel, kMaxArtifactEnhanceLevel);
-        expect(item.effectiveMainValue, closeTo(100.0 * 2.6, 1e-9));
-        expect(ArtifactEnhancer.enhanceCost(item), BigNum.zero);
-
-        final capped = ArtifactEnhancer.enhance(item);
-        expect(capped.enhanceLevel, kMaxArtifactEnhanceLevel);
       },
     );
 
@@ -301,7 +394,7 @@ void main() {
       );
       expect(
         boosted.dust.toDouble(),
-        closeTo(((160 + 5 * 7 * 3) * 1.5).floorToDouble(), 1e-9),
+        closeTo(((380 + 5 * 7 * 3) * 1.5).floorToDouble(), 1e-9),
       );
       expect(boosted.reforgeStones, 1);
     });
@@ -505,8 +598,8 @@ void main() {
       expect(summary.goldMultiplier, closeTo(2.65, 1e-6));
       // 1.0 + Gilded Seal White 0.25 = 1.25
       expect(summary.materialMultiplier, closeTo(1.25, 1e-6));
-      // 0.05 base + 0.05 shrine = 0.10
-      expect(summary.artifactDropChance, closeTo(0.10, 1e-6));
+      // 0.12 base + 0.05 shrine = 0.17
+      expect(summary.artifactDropChance, closeTo(0.17, 1e-6));
       expect(summary.bossTimerSeconds, closeTo(40.0, 1e-9));
       expect(summary.offlineCapSeconds, 86400);
       expect(summary.salvageYieldMultiplier, closeTo(1.30, 1e-6));
@@ -545,9 +638,9 @@ void main() {
       },
     );
 
-    test('ClassLevelMatMult scales materialMultiplier from 1.00x at L=1 to 3.97x at L=100', () {
+    test('ClassLevelMatMult scales materialMultiplier from 1.00x at L=1 to 5.95x at L=100', () {
       expect(classLevelMaterialMultiplier(1), closeTo(1.0, 1e-9));
-      expect(classLevelMaterialMultiplier(100), closeTo(3.97, 1e-9));
+      expect(classLevelMaterialMultiplier(100), closeTo(5.95, 1e-9));
 
       final lv1 = PlayerStatSummary.compute(activePathLevel: 1);
       final lv100 = PlayerStatSummary.compute(
@@ -557,8 +650,8 @@ void main() {
 
       expect(lv1.classLevelMaterialMult, closeTo(1.0, 1e-9));
       expect(lv1.materialMultiplier, closeTo(1.0, 1e-9));
-      expect(lv100.classLevelMaterialMult, closeTo(3.97, 1e-9));
-      expect(lv100.materialMultiplier, closeTo(1.35 * 3.97, 1e-9));
+      expect(lv100.classLevelMaterialMult, closeTo(5.95, 1e-9));
+      expect(lv100.materialMultiplier, closeTo(1.35 * 5.95, 1e-9));
     });
   });
 }

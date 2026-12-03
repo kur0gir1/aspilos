@@ -209,7 +209,7 @@ void main() {
 
       expect(
         resLv100.gainedMaterial.toDouble() / resLv1.gainedMaterial.toDouble(),
-        closeTo(3.97, 0.02),
+        closeTo(5.95, 0.02),
       );
     });
   });

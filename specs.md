@@ -6,7 +6,7 @@
 | **Organization** | TBD (Owner-configured before store release; see `docs/RELEASE.md`) |
 | **Target Platform** | Mobile (iOS 15+ / Android API 26+) |
 | **Status** | Living Document / Single Source of Truth |
-| **Version** | 2.5.0-SPEC |
+| **Version** | 3.0.0-SPEC |
 | **Canonical Timezone Anchor** | UTC (`DateTime.now().toUtc().millisecondsSinceEpoch`) for all persisted timestamps and offline delta calculations |
 
 ---
@@ -302,17 +302,19 @@ $$\text{Value} = m \times 10^e \quad \text{where } 1.0 \le m < 10.0 \text{ and }
 | **Boss Health** | $\text{HP}_{\text{Boss}}(F) = \text{HP}(F) \times 10$ | Triggered when $F \bmod 10 = 0$. |
 | **Boss Armor Mitigation** | $\text{Armor}(F) = \min\left(0.60,\ 0.05 \times \lfloor F / 50 \rfloor\right)$ | Bosses reduce incoming non-DoT damage by $\text{Armor}(F)$; eroded by Scribe's Armor Shred stat. |
 | **Path EXP Required** | $\text{EXP}(L) = 50 \times 1.085^L$ | $L \in [1..99]$ to reach $L+1$. Total Lv. 1→100 $\approx 2.05 \times 10^6$. |
-| **Mob EXP Drop** | $\text{EXP}_{\text{drop}}(F) = 12 \times F^{1.10}$ | Bosses grant $5\times \text{EXP}_{\text{drop}}(F)$. Overflow EXP at Lv. 100 is discarded. |
-| **Material Drop** | $\text{Drop}(F, L) = \max\left(1, \left\lfloor \frac{F^{0.95}}{3} \right\rfloor\right) \times \text{MatMult}$ where $\text{ClassLevelMatMult}(L) = 1 + 0.03 \times (L - 1)$ | Drops the active Path's dedicated material. $\text{ClassLevelMatMult}(L)$ scales from $1.00\times$ (Lv. 1) to $3.97\times$ (Lv. 100) inside $\text{MatMult}$ across live kills, offline projection, and Player Stats. Bosses drop $5\times$. |
+| **Mob EXP Drop** | $\text{EXP}_{\text{drop}}(F) = 35 \times F^{1.20}$ | Bosses grant $5\times \text{EXP}_{\text{drop}}(F)$. Overflow EXP at Lv. 100 is discarded. |
+| **Material Drop** | $\text{Drop}(F, L) = \max\left(5, \left\lfloor 5 \times F^{1.15} \right\rfloor\right) \times \text{MatMult}$ where $\text{ClassLevelMatMult}(L) = 1 + 0.05 \times (L - 1)$ | Drops the active Path's dedicated material. $\text{ClassLevelMatMult}(L)$ scales from $1.00\times$ (Lv. 1) to $5.95\times$ (Lv. 100) inside $\text{MatMult}$ across live kills, offline projection, and Player Stats. Bosses drop $5\times$. |
 | **Stat Upgrade Cost** | $\text{Cost}(N) = \text{BaseCost} \times 1.12^N \times \text{CostMult}$ | $\text{BaseCost} = 5$ dedicated materials. $N \ge 0$ persists permanently per Path. |
-| **Global Resonance** | $\text{Resonance} = 1.25^M$ | $M \in [0..6]$ unique Paths at Lv. 100. |
-| **Path Level-Up Growth** | $+\text{3.0 Strike},\ +0.005\text{ APS},\ +0.05\%\text{ Crit},\ +0.01\times\text{ CritMult}$ per level-up | Accumulated permanently across all Paths (`totalPathLevelUps = sum(level - 1)`, max `594`). Switching Paths never removes earned level-up base stats. |
+| **Global Resonance** | $\text{Resonance} = 1.25^M$ | $M \in [0..12]$ unique Paths at Lv. 100. |
+| **Global Character Level** | $+\text{3.0 Strike},\ +0.005\text{ APS},\ +0.05\%\text{ Crit},\ +0.01\times\text{ CritMult}$ per level-up | Uncapped account-wide Character Level (`Lv. 1 → ∞`) earning EXP on every kill regardless of active Path. Replaces per-Path base stat summing. |
+| **Mastered Specialty Carry-Over** | $100\%$ global Specialty (`statLevel`) when `isMastered == true` | Reaching Lv. 100 on any Path makes its unique Specialty attribute permanently global across all Paths (e.g., maxed Cook's attack-speed ramp works while playing Rogue). |
+| **Per-Class Mastery Skills** | 5 class-bound Skills per Path (`Lv. 20 / 40 / 60 / 80 / 100`) | Active while playing that Path. Separate from each Path's Lv. 100 extractable Ultimate (each Ultimate has its own distinct sumi-e canvas animation). |
 | **Base Combat Profile** | $\text{BaseStrike} = 15,\ \text{BaseAPS} = 1.0/\text{s},\ \text{BaseCrit} = 10\%\text{ at }2.0\times$ | Modified by Path level-ups, Gold Base Stats, active Path specialty ($N$), Artifacts, Shrines, and Ultimates. |
 | **Effective DPS** | $\text{DPS} = \left(\text{BaseStrike} + \sum \text{StatBuffs}\right) \times \text{APS} \times \text{CritEV} \times \prod \text{UltMults} \times \text{Resonance}$ | Evaluated continuously on each 50ms tick. |
 
-### 5.5 The Six Launch Paths
+### 5.5 The Twelve Paths (6 Launch + 6 v3.0 — All Unlocked Immediately)
 
-| # | Path | Class Color (Light / Dark) | Dedicated Material | Scaled Stat (per Level $N$) | Basic Attack Profile | Mastered Ultimate (Lv. 100) | Signature Brush Asset |
+| # | Path | Class Color (Light / Dark) | Dedicated Material | Scaled Stat (per Level $N$, 100% Global at Lv. 100) | Basic Attack Profile | Mastered Ultimate (Lv. 100, Separate + Unique VFX) | Signature Brush Asset |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | **Warrior** | Crimson Ink (`#A81D1D` / `#F47171`) | Iron Shavings | Flat Physical Strike (`+8 × 1.04^N` base strike) | Single-target heavy cleave | **Executioner's Weight:** Instantly slays any enemy or boss below 18% max HP. | Broad jagged greatsword across back |
 | 2 | **Mage** | Indigo Ink (`#5E2B97` / `#C28BFF`) | Lampblack Soot | DoT Tick Frequency (`+0.15 ticks/s` per $N$) | Ink burns dealing continuous DoT ticks | **Cataclysmic Resonance:** Amplifies all active DoT damage by `+2.5x` per second of unbroken combat (linear ramp `1 + 2.5t`, resets on floor change). Grants a 10% base Ink Burn on hit if active Path is non-Mage. | Three orbital black ink orbs above head |
@@ -320,6 +322,12 @@ $$\text{Value} = m \times 10^e \quad \text{where } 1.0 \le m < 10.0 \text{ and }
 | 4 | **Scribe** | Cobalt Ink (`#164E9E` / `#6EA8FF`) | Oak Gall Ink | Boss Armor Shred (`-1.5%` boss armor per $N$, floor `0%`) | Carves ink runes eroding target defenses | **Palimpsest Scrape:** Reduces boss maximum HP by a flat 25% at encounter start. | Long calligraphy brush with ink drips |
 | 5 | **Cook** | Amber Ink (`#805300` / `#F0C04A`) | Coarse Salt | Attack Cadence Ramp (`+1.2%` APS ramp per hit, cap `+200%`) | Rhythm strikes accelerating over time | **Rush Hour Surge:** Grants `+75%` attack speed for the first 12.0s of every boss encounter. | Cross-hatched apron & notched cleaver |
 | 6 | **Blacksmith** | Forge Rust (`#9E4108` / `#F59A52`) | Coal Cinders | Material Extraction (`+4%` material drops per $N$) | Concussive strikes with minor armor crack | **Masterwork Alloy:** Reduces all material upgrade costs across all Paths by 20% (`CostMult = 0.80`) and grants `+35%` global material drops. | Heavy horned iron pauldrons |
+| 7 | **Archer** | Pine Teal (`#0F5E59` / `#56D6CC`) | Bamboo Splinters | Crit Chance (`+1.0%` per $N$; excess >100% converts to Super-Crit) | Precision ink shafts | **Deadeye Zenith:** Super-Crits deal `2.0x` Crit Multiplier; grants `+15%` global Crit Chance. | Longbow & quiver across shoulder |
+| 8 | **Monk** | Cinnabar Ink (`#9E2B14` / `#F57E64`) | Cinnabar Paste | Echo Strike (`+1.5%` extra-hit chance per $N$) | Rapid palm strikes & echoes | **Thousand Palms:** Every 10th hit unleashes 3 instant Echo Strikes. | Floating ink prayer beads |
+| 9 | **Alchemist** | Viridian Ink (`#3B5E14` / `#98D957`) | Sulfur Powder | Corrosion (`+2.0%` enemy damage-taken debuff per $N$, cap `+120%`) | Corrosive ink splashes | **Volatile Catalyst:** Every 10s, detonates active DoTs/debuffs for `15%` accumulated damage (cap `25x` Strike). | Ink gourd & rising vapor |
+| 10 | **Puppeteer** | Mulberry Ink (`#7D2258` / `#E87EC0`) | Washi Scraps | Construct Cadence (`+0.20` summon hits/s per $N$) | Thread-guided crane strikes | **Origami Flock:** Summons 2 permanent ink cranes attacking autonomously at `40%` Strike. | Orbiting origami paper cranes |
+| 11 | **Merchant** | Gilded Bronze (`#6E520A` / `#E6C25C`) | Gold Leaf | Appraisal (`+5%` Gold & `+3%` Artifact drop weight per $N$) | Weighted abacus & coin strikes | **Compound Ledger:** Grants `+15%` global DPS per order of magnitude ($\log_{10}$) of stockpiled Gold. | Abacus & gilded ink cloak |
+| 12 | **Astronomer** | Night Slate (`#34495E` / `#8EB2D6`) | Bronze Shards | Temporal Drift (`-1.0%` Skill CD per $N$, cap `-50%`) | Astral ink rays | **Eclipse Dial:** Slows the 30s boss timer by `20%` (`37.5s` effective) and boosts Skill procs by `+25%`. | Spinning celestial ink ring |
 
 ### 5.6 Discipline Socket Matrix
 - **Unlock Schedule (based on `highestFloor`):**
@@ -340,8 +348,8 @@ $$\text{Value} = m \times 10^e \quad \text{where } 1.0 \le m < 10.0 \text{ and }
 ### 5.10 5-Currency Economy, Class-Locked Equipment & Shrines (v2.5.0)
 - **5 Currencies:**
   1. **Gold:** Dropped by all mobs/bosses; upgrades 5 Universal Base Stats (`Base Strike`, `Attack Speed`, `Crit Chance`, `Crit Multiplier`, `Gold Gain`).
-  2. **Class Unique Resources:** Upgrade each Path's Specialty Stat; drop amounts scale upward with active Path level (`ClassLevelMatMult(L) = 1 + 0.03 * (L - 1)`).
-  3. **Ink Dust:** Gained from salvaging / auto-salvaging gear; enhances artifacts `+0 → +20` (manually or via **Auto Upgrade**).
+  2. **Class Unique Resources:** Upgrade each Path's Specialty Stat; drop amounts scale upward with active Path level (`ClassLevelMatMult(L) = 1 + 0.05 * (L - 1)`).
+  3. **Ink Dust:** Gained from salvaging / auto-salvaging gear; enhances artifacts up to each rarity's cap (`Red +5`, `Orange +10`, ..., `Rainbow +50`, manually or via **Auto Upgrade**).
   4. **Boss Seals:** Dropped exclusively by bosses (`F % 10 == 0`); upgrades 5 permanent Account Shrines (`Artifact Drop Rate`, `Boss Timer +1s..+15s`, `Offline Cap 12h → 24h`, `Gold Multiplier`, `Salvage Yield`).
   5. **Reforge Stones:** Dropped by bosses & Violet+ salvages; rerolls substats or unique effects on White/Black/Rainbow gear.
 - **Class-Locked 5-Piece Equipment & Independent Per-Class Loadouts (v2.5.0):**

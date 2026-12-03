@@ -56,6 +56,12 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     PathId.scribe: Color(0xFF164E9E), // Cobalt Ink
     PathId.cook: Color(0xFF805300), // Amber Ink
     PathId.blacksmith: Color(0xFF9E4108), // Forge Rust
+    PathId.archer: Color(0xFF0F5E59), // Pine Teal
+    PathId.monk: Color(0xFF9E2B14), // Cinnabar Ink
+    PathId.alchemist: Color(0xFF3B5E14), // Viridian Ink
+    PathId.puppeteer: Color(0xFF7D2258), // Mulberry Ink
+    PathId.merchant: Color(0xFF6E520A), // Gilded Bronze
+    PathId.astronomer: Color(0xFF34495E), // Night Slate
   };
 
   static const Map<PathId, Color> darkPathColors = <PathId, Color>{
@@ -65,6 +71,12 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     PathId.scribe: Color(0xFF6EA8FF), // Cobalt Ink Dark
     PathId.cook: Color(0xFFF0C04A), // Amber Ink Dark
     PathId.blacksmith: Color(0xFFF59A52), // Forge Rust Dark
+    PathId.archer: Color(0xFF56D6CC), // Pine Teal Dark
+    PathId.monk: Color(0xFFF57E64), // Cinnabar Ink Dark
+    PathId.alchemist: Color(0xFF98D957), // Viridian Ink Dark
+    PathId.puppeteer: Color(0xFFE87EC0), // Mulberry Ink Dark
+    PathId.merchant: Color(0xFFE6C25C), // Gilded Bronze Dark
+    PathId.astronomer: Color(0xFF8EB2D6), // Night Slate Dark
   };
 
   final Color canvasBg;

@@ -113,7 +113,10 @@ void main() {
 
       final exported = await SavePortabilityService.exportSave(db);
       final decodedExport = jsonDecode(exported) as Map<String, dynamic>;
-      expect(decodedExport['schemaVersion'], 3);
+      expect(
+        decodedExport['schemaVersion'],
+        SavePortabilityService.currentSchemaVersion,
+      );
       expect(decodedExport['payload']['profile']['specialtyBuyMode'], 'max');
       expect(decodedExport['payload']['profile']['autoUpgradeArtifacts'], true);
 
@@ -169,10 +172,41 @@ void main() {
     });
 
     test('accepts backward-compatible v1 JSON saves cleanly', () async {
-      final exportedV3 = jsonDecode(
+      const legacy6 = <String>{
+        'warrior',
+        'mage',
+        'rogue',
+        'scribe',
+        'cook',
+        'blacksmith',
+      };
+      const legacyMats = <String>{
+        'iron_shavings',
+        'lampblack_soot',
+        'graphite_dust',
+        'oak_gall_ink',
+        'coarse_salt',
+        'coal_cinders',
+      };
+      final exportedV4 = jsonDecode(
         await SavePortabilityService.exportSave(db),
       ) as Map<String, dynamic>;
-      final payload = exportedV3['payload'] as Map<String, dynamic>;
+      final payload = exportedV4['payload'] as Map<String, dynamic>;
+      payload['paths'] = (payload['paths'] as List<dynamic>)
+          .where((p) => legacy6.contains((p as Map<String, dynamic>)['pathId']))
+          .toList();
+      payload['materials'] = (payload['materials'] as List<dynamic>)
+          .where(
+            (m) =>
+                legacyMats.contains((m as Map<String, dynamic>)['materialId']),
+          )
+          .toList();
+      payload['strokes'] = (payload['strokes'] as List<dynamic>)
+          .where(
+            (s) =>
+                legacy6.contains((s as Map<String, dynamic>)['sourcePathId']),
+          )
+          .toList();
       payload.remove('artifacts');
       payload.remove('baseStats');
       payload.remove('shrines');
@@ -190,14 +224,17 @@ void main() {
         'tutorialCompleted',
         'specialtyBuyMode',
         'autoUpgradeArtifacts',
+        'characterLevel',
+        'characterExpMantissa',
+        'characterExpExponent',
       ]) {
         prof.remove(k);
       }
-      exportedV3['schemaVersion'] = 1;
+      exportedV4['schemaVersion'] = 1;
 
       await SavePortabilityService.importSave(
         db,
-        _recomputeSignedEnvelope(exportedV3),
+        _recomputeSignedEnvelope(exportedV4),
       );
       final imported = await db.getProfile();
       expect(imported.currentFloor, 33);
@@ -209,21 +246,55 @@ void main() {
     });
 
     test('accepts backward-compatible v2 JSON saves cleanly', () async {
-      final exportedV3 = jsonDecode(
+      const legacy6 = <String>{
+        'warrior',
+        'mage',
+        'rogue',
+        'scribe',
+        'cook',
+        'blacksmith',
+      };
+      const legacyMats = <String>{
+        'iron_shavings',
+        'lampblack_soot',
+        'graphite_dust',
+        'oak_gall_ink',
+        'coarse_salt',
+        'coal_cinders',
+      };
+      final exportedV4 = jsonDecode(
         await SavePortabilityService.exportSave(db),
       ) as Map<String, dynamic>;
-      final payload = exportedV3['payload'] as Map<String, dynamic>;
+      final payload = exportedV4['payload'] as Map<String, dynamic>;
+      payload['paths'] = (payload['paths'] as List<dynamic>)
+          .where((p) => legacy6.contains((p as Map<String, dynamic>)['pathId']))
+          .toList();
+      payload['materials'] = (payload['materials'] as List<dynamic>)
+          .where(
+            (m) =>
+                legacyMats.contains((m as Map<String, dynamic>)['materialId']),
+          )
+          .toList();
+      payload['strokes'] = (payload['strokes'] as List<dynamic>)
+          .where(
+            (s) =>
+                legacy6.contains((s as Map<String, dynamic>)['sourcePathId']),
+          )
+          .toList();
       final prof = payload['profile'] as Map<String, dynamic>;
       prof['currentFloor'] = 44;
       prof['highestFloor'] = 50;
       prof['bossSeals'] = 5;
       prof.remove('specialtyBuyMode');
       prof.remove('autoUpgradeArtifacts');
-      exportedV3['schemaVersion'] = 2;
+      prof.remove('characterLevel');
+      prof.remove('characterExpMantissa');
+      prof.remove('characterExpExponent');
+      exportedV4['schemaVersion'] = 2;
 
       await SavePortabilityService.importSave(
         db,
-        _recomputeSignedEnvelope(exportedV3),
+        _recomputeSignedEnvelope(exportedV4),
       );
       final imported = await db.getProfile();
       expect(imported.currentFloor, 44);

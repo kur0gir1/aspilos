@@ -5,7 +5,7 @@ import 'bignum.dart';
 import 'formulas.dart' as formulas;
 import 'path_id.dart';
 
-const double kBaseArtifactDropChance = 0.05;
+const double kBaseArtifactDropChance = 0.12;
 const double kPathLevelUpStrikeBonus = 3.0;
 const double kPathLevelUpApsBonus = 0.005;
 const double kPathLevelUpCritChanceBonus = 0.0005;
@@ -207,6 +207,10 @@ class PlayerStatSummary {
     required this.globalResonance,
     required this.effectiveDps,
     required this.activeSetBonuses,
+    this.superCritChance = 0.0,
+    this.echoStrikeChance = 0.0,
+    this.corrosionDamageMult = 1.0,
+    this.skillCooldownMult = 1.0,
   });
 
   final int totalPathLevelUps;
@@ -230,11 +234,17 @@ class PlayerStatSummary {
   final BigNum globalResonance;
   final BigNum effectiveDps;
   final List<ActiveSetBonus> activeSetBonuses;
+  final double superCritChance;
+  final double echoStrikeChance;
+  final double corrosionDamageMult;
+  final double skillCooldownMult;
 
-  /// Computes a full stat snapshot from Path level-up growth, Gold base upgrades,
+  /// Computes a full stat snapshot from Global Character Level, Gold base upgrades,
   /// Boss Seal shrines, equipped 5-piece class artifacts, active 2pc/4pc sets,
-  /// unique effects, Path Mastery count `M`, and active Path/Ultimates.
+  /// unique effects, Path Mastery count `M`, 100% global mastered Specialties,
+  /// active class Mastery Skills, and equipped Ultimates.
   factory PlayerStatSummary.compute({
+    int characterLevel = 1,
     int totalPathLevelUps = 0,
     Map<BaseStatType, int> baseStatLevels = const <BaseStatType, int>{},
     Map<ShrineType, int> shrineLevels = const <ShrineType, int>{},
@@ -244,11 +254,23 @@ class PlayerStatSummary {
     PathId activePath = PathId.warrior,
     int activePathLevel = 1,
     int activePathStatLevel = 0,
+    Map<PathId, int> masteredStatLevels = const <PathId, int>{},
     Set<PathId> equippedUltimates = const <PathId>{},
+    BigNum gold = BigNum.zero,
   }) {
     final safeM = masteredCount.clamp(0, PathId.values.length);
     final safePathStatLevel = math.max(0, activePathStatLevel);
-    final safeLevelUps = math.max(0, totalPathLevelUps);
+    final safeLevelUps = characterLevel > 1
+        ? characterLevel - 1
+        : math.max(0, totalPathLevelUps);
+
+    int effectiveSpecialty(PathId path) {
+      final mastered = math.max(0, masteredStatLevels[path] ?? 0);
+      if (activePath == path) {
+        return math.max(safePathStatLevel, mastered);
+      }
+      return mastered;
+    }
 
     final lvlUpStrike = safeLevelUps * kPathLevelUpStrikeBonus;
     final lvlUpAps = safeLevelUps * kPathLevelUpApsBonus;
@@ -262,10 +284,11 @@ class PlayerStatSummary {
             baseStatLevels[BaseStatType.strike] ?? 0,
           ),
     );
-    if (activePath == PathId.warrior && safePathStatLevel > 0) {
+    final warriorN = effectiveSpecialty(PathId.warrior);
+    if (warriorN > 0) {
       flatStrike =
           flatStrike +
-          (BigNum.powBase(1.04, safePathStatLevel) - BigNum.one).scale(200.0);
+          (BigNum.powBase(1.04, warriorN) - BigNum.one).scale(200.0);
     }
 
     var strikePercentBonus = 0.0;
@@ -279,16 +302,16 @@ class PlayerStatSummary {
         lvlUpCritChance +
         BaseStatType.critChance.bonusAtLevel(
           baseStatLevels[BaseStatType.critChance] ?? 0,
-        );
+        ) +
+        0.01 * effectiveSpecialty(PathId.archer) +
+        (equippedUltimates.contains(PathId.archer) ? 0.15 : 0.0);
     var critMultiplierRaw =
         formulas.kBaseCritMult +
         lvlUpCritMult +
         BaseStatType.critMultiplier.bonusAtLevel(
           baseStatLevels[BaseStatType.critMultiplier] ?? 0,
-        );
-    if (activePath == PathId.rogue) {
-      critMultiplierRaw += 0.15 * safePathStatLevel;
-    }
+        ) +
+        0.15 * effectiveSpecialty(PathId.rogue);
 
     var bossDamageBonus = 0.0;
     var goldBonus =
@@ -297,15 +320,104 @@ class PlayerStatSummary {
         ) +
         ShrineType.goldMultiplier.bonusAtLevel(
           shrineLevels[ShrineType.goldMultiplier] ?? 0,
-        );
+        ) +
+        0.05 * effectiveSpecialty(PathId.merchant);
     var materialBonus =
-        (activePath == PathId.blacksmith ? 0.04 * safePathStatLevel : 0.0) +
+        0.04 * effectiveSpecialty(PathId.blacksmith) +
         (equippedUltimates.contains(PathId.blacksmith) ? 0.35 : 0.0);
     var artifactDropRaw =
         kBaseArtifactDropChance +
         ShrineType.artifactDrop.bonusAtLevel(
           shrineLevels[ShrineType.artifactDrop] ?? 0,
-        );
+        ) +
+        0.003 * effectiveSpecialty(PathId.merchant);
+
+    var echoStrikeChance = (0.015 * effectiveSpecialty(PathId.monk)).clamp(
+      0.0,
+      0.95,
+    );
+    var corrosionBonus = (0.02 * effectiveSpecialty(PathId.alchemist)).clamp(
+      0.0,
+      1.20,
+    );
+    var skillCdReduction = (0.01 * effectiveSpecialty(PathId.astronomer)).clamp(
+      0.0,
+      0.50,
+    );
+    var salvageBonus = ShrineType.salvageYield.bonusAtLevel(
+      shrineLevels[ShrineType.salvageYield] ?? 0,
+    );
+
+    // Active class-bound passive Mastery Skills (Lv. 20 / 40 / 60 / 80 / 100)
+    switch (activePath) {
+      case PathId.warrior:
+        if (activePathLevel >= 40) {
+          strikePercentBonus += 0.01 * (warriorN ~/ 5);
+        }
+      case PathId.mage:
+        break;
+      case PathId.rogue:
+        if (activePathLevel >= 80) apsBonus += 0.20;
+      case PathId.scribe:
+        if (activePathLevel >= 20) strikePercentBonus += 0.10;
+        if (activePathLevel >= 80) {
+          strikePercentBonus += 0.12 * equippedUltimates.length;
+        }
+      case PathId.cook:
+        break;
+      case PathId.blacksmith:
+        final equippedCount = equippedArtifacts.values
+            .where((e) => e != null && e.setPath == PathId.blacksmith)
+            .length;
+        if (activePathLevel >= 40 && equippedCount >= 2) {
+          strikePercentBonus += 0.10;
+        }
+        if (activePathLevel >= 80) salvageBonus += 0.20;
+        if (activePathLevel >= 100) {
+          final totalEnh = equippedArtifacts.values
+              .whereType<ArtifactItem>()
+              .where((e) => e.setPath == PathId.blacksmith)
+              .fold<int>(0, (s, e) => s + e.enhanceLevel);
+          strikePercentBonus += math.min(1.0, 0.01 * totalEnh);
+        }
+      case PathId.archer:
+        if (activePathLevel >= 80) bossDamageBonus += 0.25;
+        if (activePathLevel >= 100) apsBonus += 0.20;
+      case PathId.monk:
+        if (activePathLevel >= 100) {
+          echoStrikeChance = (echoStrikeChance + 0.15).clamp(0.0, 0.95);
+        }
+      case PathId.alchemist:
+        if (activePathLevel >= 80) strikePercentBonus += 0.20;
+        if (activePathLevel >= 100) bossDamageBonus += 0.25;
+      case PathId.puppeteer:
+        if (activePathLevel >= 80) strikePercentBonus += 0.20;
+      case PathId.merchant:
+        if (activePathLevel >= 20) goldBonus += 0.25;
+        if (activePathLevel >= 40) {
+          final totalGoldLvls = baseStatLevels.values.fold<int>(
+            0,
+            (s, v) => s + v,
+          );
+          strikePercentBonus += 0.02 * (totalGoldLvls ~/ 10);
+        }
+        if (activePathLevel >= 80) artifactDropRaw += 0.05;
+        if (activePathLevel >= 100) {
+          goldBonus += 0.50;
+          bossDamageBonus += 0.25;
+        }
+      case PathId.astronomer:
+        if (activePathLevel >= 40) strikePercentBonus += 0.20;
+        if (activePathLevel >= 80) {
+          skillCdReduction = (skillCdReduction + 0.15).clamp(0.0, 0.65);
+        }
+    }
+
+    // Merchant Ultimate: Compound Ledger (+15% DPS per log10 of stockpiled Gold)
+    if (equippedUltimates.contains(PathId.merchant) && !gold.isZero) {
+      final orders = math.max(0, gold.exponent);
+      strikePercentBonus += 0.15 * orders;
+    }
 
     void applyRoll(ArtifactStatType type, double value) {
       switch (type) {
@@ -423,6 +535,42 @@ class PlayerStatSummary {
             materialBonus += 0.40;
             strikePercentBonus += 0.25;
           }
+        case PathId.archer:
+          if (setBonus.hasTwoPiece) critChanceRaw += 0.08;
+          if (setBonus.hasFourPiece) {
+            critMultiplierRaw += 0.35;
+            bossDamageBonus += 0.20;
+          }
+        case PathId.monk:
+          if (setBonus.hasTwoPiece) apsBonus += 0.15;
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.25;
+            apsBonus += 0.20;
+          }
+        case PathId.alchemist:
+          if (setBonus.hasTwoPiece) bossDamageBonus += 0.25;
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.35;
+            materialBonus += 0.25;
+          }
+        case PathId.puppeteer:
+          if (setBonus.hasTwoPiece) apsBonus += 0.20;
+          if (setBonus.hasFourPiece) {
+            critMultiplierRaw += 0.30;
+            strikePercentBonus += 0.25;
+          }
+        case PathId.merchant:
+          if (setBonus.hasTwoPiece) goldBonus += 0.35;
+          if (setBonus.hasFourPiece) {
+            artifactDropRaw += 0.05;
+            bossDamageBonus += 0.35;
+          }
+        case PathId.astronomer:
+          if (setBonus.hasTwoPiece) strikePercentBonus += 0.25;
+          if (setBonus.hasFourPiece) {
+            bossDamageBonus += 0.35;
+            apsBonus += 0.15;
+          }
       }
     }
 
@@ -430,6 +578,13 @@ class PlayerStatSummary {
         math.max(0.1, formulas.kBaseAps + apsBonus) *
         (activePath == PathId.rogue ? 1.4 : 1.0);
     final critChance = critChanceRaw.clamp(0.0, 1.0);
+    final canSuperCrit =
+        equippedUltimates.contains(PathId.archer) ||
+        (activePath == PathId.archer && activePathLevel >= 40) ||
+        effectiveSpecialty(PathId.archer) > 0;
+    final superCritChance = canSuperCrit && critChanceRaw > 1.0
+        ? (critChanceRaw - 1.0).clamp(0.0, 1.0)
+        : 0.0;
     final critMultiplier = math.max(1.0, critMultiplierRaw);
     final bossDamageMult = math.max(1.0, 1.0 + bossDamageBonus);
     final goldMultiplier = math.max(1.0, 1.0 + goldBonus);
@@ -439,41 +594,77 @@ class PlayerStatSummary {
     final materialMultiplier =
         math.max(1.0, 1.0 + materialBonus) * classLevelMaterialMult;
     final artifactDropChance = artifactDropRaw.clamp(0.0, 1.0);
+    final corrosionDamageMult = 1.0 + corrosionBonus;
+    final skillCooldownMult = (1.0 - skillCdReduction).clamp(0.35, 1.0);
 
-    final bossTimerSeconds =
+    final baseBossTimer =
         formulas.kBossTimerSeconds +
         ShrineType.bossTimer.bonusAtLevel(
           shrineLevels[ShrineType.bossTimer] ?? 0,
         );
+    // Astronomer Ultimate: Eclipse Dial slows boss timer by 20% (1.25x effective duration)
+    final bossTimerSeconds = equippedUltimates.contains(PathId.astronomer)
+        ? baseBossTimer * 1.25
+        : baseBossTimer;
     final offlineCapSeconds =
         formulas.kMaxOfflineSeconds +
         ShrineType.offlineCap
             .bonusAtLevel(shrineLevels[ShrineType.offlineCap] ?? 0)
             .round();
-    final salvageYieldMultiplier =
-        1.0 +
-        ShrineType.salvageYield.bonusAtLevel(
-          shrineLevels[ShrineType.salvageYield] ?? 0,
-        );
+    final salvageYieldMultiplier = 1.0 + salvageBonus;
 
     final resonance = formulas.globalResonance(safeM);
     final scaledStrike = flatStrike.scale(1.0 + strikePercentBonus);
 
-    final normalCritEv = (1.0 - critChance) + critChance * critMultiplier;
+    final superCritMult = equippedUltimates.contains(PathId.archer)
+        ? critMultiplier * 2.0
+        : critMultiplier * 1.5;
+    final normalCritEv =
+        (1.0 - critChance) +
+        critChance *
+            ((1.0 - superCritChance) * critMultiplier +
+                superCritChance * superCritMult);
     final critEv = equippedUltimates.contains(PathId.rogue)
         ? (4.0 * normalCritEv + 4.0 * critMultiplier) / 5.0
         : normalCritEv;
-    final directDps = (scaledStrike * resonance).scale(attackSpeed * critEv);
+    final echoMult =
+        1.0 +
+        echoStrikeChance *
+            (activePath == PathId.monk && activePathLevel >= 100 ? 1.15 : 1.0) +
+        (equippedUltimates.contains(PathId.monk) ? 0.30 : 0.0);
+    final directDps = (scaledStrike * resonance).scale(
+      attackSpeed * critEv * echoMult * corrosionDamageMult,
+    );
 
     final BigNum dotDps;
+    final mageN = effectiveSpecialty(PathId.mage);
     if (activePath == PathId.mage) {
-      final dotRate = 1.0 + 0.15 * safePathStatLevel;
-      dotDps = (scaledStrike * resonance).scale(dotRate);
+      final dotRate = 1.0 + 0.15 * mageN;
+      dotDps = (scaledStrike * resonance).scale(dotRate * corrosionDamageMult);
     } else if (equippedUltimates.contains(PathId.mage)) {
-      dotDps = (scaledStrike * resonance).scale(0.10);
+      final dotRate = 1.0 + 0.15 * mageN;
+      dotDps = (scaledStrike * resonance).scale(
+        0.10 * dotRate * corrosionDamageMult,
+      );
     } else {
       dotDps = BigNum.zero;
     }
+
+    final BigNum summonDps;
+    final puppeteerN = effectiveSpecialty(PathId.puppeteer);
+    final craneRate = 1.0 + 0.20 * puppeteerN;
+    var craneFactor = 0.0;
+    if (activePath == PathId.puppeteer && activePathLevel >= 20) {
+      craneFactor += activePathLevel >= 100 ? 0.875 : 0.35;
+    }
+    if (equippedUltimates.contains(PathId.puppeteer)) {
+      craneFactor += 0.80;
+    }
+    summonDps = craneFactor > 0.0
+        ? (scaledStrike * resonance).scale(
+            craneFactor * craneRate * corrosionDamageMult,
+          )
+        : BigNum.zero;
 
     return PlayerStatSummary(
       totalPathLevelUps: safeLevelUps,
@@ -495,8 +686,12 @@ class PlayerStatSummary {
       offlineCapSeconds: offlineCapSeconds,
       salvageYieldMultiplier: salvageYieldMultiplier,
       globalResonance: resonance,
-      effectiveDps: directDps + dotDps,
+      effectiveDps: directDps + dotDps + summonDps,
       activeSetBonuses: activeSetBonuses,
+      superCritChance: superCritChance,
+      echoStrikeChance: echoStrikeChance,
+      corrosionDamageMult: corrosionDamageMult,
+      skillCooldownMult: skillCooldownMult,
     );
   }
 }

@@ -23,13 +23,25 @@ class PathsWindow extends ConsumerWidget {
       PathId.scribe => BrushIconType.quill,
       PathId.cook => BrushIconType.cleaver,
       PathId.blacksmith => BrushIconType.anvil,
+      PathId.archer => BrushIconType.dagger,
+      PathId.monk => BrushIconType.flame,
+      PathId.alchemist => BrushIconType.dust,
+      PathId.puppeteer => BrushIconType.scroll,
+      PathId.merchant => BrushIconType.gold,
+      PathId.astronomer => BrushIconType.socket,
     };
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
-    final combat = ref.watch(gameControllerProvider).combat;
+    ref.watch(
+      gameControllerProvider.select((s) {
+        final c = s.combat;
+        return (c.activePath, c.paths, c.materials, c.hapticsEnabled);
+      }),
+    );
+    final combat = ref.read(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
 
     return SingleChildScrollView(
@@ -38,7 +50,7 @@ class PathsWindow extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'PATHS & MASTERY LEDGER (${combat.masteredCount}/6 MASTERED)',
+            'PATHS & MASTERY LEDGER (${combat.masteredCount}/${PathId.values.length} MASTERED)',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -156,14 +168,30 @@ class _PathCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       'Lv. ${progress.level}/$kMaxPathLevel • '
-                      '${spec.statName} +${progress.statLevel}',
+                      '${spec.statName} +${progress.statLevel}'
+                      '${progress.isMastered ? ' [GLOBAL 100%]' : ''}',
                       style: TextStyle(fontSize: 11, color: colors.inkBody),
                     ),
                     Text(
                       '${pathId.materialName}: ${materialStock.formatCompact()} • '
+                      'Skills: ${spec.unlockedSkillCount(progress.level)}/5 • '
                       'Ult: ${spec.ultimateName}',
                       style: TextStyle(fontSize: 11, color: colors.inkMuted),
                     ),
+                    if (isActive) ...[
+                      const SizedBox(height: 6),
+                      for (final skill in spec.skills)
+                        Text(
+                          '${progress.level >= skill.unlockLevel ? '[ON]' : '[Lv.${skill.unlockLevel}]'} '
+                          '${skill.name}: ${skill.description}',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: progress.level >= skill.unlockLevel
+                                ? colors.inkBody
+                                : colors.inkMuted,
+                          ),
+                        ),
+                    ],
                   ],
                 ),
               ),

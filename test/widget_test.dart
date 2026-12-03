@@ -30,7 +30,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('PREPARING PARCHMENT & INK...'), findsNothing);
-      expect(find.text('F1 • 0/10 • WARRIOR Lv.1'), findsOneWidget);
+      expect(find.text('F1 • 0/10 • CHAR Lv.1 • WARRIOR Lv.1'), findsOneWidget);
       expect(find.text('UPGRADES'), findsOneWidget);
       expect(find.text('GEAR'), findsOneWidget);
       expect(find.text('STATS'), findsOneWidget);

@@ -7,6 +7,7 @@ import 'package:aspilos/state/game_controller.dart';
 import 'package:aspilos/theme/aspilos_colors.dart';
 import 'package:aspilos/ui/widgets/brush_icons.dart';
 import 'package:aspilos/ui/windows/equipment_window.dart';
+import 'package:aspilos/ui/windows/upgrades_window.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -345,6 +346,149 @@ void main() {
 
         // Zero layout overflow at 2.0x text scale on 360x640.
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'detail dialog displays per-rarity enhance cap (+0/5, MAX +5 for Red; +0/10 for Orange) and reacts immediately to enhance',
+      (WidgetTester tester) async {
+        final db = AppDatabase.inMemory();
+        addTearDown(db.close);
+        await db.seedInitialData();
+
+        await (db.update(
+          db.playerProfiles,
+        )..where((t) => t.id.equals(1))).write(
+          const PlayerProfilesCompanion(
+            inkDustMantissa: Value(1.0),
+            inkDustExponent: Value(4), // 10,000 Ink Dust
+          ),
+        );
+
+        await _seedArtifact(
+          db,
+          id: 'war_red_weapon',
+          path: PathId.warrior,
+          slot: ArtifactSlot.weapon,
+          rarity: ArtifactRarity.red,
+          floor: 5,
+          mainType: ArtifactStatType.flatStrike,
+          mainValue: 15.0,
+          enhanceLevel: 0,
+        );
+        await _seedArtifact(
+          db,
+          id: 'war_red_max_seal',
+          path: PathId.warrior,
+          slot: ArtifactSlot.seal,
+          rarity: ArtifactRarity.red,
+          floor: 5,
+          mainType: ArtifactStatType.attackSpeedPercent,
+          mainValue: 8.0,
+          enhanceLevel: 5,
+        );
+        await _seedArtifact(
+          db,
+          id: 'war_orange_scroll',
+          path: PathId.warrior,
+          slot: ArtifactSlot.scroll,
+          rarity: ArtifactRarity.orange,
+          floor: 20,
+          mainType: ArtifactStatType.bossDamagePercent,
+          mainValue: 22.0,
+          enhanceLevel: 0,
+        );
+
+        await _pumpEquipmentWindow(tester, db);
+
+        // 1. Open Red +0 item -> shows +0/5 and reacts immediately on Enhance tap.
+        final redCard = find.textContaining('Flat Strike +15.0');
+        await tester.ensureVisible(redCard);
+        await tester.tap(redCard);
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('+0/5'), findsOneWidget);
+        final enhanceBtn = find.textContaining('ENHANCE (');
+        await tester.ensureVisible(enhanceBtn);
+        await tester.tap(enhanceBtn);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('+1/5'), findsOneWidget);
+
+        final closeBtn1 = find.text('CLOSE');
+        await tester.ensureVisible(closeBtn1);
+        await tester.tap(closeBtn1);
+        await tester.pumpAndSettle();
+
+        // 2. Open Red +5 (maxed) item -> shows +5/5 and MAX +5 button.
+        final maxedRedCard = find.textContaining('Hanko Seal +5');
+        await tester.ensureVisible(maxedRedCard);
+        await tester.tap(maxedRedCard);
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('+5/5'), findsOneWidget);
+        expect(find.text('MAX +5'), findsOneWidget);
+
+        final closeBtn2 = find.text('CLOSE');
+        await tester.ensureVisible(closeBtn2);
+        await tester.tap(closeBtn2);
+        await tester.pumpAndSettle();
+
+        // 3. Open Orange +0 item -> shows +0/10.
+        final orangeCard = find.textContaining('Boss Damage % +22.0%');
+        await tester.ensureVisible(orangeCard);
+        await tester.tap(orangeCard);
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('+0/10'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'UpgradesWindow reacts immediately to buy-mode and base-stat state changes under tight selectors',
+      (WidgetTester tester) async {
+        final db = AppDatabase.inMemory();
+        addTearDown(db.close);
+        await db.seedInitialData();
+
+        await (db.update(
+          db.playerProfiles,
+        )..where((t) => t.id.equals(1))).write(
+          const PlayerProfilesCompanion(
+            goldMantissa: Value(5.0),
+            goldExponent: Value(3), // 5,000 Gold
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              autoStartSimulationProvider.overrideWithValue(false),
+            ],
+            child: MaterialApp(
+              theme: ThemeData.light().copyWith(
+                extensions: const <ThemeExtension<dynamic>>[
+                  AspilosColors.light,
+                ],
+              ),
+              home: const Scaffold(body: UpgradesWindow()),
+            ),
+          ),
+        );
+        final element = tester.element(find.byType(UpgradesWindow));
+        final container = ProviderScope.containerOf(element);
+        await container.read(gameControllerProvider.notifier).initialize();
+        await tester.pumpAndSettle();
+
+        expect(find.text('BASE STRIKE Lv.0'), findsOneWidget);
+
+        // Upgrade Base Strike and confirm UpgradesWindow rebuilds immediately.
+        final strikeCard = find.text('BASE STRIKE Lv.0');
+        await tester.ensureVisible(strikeCard);
+        await tester.tap(find.text('10G').first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('BASE STRIKE Lv.1'), findsOneWidget);
       },
     );
   });

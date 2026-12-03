@@ -73,6 +73,12 @@ Each Path carries a distinct ink accent for its unique attack VFX, class crit an
 | **Scribe** | `Cobalt Ink` | `#164E9E` | `7.29:1` / `6.48:1` | `#6EA8FF` | `7.83:1` / `6.91:1` | Scribe rune VFX, crit burst, class badges |
 | **Cook** | `Amber Ink` | `#805300` | `6.05:1` / `5.38:1` | `#F0C04A` | `11.10:1` / `9.80:1` | Cook cadence VFX, crit burst, class badges |
 | **Blacksmith** | `Forge Rust` | `#9E4108` | `5.94:1` / `5.28:1` | `#F59A52` | `8.66:1` / `7.64:1` | Blacksmith forge VFX, crit burst, class badges |
+| **Archer** | `Pine Teal` | `#0F5E59` | `6.90:1` / `6.14:1` | `#56D6CC` | `10.69:1` / `9.44:1` | Archer arrow VFX, crit burst, class badges |
+| **Monk** | `Cinnabar Ink` | `#9E2B14` | `6.79:1` / `6.04:1` | `#F57E64` | `7.24:1` / `6.39:1` | Monk palm/echo VFX, crit burst, class badges |
+| **Alchemist** | `Viridian Ink` | `#3B5E14` | `6.82:1` / `6.07:1` | `#98D957` | `11.15:1` / `9.84:1` | Alchemist corrosion/flask VFX, crit burst, class badges |
+| **Puppeteer** | `Mulberry Ink` | `#7D2258` | `8.51:1` / `7.57:1` | `#E87EC0` | `7.35:1` / `6.49:1` | Puppeteer crane/thread VFX, crit burst, class badges |
+| **Merchant** | `Gilded Bronze` | `#6E520A` | `6.64:1` / `5.90:1` | `#E6C25C` | `11.00:1` / `9.71:1` | Merchant coin/abacus VFX, crit burst, class badges |
+| **Astronomer** | `Night Slate` | `#34495E` | `8.44:1` / `7.51:1` | `#8EB2D6` | `8.53:1` / `7.53:1` | Astronomer celestial/eclipse VFX, crit burst, class badges |
 | **Enemy Crit** | `Gilded Crit Flash` | `#B38200` | `3.12:1` (`6.11:1` vs `#000000`) | `#F5D042` | `12.57:1` / `11.10:1` | **Non-text enemy silhouette crit flash only** |
 
 ---
@@ -114,6 +120,12 @@ All ratios below are programmatically measured using the WCAG 2.1 relative lumin
 | `Cobalt Ink` (`#164E9E`) | `Parchment` (`#F5F4F0`) | **7.29:1** | Scribe badges, attack VFX, crit animation (`6.48:1` on recessed) |
 | `Amber Ink` (`#805300`) | `Parchment` (`#F5F4F0`) | **6.05:1** | Cook badges, attack VFX, crit animation (`5.38:1` on recessed) |
 | `Forge Rust` (`#9E4108`) | `Parchment` (`#F5F4F0`) | **5.94:1** | Blacksmith badges, attack VFX, crit animation (`5.28:1` on recessed) |
+| `Pine Teal` (`#0F5E59`) | `Parchment` (`#F5F4F0`) | **6.90:1** | Archer badges, attack VFX, crit animation (`6.14:1` on recessed) |
+| `Cinnabar Ink` (`#9E2B14`) | `Parchment` (`#F5F4F0`) | **6.79:1** | Monk badges, attack VFX, crit animation (`6.04:1` on recessed) |
+| `Viridian Ink` (`#3B5E14`) | `Parchment` (`#F5F4F0`) | **6.82:1** | Alchemist badges, attack VFX, crit animation (`6.07:1` on recessed) |
+| `Mulberry Ink` (`#7D2258`) | `Parchment` (`#F5F4F0`) | **8.51:1** | Puppeteer badges, attack VFX, crit animation (`7.57:1` on recessed) |
+| `Gilded Bronze` (`#6E520A`) | `Parchment` (`#F5F4F0`) | **6.64:1** | Merchant badges, attack VFX, crit animation (`5.90:1` on recessed) |
+| `Night Slate` (`#34495E`) | `Parchment` (`#F5F4F0`) | **8.44:1** | Astronomer badges, attack VFX, crit animation (`7.51:1` on recessed) |
 | `Gilded Crit Flash` (`#B38200`) | `Parchment` (`#F5F4F0`) | **3.12:1** | **Non-text enemy silhouette crit flash only** (`6.11:1` vs `#000000`) |
 
 ### 3.2 On a Solid Colour (Buttons, Badges & `[CRIT]` Callout)
@@ -147,6 +159,12 @@ All ratios below are programmatically measured using the WCAG 2.1 relative lumin
 | `Cobalt Ink Dark` (`#6EA8FF`) | `Dark Surface` (`#111111`) | **7.83:1** | Scribe badges, attack VFX, crit animation (`6.91:1` on elevated) |
 | `Amber Ink Dark` (`#F0C04A`) | `Dark Surface` (`#111111`) | **11.10:1** | Cook badges, attack VFX, crit animation (`9.80:1` on elevated) |
 | `Forge Rust Dark` (`#F59A52`) | `Dark Surface` (`#111111`) | **8.66:1** | Blacksmith badges, attack VFX, crit animation (`7.64:1` on elevated) |
+| `Pine Teal Dark` (`#56D6CC`) | `Dark Surface` (`#111111`) | **10.69:1** | Archer badges, attack VFX, crit animation (`9.44:1` on elevated) |
+| `Cinnabar Ink Dark` (`#F57E64`) | `Dark Surface` (`#111111`) | **7.24:1** | Monk badges, attack VFX, crit animation (`6.39:1` on elevated) |
+| `Viridian Ink Dark` (`#98D957`) | `Dark Surface` (`#111111`) | **11.15:1** | Alchemist badges, attack VFX, crit animation (`9.84:1` on elevated) |
+| `Mulberry Ink Dark` (`#E87EC0`) | `Dark Surface` (`#111111`) | **7.35:1** | Puppeteer badges, attack VFX, crit animation (`6.49:1` on elevated) |
+| `Gilded Bronze Dark` (`#E6C25C`) | `Dark Surface` (`#111111`) | **11.00:1** | Merchant badges, attack VFX, crit animation (`9.71:1` on elevated) |
+| `Night Slate Dark` (`#8EB2D6`) | `Dark Surface` (`#111111`) | **8.53:1** | Astronomer badges, attack VFX, crit animation (`7.53:1` on elevated) |
 | `Gilded Crit Flash Dark` (`#F5D042`) | `Dark Surface` (`#111111`) | **12.57:1** | **Non-text enemy silhouette crit flash only** (`11.10:1` on elevated) |
 
 ---

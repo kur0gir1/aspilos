@@ -39,30 +39,34 @@ void main() {
       expect(total.toDouble(), closeTo(2053004.52, 1.0));
     });
 
-    test(
-      'floorMaterialDrop, statUpgradeCost, and globalResonance match spec',
-      () {
-        expect(floorMaterialDrop(1).toDouble(), closeTo(1.0, 1e-9));
-        expect(
-          floorMaterialDrop(
-            100,
-            isBoss: true,
-            materialMultiplier: 1.35,
-          ).toDouble(),
-          greaterThan(100.0),
-        );
+    test('floorMaterialDrop, goldDrop, mobExpDrop, statUpgradeCost, and globalResonance match spec', () {
+      expect(floorMaterialDrop(1).toDouble(), closeTo(5.0, 1e-9));
+      expect(
+        floorMaterialDrop(
+          100,
+          isBoss: true,
+          materialMultiplier: 1.35,
+        ).toDouble(),
+        greaterThan(6000.0),
+      );
+      expect(classLevelMaterialMultiplier(1), closeTo(1.0, 1e-9));
+      expect(classLevelMaterialMultiplier(100), closeTo(5.95, 1e-9));
 
-        expect(statUpgradeCost(0).toDouble(), closeTo(5.0, 1e-9));
-        expect(
-          statUpgradeCost(0, costMultiplier: 0.80).toDouble(),
-          closeTo(4.0, 1e-9),
-        );
+      expect(goldDrop(1).toDouble(), closeTo(25.0, 1e-9));
+      expect(goldDrop(1, isBoss: true).toDouble(), closeTo(125.0, 1e-9));
+      expect(mobExpDrop(1).toDouble(), closeTo(35.0, 1e-9));
+      expect(mobExpDrop(1, isBoss: true).toDouble(), closeTo(175.0, 1e-9));
 
-        expect(globalResonance(0).toDouble(), closeTo(1.0, 1e-9));
-        expect(globalResonance(1).toDouble(), closeTo(1.25, 1e-9));
-        expect(globalResonance(6).toDouble(), closeTo(3.814697, 1e-4));
-      },
-    );
+      expect(statUpgradeCost(0).toDouble(), closeTo(5.0, 1e-9));
+      expect(
+        statUpgradeCost(0, costMultiplier: 0.80).toDouble(),
+        closeTo(4.0, 1e-9),
+      );
+
+      expect(globalResonance(0).toDouble(), closeTo(1.0, 1e-9));
+      expect(globalResonance(1).toDouble(), closeTo(1.25, 1e-9));
+      expect(globalResonance(6).toDouble(), closeTo(3.814697, 1e-4));
+    });
 
     test('Discipline Sockets unlock every 100 floors (100..500)', () {
       expect(unlockedSocketCount(1), 0);

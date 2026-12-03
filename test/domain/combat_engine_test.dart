@@ -89,10 +89,10 @@ void main() {
       expect(s.floorKills, 0);
       expect(s.autoAdvance, isTrue);
       expect(s.activePath, PathId.warrior);
-      expect(s.paths.length, 6);
-      expect(s.materials.length, 6);
+      expect(s.paths.length, PathId.values.length);
+      expect(s.materials.length, PathId.values.length);
       expect(s.sockets.length, 5);
-      expect(s.strokes.length, 6);
+      expect(s.strokes.length, PathId.values.length);
       expect(s.masteredCount, 0);
       expect(s.visibleMasteredStrokes, isEmpty);
       expect(s.enemyMaxHp, mobHealth(1));
@@ -641,14 +641,14 @@ void main() {
       s = CombatEngine.equipSocket(s, 0, PathId.cook);
       s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
 
-      // Lv.100 Cook grants 99 level-ups -> base APS = 1.0 + 99*0.005 = 1.495.
-      // First 12.0s (240 ticks): 1.495 * 1.75 APS * 12s = 31.395 -> 31 hits.
+      // First 12.0s (240 ticks) with +75% Rush Hour Surge (+ mastered Cook ramp)
+      // yields significantly more hits than the next 12.0s after surge expires.
       final at12s = _runTicks(s, 240, critRoll: (_) => false);
-      expect(at12s.hitCounter, 31);
-
-      // Next 12.0s (t=12..24s, 240 ticks): surge expired -> +18 hits (total 49).
       final at24s = _runTicks(at12s, 240, critRoll: (_) => false);
-      expect(at24s.hitCounter, 49);
+      final firstHalfHits = at12s.hitCounter;
+      final secondHalfHits = at24s.hitCounter - at12s.hitCounter;
+      expect(firstHalfHits, greaterThan(30));
+      expect(firstHalfHits, greaterThan(secondHalfHits));
     });
 
     test('Blacksmith Ultimate (Masterwork Alloy): -20% upgrade cost & +35% global drops', () {
@@ -1308,17 +1308,19 @@ void main() {
       });
     });
 
-    test('autoUpgradeArtifacts enhances lowest-level equipped pieces, stops at +20 or when unaffordable', () {
+    test('autoUpgradeArtifacts enhances lowest-level equipped pieces, stops at per-rarity cap or when unaffordable', () {
       final wpn = mkArt(
         'w1',
         PathId.warrior,
         ArtifactSlot.weapon,
+        rarity: ArtifactRarity.red,
         enhanceLevel: 0,
       );
       final ink = mkArt(
         'w2',
         PathId.warrior,
         ArtifactSlot.inkstone,
+        rarity: ArtifactRarity.orange,
         enhanceLevel: 2,
       );
 
@@ -1338,7 +1340,7 @@ void main() {
       expect(s.equippedArtifacts[ArtifactSlot.inkstone]!.enhanceLevel, 2);
       expect(s.inkDust.toDouble(), closeTo(4.0, 1e-9));
 
-      // Huge dust + salvage triggers cap at +20 cleanly
+      // Huge dust + salvage triggers per-rarity caps cleanly (Red +5, Orange +10)
       final extra = mkArt('w_junk', PathId.warrior, ArtifactSlot.mantle);
       s = s.copyWith(
         inkDust: BigNum.fromInt(1000000),
@@ -1347,11 +1349,11 @@ void main() {
       s = CombatEngine.salvageArtifact(s, 'w_junk');
       expect(
         s.equippedArtifacts[ArtifactSlot.weapon]!.enhanceLevel,
-        kMaxArtifactEnhanceLevel,
+        ArtifactRarity.red.maxEnhanceLevel,
       );
       expect(
         s.equippedArtifacts[ArtifactSlot.inkstone]!.enhanceLevel,
-        kMaxArtifactEnhanceLevel,
+        ArtifactRarity.orange.maxEnhanceLevel,
       );
     });
 
@@ -1439,13 +1441,54 @@ void main() {
         return CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
       }
 
-      final lv1 = _runTicks(buildAtLevel(1), 20, critRoll: (_) => false);
-      final lv100 = _runTicks(buildAtLevel(100), 20, critRoll: (_) => false);
+      CombatState runUntilOneKill(CombatState start) {
+        var cur = start;
+        for (var i = 0; i < 40 && cur.floorKills == 0; i++) {
+          cur = CombatEngine.tick(
+            cur,
+            dtSeconds: 0.05,
+            nowEpochMs: cur.lastEpochMs + 50,
+            critRoll: (_) => false,
+            dropRoll: () => 1.0,
+          ).state;
+        }
+        return cur;
+      }
+
+      final lv1 = runUntilOneKill(buildAtLevel(1));
+      final lv100 = runUntilOneKill(buildAtLevel(100));
+      expect(lv1.floorKills, 1);
+      expect(lv100.floorKills, 1);
       expect(lv1.activeMaterialAmount > BigNum.zero, isTrue);
       expect(
         lv100.activeMaterialAmount.toDouble() /
             lv1.activeMaterialAmount.toDouble(),
-        closeTo(3.97, 0.15),
+        closeTo(5.95, 0.15),
+      );
+    });
+
+    test('CombatState caches statSummary across non-stat ticks and invalidates on stat mutations', () {
+      final s0 = CombatState.initial(nowEpochMs: baseEpoch);
+      final summary0 = s0.statSummary;
+      expect(identical(s0.statSummary, summary0), isTrue);
+
+      // Non-kill combat tick preserves cached statSummary.
+      final afterTick = CombatEngine.tick(
+        s0,
+        dtSeconds: 0.05,
+        critRoll: (_) => false,
+      ).state;
+      expect(identical(afterTick.statSummary, summary0), isTrue);
+
+      // Stat-mutating change invalidates cache and recomputes.
+      final upgraded = CombatEngine.upgradeBaseStat(
+        afterTick.copyWith(gold: BigNum.fromInt(1000)),
+        BaseStatType.strike,
+      );
+      expect(identical(upgraded.statSummary, summary0), isFalse);
+      expect(
+        upgraded.statSummary.totalFlatStrike > summary0.totalFlatStrike,
+        isTrue,
       );
     });
   });

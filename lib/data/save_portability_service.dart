@@ -26,7 +26,7 @@ class SaveImportException implements Exception {
 class SavePortabilityService {
   const SavePortabilityService._();
 
-  static const int currentSchemaVersion = 3;
+  static const int currentSchemaVersion = 4;
   static const int maxImportBytes = 262144; // 256 KB
   static const Set<String> _allowedThemeModes = <String>{
     'light',
@@ -81,6 +81,9 @@ class SavePortabilityService {
           'tutorialCompleted': profile.tutorialCompleted,
           'specialtyBuyMode': profile.specialtyBuyMode,
           'autoUpgradeArtifacts': profile.autoUpgradeArtifacts,
+          'characterLevel': profile.characterLevel,
+          'characterExpMantissa': profile.characterExpMantissa,
+          'characterExpExponent': profile.characterExpExponent,
         },
         'paths': paths
             .map(
@@ -228,20 +231,27 @@ class SavePortabilityService {
     final socketsList = _requireList(payload, 'sockets');
     final strokesList = _requireList(payload, 'strokes');
 
+    final pathResult = _validatePaths(pathsList, schemaVersion: schemaVersion);
     final profileCompanion = _validateProfile(
       profileMap,
       schemaVersion: schemaVersion,
+      legacyCharacterLevel: 1 + pathResult.totalLegacyLevelUps,
     );
     final highestFloor = profileCompanion.highestFloor.value;
 
-    final pathResult = _validatePaths(pathsList);
-    final materialCompanions = _validateMaterials(materialsList);
+    final materialCompanions = _validateMaterials(
+      materialsList,
+      schemaVersion: schemaVersion,
+    );
     final socketCompanions = _validateSockets(
       socketsList,
       masteredPaths: pathResult.masteredPaths,
       highestFloor: highestFloor,
     );
-    final strokeCompanions = _validateStrokes(strokesList);
+    final strokeCompanions = _validateStrokes(
+      strokesList,
+      schemaVersion: schemaVersion,
+    );
 
     final artifactCompanions = schemaVersion >= 2
         ? _validateArtifacts(_requireList(payload, 'artifacts'))
@@ -315,9 +325,11 @@ class SavePortabilityService {
   static PlayerProfilesCompanion _validateProfile(
     Map<String, dynamic> map, {
     required int schemaVersion,
+    int legacyCharacterLevel = 1,
   }) {
     final isV2 = schemaVersion >= 2;
     final isV3 = schemaVersion >= 3;
+    final isV4 = schemaVersion >= 4;
     final activePathId = _requireString(map, 'activePathId');
     if (pathIdFromString(activePathId) == null) {
       throw SaveImportException(
@@ -395,6 +407,18 @@ class SavePortabilityService {
     final autoUpgradeArtifacts = isV3 || map.containsKey('autoUpgradeArtifacts')
         ? _requireBool(map, 'autoUpgradeArtifacts')
         : false;
+    final characterLevel = isV4 || map.containsKey('characterLevel')
+        ? _requireInt(map, 'characterLevel')
+        : legacyCharacterLevel;
+    if (characterLevel < 1) {
+      throw const SaveImportException(
+        'invalid_character_level',
+        'characterLevel must be >= 1.',
+      );
+    }
+    final characterExp = isV4 || map.containsKey('characterExpMantissa')
+        ? _requireBigNum(map, 'characterExpMantissa', 'characterExpExponent')
+        : BigNum.zero;
 
     if (bossSeals < 0 || reforgeStones < 0) {
       throw const SaveImportException(
@@ -435,21 +459,30 @@ class SavePortabilityService {
       tutorialCompleted: Value(tutorialCompleted),
       specialtyBuyMode: Value(specialtyBuyMode),
       autoUpgradeArtifacts: Value(autoUpgradeArtifacts),
+      characterLevel: Value(characterLevel),
+      characterExpMantissa: Value(characterExp.mantissa),
+      characterExpExponent: Value(characterExp.exponent),
     );
   }
 
-  static ({List<PathMasteriesCompanion> companions, Set<String> masteredPaths})
-  _validatePaths(List<dynamic> list) {
-    if (list.length != PathId.values.length) {
-      throw const SaveImportException(
+  static ({
+    List<PathMasteriesCompanion> companions,
+    Set<String> masteredPaths,
+    int totalLegacyLevelUps,
+  })
+  _validatePaths(List<dynamic> list, {required int schemaVersion}) {
+    final expectedCount = schemaVersion >= 4 ? PathId.values.length : 6;
+    if (list.length != expectedCount) {
+      throw SaveImportException(
         'invalid_paths_count',
-        'paths must contain all 6 launch Paths.',
+        'paths must contain all $expectedCount Paths for schema v$schemaVersion.',
       );
     }
 
     final seen = <String>{};
     final mastered = <String>{};
     final companions = <PathMasteriesCompanion>[];
+    var totalLegacyUps = 0;
 
     for (final item in list) {
       if (item is! Map<String, dynamic>) {
@@ -472,6 +505,7 @@ class SavePortabilityService {
           'currentLevel must be in 1..100.',
         );
       }
+      totalLegacyUps += currentLevel - 1;
       final statLevel = _requireInt(item, 'statLevel');
       if (statLevel < 0) {
         throw const SaveImportException(
@@ -511,16 +545,28 @@ class SavePortabilityService {
       );
     }
 
-    return (companions: companions, masteredPaths: mastered);
+    for (final path in PathId.values) {
+      if (!seen.contains(path.id)) {
+        companions.add(PathMasteriesCompanion.insert(pathId: path.id));
+      }
+    }
+
+    return (
+      companions: companions,
+      masteredPaths: mastered,
+      totalLegacyLevelUps: totalLegacyUps,
+    );
   }
 
   static List<InventoryMaterialsCompanion> _validateMaterials(
-    List<dynamic> list,
-  ) {
-    if (list.length != PathId.values.length) {
-      throw const SaveImportException(
+    List<dynamic> list, {
+    required int schemaVersion,
+  }) {
+    final expectedCount = schemaVersion >= 4 ? PathId.values.length : 6;
+    if (list.length != expectedCount) {
+      throw SaveImportException(
         'invalid_materials_count',
-        'materials must contain all 6 Path materials.',
+        'materials must contain all $expectedCount Path materials.',
       );
     }
 
@@ -549,6 +595,14 @@ class SavePortabilityService {
           amountExponent: Value(amount.exponent),
         ),
       );
+    }
+
+    for (final path in PathId.values) {
+      if (!seen.contains(path.materialId)) {
+        companions.add(
+          InventoryMaterialsCompanion.insert(materialId: path.materialId),
+        );
+      }
     }
 
     return companions;
@@ -625,11 +679,15 @@ class SavePortabilityService {
     return companions;
   }
 
-  static List<EquippedStrokesCompanion> _validateStrokes(List<dynamic> list) {
-    if (list.length != PathId.values.length) {
-      throw const SaveImportException(
+  static List<EquippedStrokesCompanion> _validateStrokes(
+    List<dynamic> list, {
+    required int schemaVersion,
+  }) {
+    final expectedCount = schemaVersion >= 4 ? PathId.values.length : 6;
+    if (list.length != expectedCount) {
+      throw SaveImportException(
         'invalid_strokes_count',
-        'strokes must contain all 6 signature brush layers.',
+        'strokes must contain all $expectedCount signature brush layers.',
       );
     }
 
@@ -663,6 +721,18 @@ class SavePortabilityService {
           isVisible: Value(_requireBool(item, 'isVisible')),
         ),
       );
+    }
+
+    for (final path in PathId.values) {
+      if (!seen.contains(path.strokeId)) {
+        companions.add(
+          EquippedStrokesCompanion.insert(
+            strokeId: path.strokeId,
+            sourcePathId: path.id,
+            drawOrder: path.defaultDrawOrder,
+          ),
+        );
+      }
     }
 
     return companions;

@@ -236,6 +236,9 @@ class GameController extends Notifier<GameUiState> {
           tutorialCompleted: Value(combat.tutorialCompleted),
           specialtyBuyMode: Value(combat.specialtyBuyMode.name),
           autoUpgradeArtifacts: Value(combat.autoUpgradeArtifacts),
+          characterLevel: Value(combat.characterLevel),
+          characterExpMantissa: Value(combat.characterExp.mantissa),
+          characterExpExponent: Value(combat.characterExp.exponent),
         ),
       );
 
@@ -780,13 +783,15 @@ class GameController extends Notifier<GameUiState> {
         // Ignore malformed historical substat JSON safely.
       }
       final equippedSlot = artifactSlotFromString(row.equippedSlotId);
+      final rarity =
+          artifactRarityFromString(row.rarityId) ?? ArtifactRarity.red;
       final item = ArtifactItem(
         id: row.id,
         setPath: pathIdFromString(row.setPathId) ?? PathId.warrior,
         slot: artifactSlotFromString(row.slotId) ?? ArtifactSlot.weapon,
-        rarity: artifactRarityFromString(row.rarityId) ?? ArtifactRarity.red,
+        rarity: rarity,
         itemFloor: math.max(1, row.itemFloor),
-        enhanceLevel: row.enhanceLevel.clamp(0, kMaxArtifactEnhanceLevel),
+        enhanceLevel: row.enhanceLevel.clamp(0, rarity.maxEnhanceLevel),
         isLocked: row.isLocked,
         equippedSlot: equippedSlot,
         mainStat: ArtifactStatRoll(
@@ -844,6 +849,13 @@ class GameController extends Notifier<GameUiState> {
           specialtyBuyMode:
               statBuyModeFromString(profile.specialtyBuyMode) ?? StatBuyMode.x1,
           tutorialCompleted: profile.tutorialCompleted,
+          characterLevel: math.max(1, profile.characterLevel),
+          characterExp:
+              BigNum.tryFromParts(
+                profile.characterExpMantissa,
+                profile.characterExpExponent,
+              ) ??
+              BigNum.zero,
           baseStatLevels: Map<BaseStatType, int>.unmodifiable(baseStats),
           shrineLevels: Map<ShrineType, int>.unmodifiable(shrines),
           equippedArtifactsByPath:

@@ -35,6 +35,12 @@ kEmptyEquippedArtifactsByPath = <PathId, Map<ArtifactSlot, ArtifactItem?>>{
   PathId.scribe: kEmptyArtifactLoadout,
   PathId.cook: kEmptyArtifactLoadout,
   PathId.blacksmith: kEmptyArtifactLoadout,
+  PathId.archer: kEmptyArtifactLoadout,
+  PathId.monk: kEmptyArtifactLoadout,
+  PathId.alchemist: kEmptyArtifactLoadout,
+  PathId.puppeteer: kEmptyArtifactLoadout,
+  PathId.merchant: kEmptyArtifactLoadout,
+  PathId.astronomer: kEmptyArtifactLoadout,
 };
 
 enum LogTag { hit, crit, dot, exec, kill, boss, mastery, warning }
@@ -115,7 +121,7 @@ class StrokeLayerState {
 /// Complete immutable snapshot of progression, 5 currencies, 5-piece artifacts,
 /// loadout, preferences, and live 20 Hz combat simulation state (`specs.md §4–§5`).
 class CombatState {
-  const CombatState({
+  CombatState({
     required this.currentFloor,
     required this.highestFloor,
     required this.floorKills,
@@ -151,6 +157,13 @@ class CombatState {
     this.autoUpgradeArtifacts = false,
     this.specialtyBuyMode = StatBuyMode.x1,
     this.tutorialCompleted = false,
+    this.characterLevel = 1,
+    this.characterExp = BigNum.zero,
+    this.skillCooldownRemaining = 0.0,
+    this.ultimateTimerAccumulator = 0.0,
+    this.summonAccumulator = 0.0,
+    this.lastTriggeredUltimate,
+    this.lastUltimateTick = -1,
     this.baseStatLevels = const <BaseStatType, int>{
       BaseStatType.strike: 0,
       BaseStatType.attackSpeed: 0,
@@ -253,6 +266,13 @@ class CombatState {
   final bool autoUpgradeArtifacts;
   final StatBuyMode specialtyBuyMode;
   final bool tutorialCompleted;
+  final int characterLevel;
+  final BigNum characterExp;
+  final double skillCooldownRemaining;
+  final double ultimateTimerAccumulator;
+  final double summonAccumulator;
+  final PathId? lastTriggeredUltimate;
+  final int lastUltimateTick;
   final Map<BaseStatType, int> baseStatLevels;
   final Map<ShrineType, int> shrineLevels;
   final Map<PathId, Map<ArtifactSlot, ArtifactItem?>> equippedArtifactsByPath;
@@ -277,12 +297,35 @@ class CombatState {
   final double hitShakeIntensity;
   final int nextArtifactSeq;
   final int nextDamageSeq;
+  PlayerStatSummary? _cachedStatSummary;
 
   int get masteredCount => paths.values.where((p) => p.isMastered).length;
 
-  /// Cumulative level-ups across all 6 Paths (`0..594`), granting permanent base stats.
-  int get totalPathLevelUps =>
-      paths.values.fold<int>(0, (sum, p) => sum + (p.level - 1));
+  /// Cumulative level-ups from Global Character Level (`characterLevel - 1`),
+  /// or legacy Path level-up sum when `characterLevel == 1` in older fixtures.
+  int get totalPathLevelUps => characterLevel > 1
+      ? characterLevel - 1
+      : paths.values.fold<int>(0, (sum, p) => sum + (p.level - 1));
+
+  /// Map of all mastered Paths (`Lv. 100`) to their permanently global `statLevel`.
+  Map<PathId, int> get masteredStatLevels => <PathId, int>{
+    for (final entry in paths.entries)
+      if (entry.value.isMastered) entry.key: entry.value.statLevel,
+  };
+
+  /// Effective Specialty level for [pathId] (100% global once Lv. 100 Mastered).
+  int effectiveStatLevel(PathId pathId) {
+    final progress = paths[pathId];
+    if (progress == null) return 0;
+    if (activePath == pathId || progress.isMastered) {
+      return progress.statLevel;
+    }
+    return 0;
+  }
+
+  /// True when Cook's Attack Cadence Ramp is active (playing Cook OR Cook Lv. 100).
+  bool get isCookRampEnabled =>
+      activePath == PathId.cook || (paths[PathId.cook]?.isMastered ?? false);
 
   Set<PathId> get equippedUltimates => sockets.whereType<PathId>().toSet();
 
@@ -295,7 +338,7 @@ class CombatState {
   Map<ArtifactSlot, ArtifactItem?> get equippedArtifacts =>
       equippedArtifactsByPath[activePath] ?? kEmptyArtifactLoadout;
 
-  /// All equipped artifacts across all 6 Path loadouts.
+  /// All equipped artifacts across all 12 Path loadouts.
   Iterable<ArtifactItem> get allEquippedArtifacts => equippedArtifactsByPath
       .values
       .expand((loadout) => loadout.values)
@@ -306,17 +349,21 @@ class CombatState {
     artifactBag.where((a) => a.setPath == activePath),
   );
 
-  PlayerStatSummary get statSummary => PlayerStatSummary.compute(
-    totalPathLevelUps: totalPathLevelUps,
-    baseStatLevels: baseStatLevels,
-    shrineLevels: shrineLevels,
-    equippedArtifacts: equippedArtifacts,
-    masteredCount: masteredCount,
-    activePath: activePath,
-    activePathLevel: activePathProgress.level,
-    activePathStatLevel: activePathProgress.statLevel,
-    equippedUltimates: equippedUltimates,
-  );
+  PlayerStatSummary get statSummary =>
+      _cachedStatSummary ??= PlayerStatSummary.compute(
+        characterLevel: characterLevel,
+        totalPathLevelUps: totalPathLevelUps,
+        baseStatLevels: baseStatLevels,
+        shrineLevels: shrineLevels,
+        equippedArtifacts: equippedArtifacts,
+        masteredCount: masteredCount,
+        activePath: activePath,
+        activePathLevel: activePathProgress.level,
+        activePathStatLevel: activePathProgress.statLevel,
+        masteredStatLevels: masteredStatLevels,
+        equippedUltimates: equippedUltimates,
+        gold: gold,
+      );
 
   /// Blacksmith Masterwork Alloy cuts upgrade costs by 20% across all Paths.
   double get costMultiplier =>
@@ -326,16 +373,22 @@ class CombatState {
 
   double get goldMultiplier => statSummary.goldMultiplier;
 
-  /// Boss armor shred from active Scribe (`-1.5%` per N) or Blacksmith minor
-  /// concussive armor crack (`-5%`).
+  /// Boss armor shred from active or mastered Scribe (`-1.5%` per N), active
+  /// Scribe Lv. 40 Redaction (`-10%`), or active/mastered Blacksmith (`-5%`).
   double get armorShred {
-    if (activePath == PathId.scribe) {
-      return (0.015 * activePathProgress.statLevel).clamp(0.0, 0.60);
+    var shred = 0.0;
+    final scribeN = effectiveStatLevel(PathId.scribe);
+    if (scribeN > 0) {
+      shred += 0.015 * scribeN;
     }
-    if (activePath == PathId.blacksmith) {
-      return 0.05;
+    if (activePath == PathId.scribe && activePathProgress.level >= 40) {
+      shred += 0.10;
     }
-    return 0.0;
+    if (activePath == PathId.blacksmith ||
+        (paths[PathId.blacksmith]?.isMastered ?? false)) {
+      shred += 0.05;
+    }
+    return shred.clamp(0.0, 0.60);
   }
 
   /// Mastered & visible signature brush strokes ordered back-to-front by `drawOrder`.
@@ -378,6 +431,13 @@ class CombatState {
     bool? autoUpgradeArtifacts,
     StatBuyMode? specialtyBuyMode,
     bool? tutorialCompleted,
+    int? characterLevel,
+    BigNum? characterExp,
+    double? skillCooldownRemaining,
+    double? ultimateTimerAccumulator,
+    double? summonAccumulator,
+    PathId? lastTriggeredUltimate,
+    int? lastUltimateTick,
     Map<BaseStatType, int>? baseStatLevels,
     Map<ShrineType, int>? shrineLevels,
     Map<PathId, Map<ArtifactSlot, ArtifactItem?>>? equippedArtifactsByPath,
@@ -402,6 +462,15 @@ class CombatState {
     int? nextArtifactSeq,
     int? nextDamageSeq,
   }) {
+    final statsUnchanged =
+        activePath == null &&
+        paths == null &&
+        sockets == null &&
+        baseStatLevels == null &&
+        shrineLevels == null &&
+        equippedArtifactsByPath == null &&
+        characterLevel == null &&
+        gold == null;
     return CombatState(
       currentFloor: currentFloor ?? this.currentFloor,
       highestFloor: highestFloor ?? this.highestFloor,
@@ -424,6 +493,16 @@ class CombatState {
       autoUpgradeArtifacts: autoUpgradeArtifacts ?? this.autoUpgradeArtifacts,
       specialtyBuyMode: specialtyBuyMode ?? this.specialtyBuyMode,
       tutorialCompleted: tutorialCompleted ?? this.tutorialCompleted,
+      characterLevel: characterLevel ?? this.characterLevel,
+      characterExp: characterExp ?? this.characterExp,
+      skillCooldownRemaining:
+          skillCooldownRemaining ?? this.skillCooldownRemaining,
+      ultimateTimerAccumulator:
+          ultimateTimerAccumulator ?? this.ultimateTimerAccumulator,
+      summonAccumulator: summonAccumulator ?? this.summonAccumulator,
+      lastTriggeredUltimate:
+          lastTriggeredUltimate ?? this.lastTriggeredUltimate,
+      lastUltimateTick: lastUltimateTick ?? this.lastUltimateTick,
       baseStatLevels: baseStatLevels ?? this.baseStatLevels,
       shrineLevels: shrineLevels ?? this.shrineLevels,
       equippedArtifactsByPath:
@@ -448,6 +527,6 @@ class CombatState {
       hitShakeIntensity: hitShakeIntensity ?? this.hitShakeIntensity,
       nextArtifactSeq: nextArtifactSeq ?? this.nextArtifactSeq,
       nextDamageSeq: nextDamageSeq ?? this.nextDamageSeq,
-    );
+    ).._cachedStatSummary = statsUnchanged ? _cachedStatSummary : null;
   }
 }

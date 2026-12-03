@@ -4,7 +4,7 @@ import 'bignum.dart';
 import 'path_id.dart';
 
 const int kMaxArtifactBagCapacity = 100;
-const int kMaxArtifactEnhanceLevel = 20;
+const int kMaxArtifactEnhanceLevel = 50;
 
 /// Stat types rollable on artifact main stats and substats.
 ///
@@ -129,7 +129,7 @@ enum ArtifactRarity {
     minFloor: 1,
     scale: 1.0,
     substatCount: 1,
-    salvageDust: 5,
+    salvageDust: 15,
     salvageReforgeStones: 0,
     hasUniqueEffect: false,
   ),
@@ -140,7 +140,7 @@ enum ArtifactRarity {
     minFloor: 15,
     scale: 1.3,
     substatCount: 1,
-    salvageDust: 10,
+    salvageDust: 30,
     salvageReforgeStones: 0,
     hasUniqueEffect: false,
   ),
@@ -151,7 +151,7 @@ enum ArtifactRarity {
     minFloor: 35,
     scale: 1.7,
     substatCount: 2,
-    salvageDust: 20,
+    salvageDust: 55,
     salvageReforgeStones: 0,
     hasUniqueEffect: false,
   ),
@@ -162,7 +162,7 @@ enum ArtifactRarity {
     minFloor: 60,
     scale: 2.2,
     substatCount: 2,
-    salvageDust: 35,
+    salvageDust: 95,
     salvageReforgeStones: 0,
     hasUniqueEffect: false,
   ),
@@ -173,7 +173,7 @@ enum ArtifactRarity {
     minFloor: 90,
     scale: 2.9,
     substatCount: 3,
-    salvageDust: 60,
+    salvageDust: 150,
     salvageReforgeStones: 0,
     hasUniqueEffect: false,
   ),
@@ -184,7 +184,7 @@ enum ArtifactRarity {
     minFloor: 130,
     scale: 3.8,
     substatCount: 3,
-    salvageDust: 100,
+    salvageDust: 240,
     salvageReforgeStones: 0,
     hasUniqueEffect: false,
   ),
@@ -195,7 +195,7 @@ enum ArtifactRarity {
     minFloor: 180,
     scale: 5.0,
     substatCount: 4,
-    salvageDust: 160,
+    salvageDust: 380,
     salvageReforgeStones: 1,
     hasUniqueEffect: false,
   ),
@@ -206,7 +206,7 @@ enum ArtifactRarity {
     minFloor: 250,
     scale: 7.0,
     substatCount: 4,
-    salvageDust: 260,
+    salvageDust: 600,
     salvageReforgeStones: 2,
     hasUniqueEffect: true,
   ),
@@ -217,7 +217,7 @@ enum ArtifactRarity {
     minFloor: 350,
     scale: 10.0,
     substatCount: 4,
-    salvageDust: 420,
+    salvageDust: 950,
     salvageReforgeStones: 4,
     hasUniqueEffect: true,
   ),
@@ -228,7 +228,7 @@ enum ArtifactRarity {
     minFloor: 500,
     scale: 15.0,
     substatCount: 4,
-    salvageDust: 700,
+    salvageDust: 1500,
     salvageReforgeStones: 8,
     hasUniqueEffect: true,
   );
@@ -256,6 +256,9 @@ enum ArtifactRarity {
   final bool hasUniqueEffect;
 
   String get id => name;
+
+  /// Per-rarity enhance level cap: Red `+5`, Orange `+10`, ..., Rainbow `+50`.
+  int get maxEnhanceLevel => 5 * (tierIndex + 1);
 }
 
 ArtifactRarity? artifactRarityFromString(String? id) {
@@ -497,6 +500,10 @@ class ArtifactItem {
 
   double get effectiveMainValue => mainStat.value * (1.0 + 0.08 * enhanceLevel);
 
+  int get maxEnhanceLevel => rarity.maxEnhanceLevel;
+
+  bool get isMaxEnhanced => enhanceLevel >= maxEnhanceLevel;
+
   /// Deterministic sorting/comparison score across rarity, enhance, and rolled stats.
   double get powerScore {
     var score = (rarity.tierIndex + 1) * 1000.0 + enhanceLevel * 50.0;
@@ -580,6 +587,10 @@ class ArtifactItem {
         ? ArtifactStatRoll.fromJson(Map<String, dynamic>.from(rawMain))
         : const ArtifactStatRoll(type: ArtifactStatType.flatStrike, value: 1.0);
 
+    final parsedRarity =
+        artifactRarityFromString(json['rarity'] as String?) ??
+        ArtifactRarity.red;
+
     return ArtifactItem(
       id: (json['id'] as String?) ?? '',
       setPath:
@@ -588,13 +599,11 @@ class ArtifactItem {
       slot:
           artifactSlotFromString(json['slot'] as String?) ??
           ArtifactSlot.weapon,
-      rarity:
-          artifactRarityFromString(json['rarity'] as String?) ??
-          ArtifactRarity.red,
+      rarity: parsedRarity,
       itemFloor: math.max(1, (json['itemFloor'] as int?) ?? 1),
       enhanceLevel: ((json['enhanceLevel'] as int?) ?? 0).clamp(
         0,
-        kMaxArtifactEnhanceLevel,
+        parsedRarity.maxEnhanceLevel,
       ),
       isLocked: (json['isLocked'] as bool?) ?? false,
       equippedSlot: artifactSlotFromString(json['equippedSlot'] as String?),
@@ -656,6 +665,42 @@ const Map<PathId, SetBonusSpec> kSetCatalog = <PathId, SetBonusSpec>{
     setName: 'Forge Cinders',
     twoPieceDesc: '+30% Gold Gain',
     fourPieceDesc: '+40% Material Drops & +25% Strike Damage',
+  ),
+  PathId.archer: SetBonusSpec(
+    pathId: PathId.archer,
+    setName: 'Bamboo Quiver',
+    twoPieceDesc: '+8% Crit Chance',
+    fourPieceDesc: '+35% Crit Multiplier & +20% Boss Damage',
+  ),
+  PathId.monk: SetBonusSpec(
+    pathId: PathId.monk,
+    setName: 'Cinnabar Beads',
+    twoPieceDesc: '+15% Attack Speed',
+    fourPieceDesc: '+25% Strike Damage & +20% Attack Speed',
+  ),
+  PathId.alchemist: SetBonusSpec(
+    pathId: PathId.alchemist,
+    setName: 'Sulfur Alembic',
+    twoPieceDesc: '+25% Boss Damage',
+    fourPieceDesc: '+35% Strike Damage & +25% Material Drops',
+  ),
+  PathId.puppeteer: SetBonusSpec(
+    pathId: PathId.puppeteer,
+    setName: 'Washi Marionette',
+    twoPieceDesc: '+20% Attack Speed',
+    fourPieceDesc: '+30% Crit Multiplier & +25% Strike Damage',
+  ),
+  PathId.merchant: SetBonusSpec(
+    pathId: PathId.merchant,
+    setName: 'Gilded Abacus',
+    twoPieceDesc: '+35% Gold Gain',
+    fourPieceDesc: '+5% Artifact Drop & +35% Boss Damage',
+  ),
+  PathId.astronomer: SetBonusSpec(
+    pathId: PathId.astronomer,
+    setName: 'Eclipse Astrolabe',
+    twoPieceDesc: '+25% Strike Damage',
+    fourPieceDesc: '+35% Boss Damage & +15% Attack Speed',
   ),
 };
 
@@ -878,9 +923,9 @@ class ArtifactEnhancer {
 
   /// Ink Dust cost to upgrade [item] from `item.enhanceLevel` to `+1`.
   ///
-  /// Returns [BigNum.zero] once at [kMaxArtifactEnhanceLevel].
+  /// Returns [BigNum.zero] once at [ArtifactItem.maxEnhanceLevel].
   static BigNum enhanceCost(ArtifactItem item) {
-    if (item.enhanceLevel >= kMaxArtifactEnhanceLevel) {
+    if (item.isMaxEnhanced) {
       return BigNum.zero;
     }
     final level = math.max(0, item.enhanceLevel);
@@ -889,9 +934,9 @@ class ArtifactEnhancer {
     return cost < BigNum.one ? BigNum.one : cost;
   }
 
-  /// Returns a new [ArtifactItem] enhanced by `+1`, capped at `+20`.
+  /// Returns a new [ArtifactItem] enhanced by `+1`, capped at [ArtifactItem.maxEnhanceLevel].
   static ArtifactItem enhance(ArtifactItem item) {
-    if (item.enhanceLevel >= kMaxArtifactEnhanceLevel) {
+    if (item.isMaxEnhanced) {
       return item;
     }
     return item.copyWith(enhanceLevel: item.enhanceLevel + 1);

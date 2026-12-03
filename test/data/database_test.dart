@@ -47,10 +47,10 @@ void main() {
       expect(profile.specialtyBuyMode, 'x1');
       expect(profile.autoUpgradeArtifacts, isFalse);
 
-      expect(paths.length, 6);
+      expect(paths.length, PathId.values.length);
       expect(paths.every((p) => p.currentLevel == 1 && !p.isMastered), isTrue);
 
-      expect(materials.length, 6);
+      expect(materials.length, PathId.values.length);
       expect(
         materials.every(
           (m) => m.amountMantissa == 0.0 && m.amountExponent == 0,
@@ -62,7 +62,7 @@ void main() {
       expect(sockets.map((s) => s.socketIndex).toList(), [0, 1, 2, 3, 4]);
       expect(sockets.every((s) => s.equippedPathUltimate == null), isTrue);
 
-      expect(strokes.length, 6);
+      expect(strokes.length, PathId.values.length);
       expect(strokes.every((s) => s.isVisible), isTrue);
 
       expect(baseStats.length, BaseStatType.values.length);
@@ -90,7 +90,7 @@ void main() {
 
         final profile = await db.getProfile();
         expect(profile.currentFloor, 42);
-        expect((await db.getAllPaths()).length, 6);
+        expect((await db.getAllPaths()).length, PathId.values.length);
       },
     );
 
@@ -159,7 +159,7 @@ void main() {
       expect(profile.autoUpgradeArtifacts, isFalse);
 
       final paths = await migrated.getAllPaths();
-      expect(paths.length, 6);
+      expect(paths.length, PathId.values.length);
       final mage = paths.firstWhere((p) => p.pathId == 'mage');
       expect(mage.currentLevel, 42);
       expect(mage.statLevel, 12);

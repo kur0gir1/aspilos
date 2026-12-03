@@ -37,6 +37,13 @@ class PlayerProfiles extends Table {
   BoolColumn get autoUpgradeArtifacts =>
       boolean().withDefault(const Constant(false))();
 
+  // v4.0 Global Character Level progression columns
+  IntColumn get characterLevel => integer().withDefault(const Constant(1))();
+  RealColumn get characterExpMantissa =>
+      real().withDefault(const Constant(0.0))();
+  IntColumn get characterExpExponent =>
+      integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

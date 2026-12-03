@@ -17,7 +17,13 @@ class SocketsWindow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
-    final combat = ref.watch(gameControllerProvider).combat;
+    ref.watch(
+      gameControllerProvider.select((s) {
+        final c = s.combat;
+        return (c.highestFloor, c.paths, c.sockets, c.hapticsEnabled);
+      }),
+    );
+    final combat = ref.read(gameControllerProvider).combat;
     final resonance = globalResonance(combat.masteredCount);
 
     return SingleChildScrollView(

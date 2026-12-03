@@ -122,10 +122,7 @@ void main() {
         await tester.tap(statsTab);
         await tester.pumpAndSettle();
         expect(find.text('COMBAT TOTALS'), findsOneWidget);
-        expect(
-          find.textContaining('PERMANENT PATH LEVEL-UP GROWTH'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('GLOBAL CHARACTER LEVEL'), findsOneWidget);
 
         // 4. Toggle Auto -> Farming Floor
         await tester.tap(find.text('AUTO'));
@@ -207,7 +204,7 @@ void main() {
         await tester.tap(wardrobeTab);
         await tester.pumpAndSettle();
         expect(find.text('SIGNATURE BRUSH WARDROBE'), findsOneWidget);
-        expect(find.text('LAYER ORDER: 1/6'), findsOneWidget);
+        expect(find.text('LAYER ORDER: 1/12'), findsOneWidget);
 
         // Settings gear icon on top right -> Dark polarity & GitHub Releases check
         await tester.tap(find.byTooltip('Settings'));
@@ -280,13 +277,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('PATHS & MASTERY LEDGER'), findsOneWidget);
 
-        // Switch to Stats window and verify Class Level Mat Bonus (Lv.11 -> 1.30x)
+        // Switch to Stats window and verify Class Level Mat Bonus (Lv.11 -> 1.50x)
         final statsTab = find.text('STATS');
         await tester.ensureVisible(statsTab);
         await tester.tap(statsTab);
         await tester.pumpAndSettle();
         expect(find.text('Class Level Mat Bonus (Lv.11)'), findsOneWidget);
-        expect(find.text('1.30x'), findsWidgets);
+        expect(find.text('1.50x'), findsWidgets);
 
         // Switch back to Upgrades window and verify MAX is still selected
         final upgradesTab = find.text('UPGRADES');

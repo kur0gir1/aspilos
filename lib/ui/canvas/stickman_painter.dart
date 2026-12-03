@@ -26,6 +26,8 @@ class StickmanPainter extends CustomPainter {
     this.enemyDeathProgress = 0.0,
     this.floatingDamages = const <FloatingDamageNumber>[],
     this.hitShakeIntensity = 0.0,
+    this.lastTriggeredUltimate,
+    this.lastUltimateTick = -1,
   });
 
   /// Maximum procedural brush jitter per control point when motion is enabled.
@@ -44,6 +46,8 @@ class StickmanPainter extends CustomPainter {
   final double enemyDeathProgress;
   final List<FloatingDamageNumber> floatingDamages;
   final double hitShakeIntensity;
+  final PathId? lastTriggeredUltimate;
+  final int lastUltimateTick;
 
   /// Linearly scales core stickman stroke weight from `1.5 dp` (Lv. 1) to
   /// `4.0 dp` (Lv. 100) per `docs/PALETTE.md` §6.
@@ -181,6 +185,24 @@ class StickmanPainter extends CustomPainter {
             contrastStrokePaint,
             j,
           );
+        case PathId.archer:
+          _drawArcherLongbow(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.monk:
+          _drawMonkPrayerBeads(canvas, rig, inkFillPaint, accentStrokePaint, j);
+        case PathId.alchemist:
+          _drawAlchemistGourd(canvas, rig, heroPaint, bodyFillPaint, j);
+        case PathId.puppeteer:
+          _drawPuppeteerCranes(
+            canvas,
+            rig,
+            accentStrokePaint,
+            bodyFillPaint,
+            j,
+          );
+        case PathId.merchant:
+          _drawMerchantAbacus(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.astronomer:
+          _drawAstronomerRing(canvas, rig, heroPaint, accentStrokePaint, j);
       }
     }
 
@@ -216,6 +238,25 @@ class StickmanPainter extends CustomPainter {
         groundY: groundY,
         unit: unit,
         heroStroke: heroStroke,
+        j: j,
+      );
+    }
+
+    // 8b. Separate Ultimate animation (12 distinct sumi-e animations, 0.5s window).
+    final ultAgeTicks = tickCount - lastUltimateTick;
+    if (lastTriggeredUltimate != null &&
+        lastUltimateTick >= 0 &&
+        ultAgeTicks >= 0 &&
+        ultAgeTicks <= 10) {
+      _drawUltimateAnimation(
+        canvas: canvas,
+        ultimatePath: lastTriggeredUltimate!,
+        heroX: heroX,
+        enemyX: enemyX,
+        groundY: groundY,
+        unit: unit,
+        heroStroke: heroStroke,
+        progress: (ultAgeTicks / 10.0).clamp(0.0, 1.0),
         j: j,
       );
     }
@@ -960,6 +1001,88 @@ class StickmanPainter extends CustomPainter {
           ),
         );
         canvas.drawPath(wave2, accentPaint);
+      case PathId.archer:
+        // Fast horizontal bamboo arrow piercing the target.
+        final start = impactCenter + Offset(-unit * 0.45, -unit * 0.04);
+        final tip = impactCenter + Offset(unit * 0.30, unit * 0.02);
+        canvas.drawLine(j(start), j(tip), primaryPaint);
+        canvas.drawLine(
+          j(tip + Offset(-unit * 0.10, -unit * 0.08)),
+          j(tip),
+          accentPaint,
+        );
+        canvas.drawLine(
+          j(tip + Offset(-unit * 0.10, unit * 0.08)),
+          j(tip),
+          accentPaint,
+        );
+      case PathId.monk:
+        // Twin concentric palm shockwave rings.
+        canvas.drawCircle(
+          j(impactCenter),
+          unit * (0.12 + 0.16 * attackProgress),
+          primaryPaint,
+        );
+        canvas.drawCircle(
+          j(impactCenter),
+          unit * (0.06 + 0.10 * attackProgress),
+          accentPaint,
+        );
+      case PathId.alchemist:
+        // Corrosive splatter arcs and rising droplets.
+        for (var i = 0; i < 5; i++) {
+          final theta = -math.pi * 0.8 + i * 0.42;
+          final r = unit * (0.14 + 0.18 * attackProgress);
+          final pos =
+              impactCenter + Offset(math.cos(theta) * r, math.sin(theta) * r);
+          canvas.drawCircle(j(pos), math.max(2.2, unit * 0.032), fillPaint);
+        }
+        canvas.drawArc(
+          Rect.fromCircle(center: j(impactCenter), radius: unit * 0.22),
+          -math.pi * 0.75,
+          math.pi * 0.9,
+          false,
+          primaryPaint,
+        );
+      case PathId.puppeteer:
+        // Diagonal ink threads + folded diamond crane swoop.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.30, -unit * 0.42)),
+          j(impactCenter + Offset(unit * 0.12, unit * 0.18)),
+          accentPaint,
+        );
+        canvas.drawPath(
+          _buildPolyline(
+            <Offset>[
+              impactCenter + Offset(-unit * 0.16, -unit * 0.04),
+              impactCenter + Offset(0, -unit * 0.16),
+              impactCenter + Offset(unit * 0.20, 0),
+              impactCenter + Offset(0, unit * 0.12),
+            ],
+            j,
+            close: true,
+          ),
+          primaryPaint,
+        );
+      case PathId.merchant:
+        // Gilded coin ring & vertical stamp stroke.
+        canvas.drawCircle(j(impactCenter), unit * 0.16, primaryPaint);
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: j(impactCenter),
+            width: unit * 0.10,
+            height: unit * 0.10,
+          ),
+          accentPaint,
+        );
+      case PathId.astronomer:
+        // Descending diagonal astral ink ray.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.22, -unit * 0.44)),
+          j(impactCenter + Offset(unit * 0.14, unit * 0.28)),
+          primaryPaint,
+        );
+        canvas.drawCircle(j(impactCenter), unit * 0.10, accentPaint);
     }
   }
 
@@ -1167,7 +1290,418 @@ class StickmanPainter extends CustomPainter {
           );
           canvas.drawCircle(j(tip), math.max(2.0, unit * 0.028), fillPaint);
         }
+      case PathId.archer:
+        // Crosshair reticle + piercing twin shaft lines.
+        canvas.drawCircle(j(impactCenter), unit * 0.24, boldPaint);
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.38, 0)),
+          j(impactCenter + Offset(unit * 0.38, 0)),
+          boldPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(0, -unit * 0.32)),
+          j(impactCenter + Offset(0, unit * 0.32)),
+          accentPaint,
+        );
+      case PathId.monk:
+        // Triple radiating palm burst rings + 4 cardinal ki strikes.
+        canvas.drawCircle(j(impactCenter), unit * 0.28, boldPaint);
+        canvas.drawCircle(j(impactCenter), unit * 0.16, accentPaint);
+        for (var i = 0; i < 4; i++) {
+          final theta = i * math.pi / 2.0 + math.pi / 4.0;
+          canvas.drawLine(
+            j(
+              impactCenter +
+                  Offset(
+                    math.cos(theta) * unit * 0.16,
+                    math.sin(theta) * unit * 0.16,
+                  ),
+            ),
+            j(
+              impactCenter +
+                  Offset(
+                    math.cos(theta) * unit * 0.36,
+                    math.sin(theta) * unit * 0.36,
+                  ),
+            ),
+            boldPaint,
+          );
+        }
+      case PathId.alchemist:
+        // Bursting flask cloud: 8 splatter droplets + jagged vapor arc.
+        for (var i = 0; i < 8; i++) {
+          final theta = i * math.pi / 4.0;
+          final dist = unit * (i.isEven ? 0.32 : 0.22);
+          canvas.drawCircle(
+            j(
+              impactCenter +
+                  Offset(math.cos(theta) * dist, math.sin(theta) * dist),
+            ),
+            math.max(2.4, unit * 0.038),
+            fillPaint,
+          );
+        }
+        canvas.drawCircle(j(impactCenter), unit * 0.14, boldPaint);
+      case PathId.puppeteer:
+        // Crossed marionette strings + sharp origami diamond burst.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.32, -unit * 0.36)),
+          j(impactCenter + Offset(unit * 0.32, unit * 0.36)),
+          accentPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(unit * 0.32, -unit * 0.36)),
+          j(impactCenter + Offset(-unit * 0.32, unit * 0.36)),
+          accentPaint,
+        );
+        canvas.drawPath(
+          _buildPolyline(
+            <Offset>[
+              impactCenter + Offset(0, -unit * 0.26),
+              impactCenter + Offset(unit * 0.26, 0),
+              impactCenter + Offset(0, unit * 0.26),
+              impactCenter + Offset(-unit * 0.26, 0),
+            ],
+            j,
+            close: true,
+          ),
+          boldPaint,
+        );
+      case PathId.merchant:
+        // Double gilded coin ring with inner square stamp.
+        canvas.drawCircle(j(impactCenter), unit * 0.26, boldPaint);
+        canvas.drawCircle(j(impactCenter), unit * 0.18, accentPaint);
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: j(impactCenter),
+            width: unit * 0.14,
+            height: unit * 0.14,
+          ),
+          corePaint,
+        );
+      case PathId.astronomer:
+        // 4-point celestial star flash + orbital crescent.
+        for (var i = 0; i < 4; i++) {
+          final theta = i * math.pi / 2.0;
+          canvas.drawLine(
+            j(impactCenter),
+            j(
+              impactCenter +
+                  Offset(
+                    math.cos(theta) * unit * 0.36,
+                    math.sin(theta) * unit * 0.36,
+                  ),
+            ),
+            boldPaint,
+          );
+        }
+        canvas.drawCircle(j(impactCenter), unit * 0.20, accentPaint);
     }
+  }
+
+  /// Renders the unique sumi-e canvas animation for each of the 12 Ultimates.
+  void _drawUltimateAnimation({
+    required Canvas canvas,
+    required PathId ultimatePath,
+    required double heroX,
+    required double enemyX,
+    required double groundY,
+    required double unit,
+    required double heroStroke,
+    required double progress,
+    required Offset Function(Offset) j,
+  }) {
+    final ultColor = colors.pathColorFor(ultimatePath);
+    final alpha = disableAnimations
+        ? 0.85
+        : (1.0 - progress * 0.65).clamp(0.25, 1.0);
+    final bold = _strokePaint(
+      ultColor.withValues(alpha: alpha),
+      math.max(3.2, heroStroke * 1.55),
+    );
+    final thin = _strokePaint(
+      ultColor.withValues(alpha: alpha * 0.85),
+      math.max(1.6, heroStroke * 0.75),
+    );
+    final fill = Paint()
+      ..color = ultColor.withValues(alpha: alpha)
+      ..style = PaintingStyle.fill;
+    final center = Offset(
+      enemyX,
+      groundY - unit * (isBossEncounter ? 0.56 : 0.44),
+    );
+    final t = disableAnimations ? 0.5 : progress;
+
+    switch (ultimatePath) {
+      case PathId.warrior:
+        // Executioner's Weight: vertical crimson guillotine stroke splitting enemy.
+        canvas.drawLine(
+          j(center + Offset(0, -unit * 0.65)),
+          j(center + Offset(0, unit * (0.10 + 0.45 * t))),
+          bold,
+        );
+        canvas.drawLine(
+          j(center + Offset(-unit * 0.28, unit * 0.10)),
+          j(center + Offset(unit * 0.28, unit * 0.10)),
+          thin,
+        );
+      case PathId.mage:
+        // Cataclysmic Resonance: spiraling orbital ink ring erupting around enemy.
+        final r = unit * (0.20 + 0.26 * t);
+        canvas.drawCircle(j(center), r, bold);
+        for (var i = 0; i < 3; i++) {
+          final theta = t * math.pi * 2.0 + i * (2 * math.pi / 3);
+          canvas.drawCircle(
+            j(center + Offset(math.cos(theta) * r, math.sin(theta) * r)),
+            math.max(3.5, unit * 0.055),
+            fill,
+          );
+        }
+      case PathId.rogue:
+        // Serrated Flurry: 3-frame rapid criss-cross X-slashes across enemy.
+        for (var i = -1; i <= 1; i++) {
+          final off = i * unit * 0.12;
+          canvas.drawLine(
+            j(center + Offset(-unit * 0.40, -unit * 0.28 + off)),
+            j(center + Offset(unit * 0.40, unit * 0.28 + off)),
+            bold,
+          );
+          canvas.drawLine(
+            j(center + Offset(unit * 0.40, -unit * 0.28 + off)),
+            j(center + Offset(-unit * 0.40, unit * 0.28 + off)),
+            thin,
+          );
+        }
+      case PathId.scribe:
+        // Palimpsest Scrape: broad dry-brush horizontal eraser sweep across boss.
+        final sweepX = -unit * 0.45 + unit * 0.90 * t;
+        canvas.drawLine(
+          j(center + Offset(-unit * 0.45, -unit * 0.14)),
+          j(center + Offset(sweepX, -unit * 0.14)),
+          bold,
+        );
+        canvas.drawLine(
+          j(center + Offset(-unit * 0.45, unit * 0.12)),
+          j(center + Offset(sweepX, unit * 0.12)),
+          bold,
+        );
+      case PathId.cook:
+        // Rush Hour Surge: rising steam plumes + rhythmic cleaver arcs behind hero.
+        for (var i = 0; i < 3; i++) {
+          final x = heroX + (i - 1) * unit * 0.18;
+          canvas.drawLine(
+            j(Offset(x, groundY - unit * 0.20)),
+            j(Offset(x + unit * 0.05, groundY - unit * (0.65 + 0.25 * t))),
+            i == 1 ? bold : thin,
+          );
+        }
+      case PathId.blacksmith:
+        // Masterwork Alloy: anvil stamp seal + radial ember fountain.
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: j(center + Offset(0, -unit * 0.10)),
+            width: unit * 0.34,
+            height: unit * 0.34,
+          ),
+          bold,
+        );
+        for (var i = 0; i < 6; i++) {
+          final theta = i * math.pi / 3.0;
+          final r = unit * (0.22 + 0.20 * t);
+          canvas.drawCircle(
+            j(center + Offset(math.cos(theta) * r, math.sin(theta) * r)),
+            2.8,
+            fill,
+          );
+        }
+      case PathId.archer:
+        // Deadeye Zenith: full-arena horizontal teal ink beam from hero to enemy.
+        canvas.drawLine(
+          j(Offset(heroX + unit * 0.18, center.dy)),
+          j(Offset(enemyX + unit * 0.34, center.dy)),
+          bold,
+        );
+        canvas.drawCircle(j(center), unit * (0.14 + 0.18 * t), thin);
+      case PathId.monk:
+        // Thousand Palms: 3 expanding cinnabar shockwave rings from stickman toward enemy.
+        for (var i = 0; i < 3; i++) {
+          final x = heroX + (enemyX - heroX) * ((i + 1) / 3.0);
+          canvas.drawCircle(
+            j(Offset(x, center.dy)),
+            unit * (0.12 + 0.14 * t),
+            i == 2 ? bold : thin,
+          );
+        }
+      case PathId.alchemist:
+        // Volatile Catalyst: rising corrosive ink explosion above enemy.
+        canvas.drawCircle(j(center), unit * (0.18 + 0.28 * t), bold);
+        for (var i = 0; i < 7; i++) {
+          final theta = -math.pi + i * (math.pi / 6);
+          final r = unit * (0.20 + 0.32 * t);
+          canvas.drawCircle(
+            j(center + Offset(math.cos(theta) * r, math.sin(theta) * r)),
+            3.2,
+            fill,
+          );
+        }
+      case PathId.puppeteer:
+        // Origami Flock: twin swooping folded paper cranes on visible ink threads.
+        for (final dy in const <double>[-0.24, 0.14]) {
+          final p = center + Offset(-unit * 0.30 + unit * 0.60 * t, unit * dy);
+          canvas.drawLine(j(Offset(p.dx, p.dy - unit * 0.40)), j(p), thin);
+          canvas.drawPath(
+            _buildPolyline(
+              <Offset>[
+                p + Offset(-unit * 0.14, 0),
+                p + Offset(0, -unit * 0.10),
+                p + Offset(unit * 0.16, 0),
+                p + Offset(0, unit * 0.08),
+              ],
+              j,
+              close: true,
+            ),
+            bold,
+          );
+        }
+      case PathId.merchant:
+        // Compound Ledger: cascading gilded ink coins raining down on enemy.
+        for (var i = -2; i <= 2; i++) {
+          final cx = center.dx + i * unit * 0.14;
+          final cy =
+              center.dy - unit * 0.42 + unit * 0.65 * t + (i.abs() * 5.0);
+          canvas.drawCircle(j(Offset(cx, cy)), unit * 0.08, bold);
+        }
+      case PathId.astronomer:
+        // Eclipse Dial: rotating celestial astrolabe ring + stark crescent beam.
+        final r = unit * 0.36;
+        canvas.drawCircle(j(center), r, bold);
+        canvas.drawArc(
+          Rect.fromCircle(center: j(center), radius: r * 0.72),
+          t * math.pi * 2.0,
+          math.pi * 1.25,
+          false,
+          thin,
+        );
+        canvas.drawLine(
+          j(center + Offset(0, -unit * 0.60)),
+          j(center + Offset(0, unit * 0.40)),
+          bold,
+        );
+    }
+  }
+
+  void _drawArcherLongbow(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    final top = rig.shoulder + Offset(-rig.unit * 0.18, -rig.unit * 0.28);
+    final mid = rig.torsoMid + Offset(-rig.unit * 0.30, 0);
+    final bot = rig.hip + Offset(-rig.unit * 0.16, rig.unit * 0.18);
+    final bow = Path()
+      ..moveTo(j(top).dx, j(top).dy)
+      ..quadraticBezierTo(j(mid).dx, j(mid).dy, j(bot).dx, j(bot).dy);
+    canvas.drawPath(bow, strokePaint);
+    canvas.drawLine(j(top), j(bot), accentPaint);
+  }
+
+  void _drawMonkPrayerBeads(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint fillPaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    final r = rig.unit * 0.22;
+    canvas.drawCircle(j(rig.headCenter), r, accentPaint);
+    for (var i = 0; i < 6; i++) {
+      final theta = i * math.pi / 3.0;
+      canvas.drawCircle(
+        j(rig.headCenter + Offset(math.cos(theta) * r, math.sin(theta) * r)),
+        math.max(2.0, rig.unit * 0.03),
+        fillPaint,
+      );
+    }
+  }
+
+  void _drawAlchemistGourd(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint fillPaint,
+    Offset Function(Offset) j,
+  ) {
+    final hipPos = rig.hip + Offset(-rig.unit * 0.18, rig.unit * 0.04);
+    canvas.drawCircle(j(hipPos), rig.unit * 0.085, fillPaint);
+    canvas.drawCircle(
+      j(hipPos + Offset(0, -rig.unit * 0.09)),
+      rig.unit * 0.055,
+      strokePaint,
+    );
+  }
+
+  void _drawPuppeteerCranes(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint accentPaint,
+    Paint fillPaint,
+    Offset Function(Offset) j,
+  ) {
+    final c = rig.headCenter + Offset(rig.unit * 0.28, -rig.unit * 0.18);
+    canvas.drawPath(
+      _buildPolyline(
+        <Offset>[
+          c + Offset(-rig.unit * 0.10, 0),
+          c + Offset(0, -rig.unit * 0.08),
+          c + Offset(rig.unit * 0.12, 0),
+          c + Offset(0, rig.unit * 0.06),
+        ],
+        j,
+        close: true,
+      ),
+      fillPaint,
+    );
+    canvas.drawLine(j(c), j(rig.frontHand), accentPaint);
+  }
+
+  void _drawMerchantAbacus(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    final center = rig.hip + Offset(-rig.unit * 0.20, -rig.unit * 0.06);
+    canvas.drawRect(
+      Rect.fromCenter(
+        center: j(center),
+        width: rig.unit * 0.18,
+        height: rig.unit * 0.14,
+      ),
+      strokePaint,
+    );
+    canvas.drawLine(
+      j(center + Offset(-rig.unit * 0.09, 0)),
+      j(center + Offset(rig.unit * 0.09, 0)),
+      accentPaint,
+    );
+  }
+
+  void _drawAstronomerRing(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    canvas.drawCircle(j(rig.headCenter), rig.unit * 0.26, strokePaint);
+    canvas.drawCircle(
+      j(rig.headCenter + Offset(rig.unit * 0.26, 0)),
+      math.max(2.4, rig.unit * 0.036),
+      accentPaint,
+    );
   }
 
   @override
@@ -1183,6 +1717,8 @@ class StickmanPainter extends CustomPainter {
         activePath != oldDelegate.activePath ||
         enemyDeathProgress != oldDelegate.enemyDeathProgress ||
         hitShakeIntensity != oldDelegate.hitShakeIntensity ||
+        lastTriggeredUltimate != oldDelegate.lastTriggeredUltimate ||
+        lastUltimateTick != oldDelegate.lastUltimateTick ||
         !_strokesEqual(
           visibleMasteredStrokes,
           oldDelegate.visibleMasteredStrokes,

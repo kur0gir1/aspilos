@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/ota_update_service.dart';
 import '../domain/combat_state.dart';
 import '../domain/formulas.dart';
+import '../domain/offline_projection.dart';
 import '../state/game_controller.dart';
 import '../theme/aspilos_colors.dart';
 import 'canvas/crit_flash_controller.dart';
@@ -32,10 +33,6 @@ class AspilosHomeScreen extends ConsumerStatefulWidget {
 class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
     with WidgetsBindingObserver {
   int _selectedWindow = 0;
-  final CritFlashController _critFlash = CritFlashController();
-  int _lastObservedCritTick = -1;
-  bool _critFlashActive = false;
-  Timer? _critFlashClearTimer;
   bool _offlineDialogOpen = false;
 
   @override
@@ -55,7 +52,6 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _critFlashClearTimer?.cancel();
     super.dispose();
   }
 
@@ -66,30 +62,7 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
     );
   }
 
-  void _handleCritFlash(CombatState combat, bool disableAnimations) {
-    if (combat.lastCritTick <= 0 ||
-        combat.lastCritTick == _lastObservedCritTick) {
-      return;
-    }
-    _lastObservedCritTick = combat.lastCritTick;
-    final permitted = _critFlash.tryTrigger(
-      nowEpochMs: DateTime.now().toUtc().millisecondsSinceEpoch,
-      reduceFlash: combat.reduceFlash,
-      disableAnimations: disableAnimations,
-    );
-    if (!permitted) return;
-
-    _critFlashClearTimer?.cancel();
-    setState(() => _critFlashActive = true);
-    _critFlashClearTimer = Timer(const Duration(milliseconds: 120), () {
-      if (mounted) {
-        setState(() => _critFlashActive = false);
-      }
-    });
-  }
-
-  void _maybeShowOfflineDialog(GameUiState uiState) {
-    final summary = uiState.pendingOfflineSummary;
+  void _maybeShowOfflineDialog(OfflineProjectionResult? summary) {
     if (summary == null || _offlineDialogOpen) return;
     _offlineDialogOpen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -97,12 +70,13 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
         _offlineDialogOpen = false;
         return;
       }
+      final activePath = ref.read(gameControllerProvider).combat.activePath;
       await showDialog<void>(
         context: context,
         barrierDismissible: true,
         builder: (dialogContext) => OfflineSummaryDialog(
           result: summary,
-          activePath: uiState.combat.activePath,
+          activePath: activePath,
           onDismiss: () => Navigator.of(dialogContext).pop(),
         ),
       );
@@ -114,41 +88,35 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
   }
 
   Widget _buildActiveWindow() {
-    return IndexedStack(
-      index: _selectedWindow,
-      children: const [
-        UpgradesWindow(),
-        EquipmentWindow(),
-        SocketsWindow(),
-        PathsWindow(),
-        WardrobeWindow(),
-        StatsWindow(),
-      ],
+    return RepaintBoundary(
+      child: IndexedStack(
+        index: _selectedWindow,
+        children: const [
+          UpgradesWindow(),
+          EquipmentWindow(),
+          SocketsWindow(),
+          PathsWindow(),
+          WardrobeWindow(),
+          StatsWindow(),
+        ],
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
-    final uiState = ref.watch(gameControllerProvider);
-    final combat = uiState.combat;
-    final controller = ref.read(gameControllerProvider.notifier);
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final tutorialCompleted = ref.watch(
+      gameControllerProvider.select((s) => s.combat.tutorialCompleted),
+    );
 
-    ref.listen<GameUiState>(gameControllerProvider, (previous, next) {
-      _handleCritFlash(next.combat, disableAnimations);
-      _maybeShowOfflineDialog(next);
-    });
-    _maybeShowOfflineDialog(uiState);
-
-    final hpFraction = combat.enemyMaxHp.isZero
-        ? 0.0
-        : combat.enemyCurrentHp.ratioTo(combat.enemyMaxHp).clamp(0.0, 1.0);
-    final bossLimit = combat.statSummary.bossTimerSeconds;
-    final showRetryBoss =
-        !combat.autoAdvance &&
-        isBossFloor(combat.currentFloor + 1) &&
-        combat.highestFloor >= combat.currentFloor + 1;
+    ref.listen<OfflineProjectionResult?>(
+      gameControllerProvider.select((s) => s.pendingOfflineSummary),
+      (previous, next) => _maybeShowOfflineDialog(next),
+    );
+    _maybeShowOfflineDialog(
+      ref.read(gameControllerProvider).pendingOfflineSummary,
+    );
 
     return Scaffold(
       backgroundColor: colors.canvasBg,
@@ -159,65 +127,18 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
               children: [
                 // 1. TOP CURRENCY & SETTINGS BAR
                 _TopCurrencyBar(
-                  combat: combat,
                   colors: colors,
                   onOpenSettings: () => showSettingsSheet(context),
                 ),
                 Divider(height: 1, thickness: 1, color: colors.borderControl),
 
                 // 2. UPPER COMBAT ARENA (Floating Damage, Red Death Flash/Fade, Per-Class VFX)
-                Expanded(
+                const Expanded(
                   flex: 4,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _CanvasSection(
-                        combat: combat,
-                        colors: colors,
-                        hpFraction: hpFraction,
-                        bossLimit: bossLimit,
-                        disableAnimations: disableAnimations,
-                        critFlashActive: _critFlashActive,
-                      ),
-                      Positioned(
-                        bottom: 6,
-                        left: 8,
-                        child: Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            BrushButton(
-                              label: combat.autoAdvance ? 'AUTO' : 'FARMING',
-                              icon: combat.autoAdvance
-                                  ? BrushIconType.play
-                                  : BrushIconType.lock,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              enableHaptics: combat.hapticsEnabled,
-                              onPressed: controller.toggleAutoAdvance,
-                            ),
-                            if (showRetryBoss)
-                              BrushButton(
-                                label: 'BOSS F${combat.currentFloor + 1}',
-                                icon: BrushIconType.boss,
-                                isPrimary: true,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                enableHaptics: combat.hapticsEnabled,
-                                onPressed: controller.retryBoss,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                  child: RepaintBoundary(child: _CombatArenaHost()),
                 ),
 
-                if (!combat.tutorialCompleted)
+                if (!tutorialCompleted)
                   ConstrainedBox(
                     constraints: BoxConstraints(
                       maxHeight: constraints.maxHeight * 0.42,
@@ -251,19 +172,150 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
   }
 }
 
-class _TopCurrencyBar extends StatelessWidget {
-  const _TopCurrencyBar({
-    required this.combat,
-    required this.colors,
-    required this.onOpenSettings,
-  });
+class _CombatArenaHost extends ConsumerStatefulWidget {
+  const _CombatArenaHost();
 
-  final CombatState combat;
+  @override
+  ConsumerState<_CombatArenaHost> createState() => _CombatArenaHostState();
+}
+
+class _CombatArenaHostState extends ConsumerState<_CombatArenaHost> {
+  final CritFlashController _critFlash = CritFlashController();
+  int _lastObservedCritTick = -1;
+  bool _critFlashActive = false;
+  Timer? _critFlashClearTimer;
+
+  @override
+  void dispose() {
+    _critFlashClearTimer?.cancel();
+    super.dispose();
+  }
+
+  void _handleCritFlash(CombatState combat, bool disableAnimations) {
+    if (combat.lastCritTick <= 0 ||
+        combat.lastCritTick == _lastObservedCritTick) {
+      return;
+    }
+    _lastObservedCritTick = combat.lastCritTick;
+    final permitted = _critFlash.tryTrigger(
+      nowEpochMs: DateTime.now().toUtc().millisecondsSinceEpoch,
+      reduceFlash: combat.reduceFlash,
+      disableAnimations: disableAnimations,
+    );
+    if (!permitted) return;
+
+    _critFlashClearTimer?.cancel();
+    setState(() => _critFlashActive = true);
+    _critFlashClearTimer = Timer(const Duration(milliseconds: 120), () {
+      if (mounted) {
+        setState(() => _critFlashActive = false);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AspilosColors>()!;
+    final combat = ref.watch(gameControllerProvider).combat;
+    final controller = ref.read(gameControllerProvider.notifier);
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+
+    ref.listen<CombatState>(
+      gameControllerProvider.select((s) => s.combat),
+      (previous, next) => _handleCritFlash(next, disableAnimations),
+    );
+
+    final hpFraction = combat.enemyMaxHp.isZero
+        ? 0.0
+        : combat.enemyCurrentHp.ratioTo(combat.enemyMaxHp).clamp(0.0, 1.0);
+    final bossLimit = combat.statSummary.bossTimerSeconds;
+    final showRetryBoss =
+        !combat.autoAdvance &&
+        isBossFloor(combat.currentFloor + 1) &&
+        combat.highestFloor >= combat.currentFloor + 1;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _CanvasSection(
+          combat: combat,
+          colors: colors,
+          hpFraction: hpFraction,
+          bossLimit: bossLimit,
+          disableAnimations: disableAnimations,
+          critFlashActive: _critFlashActive,
+        ),
+        Positioned(
+          bottom: 6,
+          left: 8,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              BrushButton(
+                label: combat.autoAdvance ? 'AUTO' : 'FARMING',
+                icon: combat.autoAdvance
+                    ? BrushIconType.play
+                    : BrushIconType.lock,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                enableHaptics: combat.hapticsEnabled,
+                onPressed: controller.toggleAutoAdvance,
+              ),
+              if (showRetryBoss)
+                BrushButton(
+                  label: 'BOSS F${combat.currentFloor + 1}',
+                  icon: BrushIconType.boss,
+                  isPrimary: true,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  enableHaptics: combat.hapticsEnabled,
+                  onPressed: controller.retryBoss,
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TopCurrencyBar extends ConsumerWidget {
+  const _TopCurrencyBar({required this.colors, required this.onOpenSettings});
+
   final AspilosColors colors;
   final VoidCallback onOpenSettings;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (
+      gold,
+      activeMaterialAmount,
+      inkDust,
+      bossSeals,
+      reforgeStones,
+      _,
+      _,
+      activePath,
+    ) = ref.watch(
+      gameControllerProvider.select(
+        (s) => (
+          s.combat.gold,
+          s.combat.activeMaterialAmount,
+          s.combat.inkDust,
+          s.combat.bossSeals,
+          s.combat.reforgeStones,
+          s.combat.currentFloor,
+          s.combat.isBossEncounter,
+          s.combat.activePath,
+        ),
+      ),
+    );
+
     return Container(
       color: colors.surfaceRecessed,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -276,37 +328,37 @@ class _TopCurrencyBar extends StatelessWidget {
                 children: [
                   _CurrencyChip(
                     icon: BrushIconType.gold,
-                    value: combat.gold.formatCompact(),
-                    semanticLabel: 'Gold ${combat.gold.formatCompact()}',
+                    value: gold.formatCompact(),
+                    semanticLabel: 'Gold ${gold.formatCompact()}',
                     colors: colors,
                   ),
                   const SizedBox(width: 6),
                   _CurrencyChip(
                     icon: BrushIconType.material,
-                    value: combat.activeMaterialAmount.formatCompact(),
+                    value: activeMaterialAmount.formatCompact(),
                     semanticLabel:
-                        '${combat.activePath.materialName} ${combat.activeMaterialAmount.formatCompact()}',
+                        '${activePath.materialName} ${activeMaterialAmount.formatCompact()}',
                     colors: colors,
                   ),
                   const SizedBox(width: 6),
                   _CurrencyChip(
                     icon: BrushIconType.dust,
-                    value: combat.inkDust.formatCompact(),
-                    semanticLabel: 'Ink Dust ${combat.inkDust.formatCompact()}',
+                    value: inkDust.formatCompact(),
+                    semanticLabel: 'Ink Dust ${inkDust.formatCompact()}',
                     colors: colors,
                   ),
                   const SizedBox(width: 6),
                   _CurrencyChip(
                     icon: BrushIconType.seal,
-                    value: '${combat.bossSeals}',
-                    semanticLabel: 'Boss Seals ${combat.bossSeals}',
+                    value: '$bossSeals',
+                    semanticLabel: 'Boss Seals $bossSeals',
                     colors: colors,
                   ),
                   const SizedBox(width: 6),
                   _CurrencyChip(
                     icon: BrushIconType.reforge,
-                    value: '${combat.reforgeStones}',
-                    semanticLabel: 'Reforge Stones ${combat.reforgeStones}',
+                    value: '$reforgeStones',
+                    semanticLabel: 'Reforge Stones $reforgeStones',
                     colors: colors,
                   ),
                 ],
@@ -437,6 +489,8 @@ class _CanvasSection extends StatelessWidget {
                   enemyDeathProgress: combat.enemyDeathProgress,
                   floatingDamages: combat.floatingDamages,
                   hitShakeIntensity: combat.hitShakeIntensity,
+                  lastTriggeredUltimate: combat.lastTriggeredUltimate,
+                  lastUltimateTick: combat.lastUltimateTick,
                 ),
               ),
             ),
@@ -454,7 +508,8 @@ class _CanvasSection extends StatelessWidget {
                 Text(
                   'F${combat.currentFloor} • '
                   '${combat.isBossEncounter ? "BOSS" : "${combat.floorKills}/$kKillsPerFloor"} '
-                  '• ${combat.activePath.displayName.toUpperCase()} Lv.${activeProgress.level}',
+                  '• CHAR Lv.${combat.characterLevel} • '
+                  '${combat.activePath.displayName.toUpperCase()} Lv.${activeProgress.level}',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,

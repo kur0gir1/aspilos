@@ -23,7 +23,25 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
-    final combat = ref.watch(gameControllerProvider).combat;
+    ref.watch(
+      gameControllerProvider.select((s) {
+        final c = s.combat;
+        final canAffordStrike =
+            c.gold >=
+            BaseStatType.strike.costForLevel(
+              c.baseStatLevels[BaseStatType.strike] ?? 0,
+            );
+        return (
+          c.tutorialCompleted,
+          c.tickCount > 0,
+          c.baseStatLevels,
+          c.equippedArtifacts,
+          c.artifactBag,
+          canAffordStrike,
+        );
+      }),
+    );
+    final combat = ref.read(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
 
     final (title, body, ctaLabel, ctaIcon, action) = switch (_step) {
