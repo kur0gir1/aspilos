@@ -758,7 +758,9 @@ class _CompactNavTab extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 48),
             child: DryBrushFrame(
               backgroundColor: bg,
-              borderColor: isSelected ? colors.inkPrimary : colors.borderControl,
+              borderColor: isSelected
+                  ? colors.inkPrimary
+                  : colors.borderControl,
               isSelected: isSelected,
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
               child: Column(
@@ -823,7 +825,9 @@ class _MoreWindowTile extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 48),
             child: DryBrushFrame(
               backgroundColor: isSelected ? colors.inkPrimary : colors.canvasBg,
-              borderColor: isSelected ? colors.inkPrimary : colors.borderControl,
+              borderColor: isSelected
+                  ? colors.inkPrimary
+                  : colors.borderControl,
               isSelected: isSelected,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(

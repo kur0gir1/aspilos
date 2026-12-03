@@ -225,61 +225,69 @@ void main() {
       expect(after.isBossEncounter, isFalse);
     });
 
-    test('milestone flag fires on crossing socket floor 10 and on Lv. 100 mastery', () {
-      // 1. Crossing Floor 9 -> 10 triggers didMilestone.
-      var s = _withStatLevel(
-        CombatState.initial(nowEpochMs: baseEpoch)
-            .copyWith(currentFloor: 9, highestFloor: 9, floorKills: 9),
-        PathId.warrior,
-        500,
-      );
-      s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
+    test(
+      'milestone flag fires on crossing socket floor 10 and on Lv. 100 mastery',
+      () {
+        // 1. Crossing Floor 9 -> 10 triggers didMilestone.
+        var s = _withStatLevel(
+          CombatState.initial(nowEpochMs: baseEpoch)
+              .copyWith(currentFloor: 9, highestFloor: 9, floorKills: 9),
+          PathId.warrior,
+          500,
+        );
+        s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
 
-      var sawFloorMilestone = false;
-      for (var i = 0; i < 40; i++) {
-        final res = CombatEngine.tick(s, critRoll: (_) => false);
-        s = res.state;
-        if (res.didMilestone) {
-          sawFloorMilestone = true;
-          break;
+        var sawFloorMilestone = false;
+        for (var i = 0; i < 40; i++) {
+          final res = CombatEngine.tick(s, critRoll: (_) => false);
+          s = res.state;
+          if (res.didMilestone) {
+            sawFloorMilestone = true;
+            break;
+          }
         }
-      }
-      expect(sawFloorMilestone, isTrue);
-      expect(s.highestFloor, 10);
+        expect(sawFloorMilestone, isTrue);
+        expect(s.highestFloor, 10);
 
-      // 2. Reaching Lv. 100 triggers didMilestone & mastery log.
-      final almostMasteredPaths = Map<PathId, PathProgressState>.of(s.paths);
-      almostMasteredPaths[PathId.warrior] = almostMasteredPaths[PathId.warrior]!
-          .copyWith(
-            level: 99,
-            exp: pathExpRequired(99) - BigNum.one,
-            isMastered: false,
-          );
-      var mState = s.copyWith(
-        currentFloor: 50,
-        highestFloor: 100,
-        floorKills: 0,
-        paths: Map<PathId, PathProgressState>.unmodifiable(almostMasteredPaths),
-      );
-      mState = CombatEngine.spawnEnemyForFloor(mState, resetFloorTimers: true);
+        // 2. Reaching Lv. 100 triggers didMilestone & mastery log.
+        final almostMasteredPaths = Map<PathId, PathProgressState>.of(s.paths);
+        almostMasteredPaths[PathId.warrior] =
+            almostMasteredPaths[PathId.warrior]!.copyWith(
+              level: 99,
+              exp: pathExpRequired(99) - BigNum.one,
+              isMastered: false,
+            );
+        var mState = s.copyWith(
+          currentFloor: 50,
+          highestFloor: 100,
+          floorKills: 0,
+          paths: Map<PathId, PathProgressState>.unmodifiable(
+            almostMasteredPaths,
+          ),
+        );
+        mState = CombatEngine.spawnEnemyForFloor(
+          mState,
+          resetFloorTimers: true,
+        );
 
-      var sawMasteryMilestone = false;
-      var sawLevelUp = false;
-      for (var i = 0; i < 40; i++) {
-        final res = CombatEngine.tick(mState, critRoll: (_) => false);
-        mState = res.state;
-        if (res.didMilestone) sawMasteryMilestone = true;
-        if (res.didLevelUp) sawLevelUp = true;
-        if (mState.activePathProgress.isMastered) break;
-      }
-      expect(sawMasteryMilestone, isTrue);
-      expect(sawLevelUp, isTrue);
-      expect(mState.activePathProgress.level, kMaxPathLevel);
-      expect(mState.activePathProgress.exp, BigNum.zero);
-      expect(mState.activePathProgress.isMastered, isTrue);
-      expect(mState.activePathProgress.masteredAtEpochMs, isNotNull);
-      expect(mState.combatLog.any((e) => e.tag == LogTag.mastery), isTrue);
-    });
+        var sawMasteryMilestone = false;
+        var sawLevelUp = false;
+        for (var i = 0; i < 40; i++) {
+          final res = CombatEngine.tick(mState, critRoll: (_) => false);
+          mState = res.state;
+          if (res.didMilestone) sawMasteryMilestone = true;
+          if (res.didLevelUp) sawLevelUp = true;
+          if (mState.activePathProgress.isMastered) break;
+        }
+        expect(sawMasteryMilestone, isTrue);
+        expect(sawLevelUp, isTrue);
+        expect(mState.activePathProgress.level, kMaxPathLevel);
+        expect(mState.activePathProgress.exp, BigNum.zero);
+        expect(mState.activePathProgress.isMastered, isTrue);
+        expect(mState.activePathProgress.masteredAtEpochMs, isNotNull);
+        expect(mState.combatLog.any((e) => e.tag == LogTag.mastery), isTrue);
+      },
+    );
   });
 
   group('All 6 Launch Paths (Active Profiles)', () {
