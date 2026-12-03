@@ -68,6 +68,7 @@ flutter:
   assets:
     - assets/icon/
     - assets/branding/
+    - shorebird.yaml
   fonts:
     - family: JetBrainsMono
       fonts:
