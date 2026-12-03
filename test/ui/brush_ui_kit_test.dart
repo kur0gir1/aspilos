@@ -274,7 +274,7 @@ void main() {
     testWidgets(
       'renders every BrushIconType value in Light and Dark themes without error',
       (WidgetTester tester) async {
-        expect(BrushIconType.values.length, 27);
+        expect(BrushIconType.values.length, 28);
 
         for (final brightness in [Brightness.light, Brightness.dark]) {
           await tester.pumpWidget(

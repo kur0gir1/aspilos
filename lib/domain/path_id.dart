@@ -162,7 +162,7 @@ enum PathId {
 }
 
 /// Floor milestones unlocking each of the 5 Discipline Sockets (indices 0..4).
-const List<int> kSocketUnlockFloors = <int>[100, 200, 300, 400, 500];
+const List<int> kSocketUnlockFloors = <int>[10, 20, 30, 40, 50];
 
 int unlockedSocketCount(int highestFloor) {
   var count = 0;

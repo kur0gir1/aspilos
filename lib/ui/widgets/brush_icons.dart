@@ -36,6 +36,7 @@ enum BrushIconType {
   inkstone,
   scroll,
   mantle,
+  more,
 }
 
 /// Renders a hand-drawn sumi-e vector icon from [BrushIconType].
@@ -731,6 +732,36 @@ class _BrushIconPainter extends CustomPainter {
           bristle,
           const Offset(16.6, 11.2),
           const Offset(17.2, 17.0),
+        );
+      case BrushIconType.more:
+        // Compact 2x2 sumi-e grid for the More menu tab
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(4.0, 4.0, 6.2, 6.2),
+            const Radius.circular(1.2),
+          ),
+          medium,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(13.8, 4.0, 6.2, 6.2),
+            const Radius.circular(1.2),
+          ),
+          medium,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(4.0, 13.8, 6.2, 6.2),
+            const Radius.circular(1.2),
+          ),
+          medium,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(13.8, 13.8, 6.2, 6.2),
+            const Radius.circular(1.2),
+          ),
+          medium,
         );
     }
 

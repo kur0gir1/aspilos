@@ -10,7 +10,7 @@ import '../widgets/brush_frame.dart';
 import '../widgets/brush_icons.dart';
 import '../widgets/sheets.dart';
 
-/// Window 3: 5 Discipline Sockets (unlocked at Floors 100, 200, 300, 400, 500).
+/// Window 3: 5 Discipline Sockets (unlocked at Floors 10, 20, 30, 40, 50).
 class SocketsWindow extends ConsumerWidget {
   const SocketsWindow({super.key});
 

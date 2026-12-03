@@ -204,6 +204,21 @@ class BigNum implements Comparable<BigNum> {
     return (this / other).toDouble();
   }
 
+  static const List<String> _compactSuffixes = <String>[
+    '',
+    'K',
+    'M',
+    'B',
+    'T',
+    'Qa',
+    'Qi',
+    'Sx',
+    'Sp',
+    'Oc',
+    'No',
+    'Dc',
+  ];
+
   String formatCompact() {
     if (isZero) return '0';
     if (exponent < 3) {
@@ -213,9 +228,15 @@ class BigNum implements Comparable<BigNum> {
       }
       return val.toStringAsFixed(exponent < 0 ? 2 : 1);
     }
-    if (exponent < 6) {
-      final kVal = toDouble() / 1000.0;
-      return '${kVal.toStringAsFixed(2)}K';
+    var tier = exponent ~/ 3;
+    final rem = exponent % 3;
+    var scaled = mantissa * (rem == 0 ? 1.0 : (rem == 1 ? 10.0 : 100.0));
+    if (scaled >= 999.995) {
+      scaled /= 1000.0;
+      tier += 1;
+    }
+    if (tier < _compactSuffixes.length) {
+      return '${scaled.toStringAsFixed(2)}${_compactSuffixes[tier]}';
     }
     return '${mantissa.toStringAsFixed(2)}e$exponent';
   }

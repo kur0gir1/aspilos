@@ -370,9 +370,9 @@ void main() {
           'unmastered_ultimate',
         );
 
-        // 3. Locked socket (socket index 1 requires floor 200)
+        // 3. Locked socket (socket index 1 requires floor 20)
         final lockedSocket = jsonDecode(baseExport) as Map<String, dynamic>;
-        lockedSocket['payload']['profile']['highestFloor'] = 150;
+        lockedSocket['payload']['profile']['highestFloor'] = 15;
         final warriorEntry = (lockedSocket['payload']['paths'] as List<dynamic>)
             .cast<Map<String, dynamic>>()
             .firstWhere((p) => p['pathId'] == 'warrior');

@@ -86,7 +86,13 @@ void main() {
       expect(BigNum.zero.formatCompact(), '0');
       expect(BigNum.fromInt(42).formatCompact(), '42');
       expect(BigNum.fromInt(1500).formatCompact(), '1.50K');
-      expect(BigNum.normalize(2.5, 6).formatCompact(), '2.50e6');
+      expect(BigNum.normalize(9.99999, 5).formatCompact(), '1.00M');
+      expect(BigNum.normalize(2.5, 6).formatCompact(), '2.50M');
+      expect(BigNum.normalize(1.23, 9).formatCompact(), '1.23B');
+      expect(BigNum.normalize(4.56, 13).formatCompact(), '45.60T');
+      expect(BigNum.normalize(7.89, 15).formatCompact(), '7.89Qa');
+      expect(BigNum.normalize(3.21, 33).formatCompact(), '3.21Dc');
+      expect(BigNum.normalize(1.5, 36).formatCompact(), '1.50e36');
       expect(BigNum.fromDouble(12.9).floor().toDouble(), closeTo(12.0, 1e-9));
       expect(BigNum.fromDouble(0.9).floor(), BigNum.zero);
     });

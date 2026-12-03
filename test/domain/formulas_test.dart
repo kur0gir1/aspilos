@@ -68,15 +68,15 @@ void main() {
       expect(globalResonance(6).toDouble(), closeTo(3.814697, 1e-4));
     });
 
-    test('Discipline Sockets unlock every 100 floors (100..500)', () {
+    test('Discipline Sockets unlock every 10 floors (10..50)', () {
       expect(unlockedSocketCount(1), 0);
-      expect(unlockedSocketCount(99), 0);
-      expect(unlockedSocketCount(100), 1);
-      expect(unlockedSocketCount(199), 1);
-      expect(unlockedSocketCount(200), 2);
-      expect(unlockedSocketCount(300), 3);
-      expect(unlockedSocketCount(400), 4);
-      expect(unlockedSocketCount(500), 5);
+      expect(unlockedSocketCount(9), 0);
+      expect(unlockedSocketCount(10), 1);
+      expect(unlockedSocketCount(19), 1);
+      expect(unlockedSocketCount(20), 2);
+      expect(unlockedSocketCount(30), 3);
+      expect(unlockedSocketCount(40), 4);
+      expect(unlockedSocketCount(50), 5);
       expect(unlockedSocketCount(9999), 5);
     });
 

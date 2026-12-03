@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ota_update_service.dart';
+import '../domain/bignum.dart';
 import '../domain/combat_state.dart';
 import '../domain/formulas.dart';
 import '../domain/offline_projection.dart';
@@ -160,7 +161,7 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
 
                 Divider(height: 1, thickness: 1, color: colors.borderControl),
 
-                // 4. BOTTOM 6-ICON WINDOW NAVIGATION BAR
+                // 4. COMPACT 5-TAB BOTTOM NAVIGATION BAR (4 CORE + MORE SHEET)
                 _BottomNavBar(
                   selectedIndex: _selectedWindow,
                   onSelect: (idx) => setState(() => _selectedWindow = idx),
@@ -352,15 +353,17 @@ class _TopCurrencyBar extends ConsumerWidget {
                   const SizedBox(width: 6),
                   _CurrencyChip(
                     icon: BrushIconType.seal,
-                    value: '$bossSeals',
-                    semanticLabel: 'Boss Seals $bossSeals',
+                    value: BigNum.fromInt(bossSeals).formatCompact(),
+                    semanticLabel:
+                        'Boss Seals ${BigNum.fromInt(bossSeals).formatCompact()}',
                     colors: colors,
                   ),
                   const SizedBox(width: 6),
                   _CurrencyChip(
                     icon: BrushIconType.reforge,
-                    value: '$reforgeStones',
-                    semanticLabel: 'Reforge Stones $reforgeStones',
+                    value: BigNum.fromInt(reforgeStones).formatCompact(),
+                    semanticLabel:
+                        'Reforge Stones ${BigNum.fromInt(reforgeStones).formatCompact()}',
                     colors: colors,
                   ),
                 ],
@@ -596,41 +599,262 @@ class _BottomNavBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelect;
 
-  static const List<(String label, BrushIconType icon)> _tabs =
-      <(String, BrushIconType)>[
-        ('UPGRADES', BrushIconType.upgrade),
-        ('GEAR', BrushIconType.artifact),
-        ('SOCKETS', BrushIconType.socket),
-        ('PATHS', BrushIconType.paths),
-        ('WARDROBE', BrushIconType.wardrobe),
-        ('STATS', BrushIconType.stats),
-        ('SUMMON', BrushIconType.scroll),
-      ];
+  static const List<(int windowIndex, String label, BrushIconType icon)>
+  _primaryTabs = <(int, String, BrushIconType)>[
+    (0, 'UPGRADES', BrushIconType.upgrade),
+    (1, 'GEAR', BrushIconType.artifact),
+    (3, 'PATHS', BrushIconType.paths),
+    (6, 'SUMMON', BrushIconType.scroll),
+  ];
+
+  static const List<
+    (int windowIndex, String label, String subtitle, BrushIconType icon)
+  >
+  _moreTabs = <(int, String, String, BrushIconType)>[
+    (2, 'SOCKETS', 'Discipline Ultimates (F10–F50)', BrushIconType.socket),
+    (4, 'WARDROBE', 'Mastered Brush Layers', BrushIconType.wardrobe),
+    (5, 'STATS', 'Combat & Economy Totals', BrushIconType.stats),
+  ];
+
+  bool get _isMoreSelected =>
+      _moreTabs.any((entry) => entry.$1 == selectedIndex);
+
+  Future<void> _showMoreSheet(BuildContext context) {
+    final colors = Theme.of(context).extension<AspilosColors>()!;
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.85,
+            ),
+            child: Material(
+              color: colors.canvasBg,
+              shape: Border(
+                top: BorderSide(color: colors.inkPrimary, width: 2),
+              ),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              'MORE WINDOWS',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1.2,
+                                color: colors.inkPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                          icon: Icon(Icons.close, color: colors.inkPrimary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    for (final entry in _moreTabs) ...[
+                      _MoreWindowTile(
+                        label: entry.$2,
+                        subtitle: entry.$3,
+                        icon: entry.$4,
+                        isSelected: selectedIndex == entry.$1,
+                        onTap: () {
+                          Navigator.of(sheetCtx).pop();
+                          onSelect(entry.$1);
+                        },
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
     return Container(
       color: colors.surfaceRecessed,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (var i = 0; i < _tabs.length; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              BrushButton(
-                label: _tabs[i].$1,
-                icon: _tabs[i].$2,
-                isPrimary: selectedIndex == i,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                onPressed: () => onSelect(i),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      child: Row(
+        children: [
+          for (var i = 0; i < _primaryTabs.length; i++) ...[
+            if (i > 0) const SizedBox(width: 4),
+            Expanded(
+              child: _CompactNavTab(
+                label: _primaryTabs[i].$2,
+                icon: _primaryTabs[i].$3,
+                isSelected: selectedIndex == _primaryTabs[i].$1,
+                onTap: () => onSelect(_primaryTabs[i].$1),
               ),
-            ],
+            ),
           ],
+          const SizedBox(width: 4),
+          Expanded(
+            child: _CompactNavTab(
+              label: 'MORE',
+              icon: BrushIconType.more,
+              isSelected: _isMoreSelected,
+              onTap: () => _showMoreSheet(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CompactNavTab extends StatelessWidget {
+  const _CompactNavTab({
+    required this.label,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final BrushIconType icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AspilosColors>()!;
+    final fg = isSelected ? colors.onInkPrimary : colors.inkPrimary;
+    final bg = isSelected ? colors.inkPrimary : colors.canvasBg;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: DryBrushFrame(
+              backgroundColor: bg,
+              borderColor: isSelected ? colors.inkPrimary : colors.borderControl,
+              isSelected: isSelected,
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  BrushIcon(type: icon, size: 16, color: fg),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.4,
+                        color: fg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoreWindowTile extends StatelessWidget {
+  const _MoreWindowTile({
+    required this.label,
+    required this.subtitle,
+    required this.icon,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String subtitle;
+  final BrushIconType icon;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AspilosColors>()!;
+    final fg = isSelected ? colors.onInkPrimary : colors.inkPrimary;
+    final subFg = isSelected ? colors.onInkPrimary : colors.inkMuted;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: '$label, $subtitle',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: DryBrushFrame(
+              backgroundColor: isSelected ? colors.inkPrimary : colors.canvasBg,
+              borderColor: isSelected ? colors.inkPrimary : colors.borderControl,
+              isSelected: isSelected,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  BrushIcon(type: icon, size: 18, color: fg),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            color: fg,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          style: TextStyle(fontSize: 11, color: subFg),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );

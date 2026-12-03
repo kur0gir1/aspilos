@@ -100,22 +100,31 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        for (final tab in const [
-          'GEAR',
-          'SOCKETS',
-          'PATHS',
-          'WARDROBE',
-          'STATS',
-          'UPGRADES',
-        ]) {
+        for (final tab in const ['GEAR', 'PATHS', 'SUMMON', 'UPGRADES']) {
           final tabFinder = find.text(tab);
-          await tester.ensureVisible(tabFinder);
           await tester.tap(tabFinder);
           await tester.pumpAndSettle();
           expect(
             tester.takeException(),
             isNull,
             reason: 'Overflow on tab $tab',
+          );
+        }
+
+        for (final moreTab in const ['SOCKETS', 'WARDROBE', 'STATS']) {
+          await tester.tap(find.text('MORE'));
+          await tester.pumpAndSettle();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'Overflow opening MORE sheet for $moreTab',
+          );
+          await tester.tap(find.text(moreTab));
+          await tester.pumpAndSettle();
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'Overflow on tab $moreTab',
           );
         }
 

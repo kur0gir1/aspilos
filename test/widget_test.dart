@@ -33,7 +33,9 @@ void main() {
       expect(find.text('F1 • 0/10 • CHAR Lv.1 • WARRIOR Lv.1'), findsOneWidget);
       expect(find.text('UPGRADES'), findsOneWidget);
       expect(find.text('GEAR'), findsOneWidget);
-      expect(find.text('STATS'), findsOneWidget);
+      expect(find.text('PATHS'), findsOneWidget);
+      expect(find.text('SUMMON'), findsOneWidget);
+      expect(find.text('MORE'), findsOneWidget);
 
       final context = tester.element(find.text('UPGRADES'));
       final colors = Theme.of(context).extension<AspilosColors>();

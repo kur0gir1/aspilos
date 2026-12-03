@@ -225,11 +225,11 @@ void main() {
       expect(after.isBossEncounter, isFalse);
     });
 
-    test('milestone flag fires on crossing socket floor 100 and on Lv. 100 mastery', () {
-      // 1. Crossing Floor 99 -> 100 triggers didMilestone.
+    test('milestone flag fires on crossing socket floor 10 and on Lv. 100 mastery', () {
+      // 1. Crossing Floor 9 -> 10 triggers didMilestone.
       var s = _withStatLevel(
         CombatState.initial(nowEpochMs: baseEpoch)
-            .copyWith(currentFloor: 99, highestFloor: 99, floorKills: 9),
+            .copyWith(currentFloor: 9, highestFloor: 9, floorKills: 9),
         PathId.warrior,
         500,
       );
@@ -245,7 +245,7 @@ void main() {
         }
       }
       expect(sawFloorMilestone, isTrue);
-      expect(s.highestFloor, 100);
+      expect(s.highestFloor, 10);
 
       // 2. Reaching Lv. 100 triggers didMilestone & mastery log.
       final almostMasteredPaths = Map<PathId, PathProgressState>.of(s.paths);
@@ -787,21 +787,21 @@ void main() {
         s = _masterPath(s, PathId.warrior);
         s = _masterPath(s, PathId.rogue);
 
-        // Locked at highestFloor = 99.
-        s = s.copyWith(highestFloor: 99);
+        // Locked at highestFloor = 9.
+        s = s.copyWith(highestFloor: 9);
         expect(
           CombatEngine.equipSocket(s, 0, PathId.warrior).sockets[0],
           isNull,
         );
 
-        // Floor 100 unlocks Socket 0 only (Socket 1 still locked).
-        s = s.copyWith(highestFloor: 100);
+        // Floor 10 unlocks Socket 0 only (Socket 1 still locked).
+        s = s.copyWith(highestFloor: 10);
         s = CombatEngine.equipSocket(s, 0, PathId.warrior);
         expect(s.sockets[0], PathId.warrior);
         expect(CombatEngine.equipSocket(s, 1, PathId.rogue).sockets[1], isNull);
 
-        // Floor 500 unlocks all 5 sockets; reject unmastered Mage and duplicate Warrior.
-        s = s.copyWith(highestFloor: 500);
+        // Floor 50 unlocks all 5 sockets; reject unmastered Mage and duplicate Warrior.
+        s = s.copyWith(highestFloor: 50);
         expect(CombatEngine.equipSocket(s, 1, PathId.mage).sockets[1], isNull);
         expect(
           CombatEngine.equipSocket(s, 1, PathId.warrior).sockets[1],

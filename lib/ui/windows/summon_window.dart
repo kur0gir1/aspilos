@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/bignum.dart';
 import '../../domain/gacha.dart';
 import '../../state/game_controller.dart';
 import '../../theme/aspilos_colors.dart';
@@ -138,16 +139,21 @@ class _SummonWindowState extends ConsumerState<SummonWindow> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'ORACLE INK',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: colors.inkMuted,
+                      Flexible(
+                        child: Text(
+                          'ORACLE INK',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: colors.inkMuted,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 4),
                       Text(
-                        '${combat.oracleInk}',
+                        BigNum.fromInt(combat.oracleInk).formatCompact(),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -168,16 +174,21 @@ class _SummonWindowState extends ConsumerState<SummonWindow> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'RELIC SHARDS',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: colors.inkMuted,
+                      Flexible(
+                        child: Text(
+                          'RELIC SHARDS',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: colors.inkMuted,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 4),
                       Text(
-                        '${combat.relicShards}',
+                        BigNum.fromInt(combat.relicShards).formatCompact(),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,

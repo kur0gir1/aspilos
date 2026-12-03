@@ -116,10 +116,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('MAGE Lv.1'), findsOneWidget);
 
-        // 3. Open Player Stats window and verify breakdown sections
-        final statsTab = find.text('STATS');
-        await tester.ensureVisible(statsTab);
-        await tester.tap(statsTab);
+        // 3. Open Player Stats window via More sheet and verify breakdown sections
+        await tester.tap(find.text('MORE'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('STATS'));
         await tester.pumpAndSettle();
         expect(find.text('COMBAT TOTALS'), findsOneWidget);
         expect(find.textContaining('GLOBAL CHARACTER LEVEL'), findsOneWidget);
@@ -186,10 +186,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Sockets window
-        final socketsTab = find.text('SOCKETS');
-        await tester.ensureVisible(socketsTab);
-        await tester.tap(socketsTab);
+        // Sockets window via More sheet
+        await tester.tap(find.text('MORE'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('SOCKETS'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.textContaining('SOCKET 1 [EMPTY'));
@@ -198,10 +198,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('EXECUTIONER'), findsOneWidget);
 
-        // Wardrobe window
-        final wardrobeTab = find.text('WARDROBE');
-        await tester.ensureVisible(wardrobeTab);
-        await tester.tap(wardrobeTab);
+        // Wardrobe window via More sheet
+        await tester.tap(find.text('MORE'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('WARDROBE'));
         await tester.pumpAndSettle();
         expect(find.text('SIGNATURE BRUSH WARDROBE'), findsOneWidget);
         expect(find.text('LAYER ORDER: 1/16'), findsOneWidget);
@@ -277,10 +277,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('PATHS & MASTERY LEDGER'), findsOneWidget);
 
-        // Switch to Stats window and verify Class Level Mat Bonus (Lv.11 -> 1.50x)
-        final statsTab = find.text('STATS');
-        await tester.ensureVisible(statsTab);
-        await tester.tap(statsTab);
+        // Switch to Stats window via More sheet and verify Class Level Mat Bonus (Lv.11 -> 1.50x)
+        await tester.tap(find.text('MORE'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('STATS'));
         await tester.pumpAndSettle();
         expect(find.text('Class Level Mat Bonus (Lv.11)'), findsOneWidget);
         expect(find.text('1.50x'), findsWidgets);
