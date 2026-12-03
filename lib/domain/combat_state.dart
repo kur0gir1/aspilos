@@ -10,6 +10,33 @@ const int kMaxFloatingDamages = 16;
 
 enum StatBuyMode { x1, x10, max }
 
+StatBuyMode? statBuyModeFromString(String? id) {
+  if (id == null) return null;
+  for (final value in StatBuyMode.values) {
+    if (value.name == id) return value;
+  }
+  return null;
+}
+
+const Map<ArtifactSlot, ArtifactItem?> kEmptyArtifactLoadout =
+    <ArtifactSlot, ArtifactItem?>{
+      ArtifactSlot.weapon: null,
+      ArtifactSlot.inkstone: null,
+      ArtifactSlot.seal: null,
+      ArtifactSlot.scroll: null,
+      ArtifactSlot.mantle: null,
+    };
+
+const Map<PathId, Map<ArtifactSlot, ArtifactItem?>>
+kEmptyEquippedArtifactsByPath = <PathId, Map<ArtifactSlot, ArtifactItem?>>{
+  PathId.warrior: kEmptyArtifactLoadout,
+  PathId.mage: kEmptyArtifactLoadout,
+  PathId.rogue: kEmptyArtifactLoadout,
+  PathId.scribe: kEmptyArtifactLoadout,
+  PathId.cook: kEmptyArtifactLoadout,
+  PathId.blacksmith: kEmptyArtifactLoadout,
+};
+
 enum LogTag { hit, crit, dot, exec, kill, boss, mastery, warning }
 
 class CombatLogEntry {
@@ -121,6 +148,8 @@ class CombatState {
     this.bossSeals = 0,
     this.reforgeStones = 0,
     this.autoSalvageRarity = -1,
+    this.autoUpgradeArtifacts = false,
+    this.specialtyBuyMode = StatBuyMode.x1,
     this.tutorialCompleted = false,
     this.baseStatLevels = const <BaseStatType, int>{
       BaseStatType.strike: 0,
@@ -136,13 +165,7 @@ class CombatState {
       ShrineType.goldMultiplier: 0,
       ShrineType.salvageYield: 0,
     },
-    this.equippedArtifacts = const <ArtifactSlot, ArtifactItem?>{
-      ArtifactSlot.weapon: null,
-      ArtifactSlot.inkstone: null,
-      ArtifactSlot.seal: null,
-      ArtifactSlot.scroll: null,
-      ArtifactSlot.mantle: null,
-    },
+    this.equippedArtifactsByPath = kEmptyEquippedArtifactsByPath,
     this.artifactBag = const <ArtifactItem>[],
     this.floatingDamages = const <FloatingDamageNumber>[],
     this.enemyDeathProgress = 0.0,
@@ -227,10 +250,12 @@ class CombatState {
   final int bossSeals;
   final int reforgeStones;
   final int autoSalvageRarity;
+  final bool autoUpgradeArtifacts;
+  final StatBuyMode specialtyBuyMode;
   final bool tutorialCompleted;
   final Map<BaseStatType, int> baseStatLevels;
   final Map<ShrineType, int> shrineLevels;
-  final Map<ArtifactSlot, ArtifactItem?> equippedArtifacts;
+  final Map<PathId, Map<ArtifactSlot, ArtifactItem?>> equippedArtifactsByPath;
   final List<ArtifactItem> artifactBag;
 
   final BigNum enemyMaxHp;
@@ -266,6 +291,21 @@ class CombatState {
   BigNum get activeMaterialAmount =>
       materials[activePath.materialId] ?? BigNum.zero;
 
+  /// Active Path's independent 5-slot equipment loadout.
+  Map<ArtifactSlot, ArtifactItem?> get equippedArtifacts =>
+      equippedArtifactsByPath[activePath] ?? kEmptyArtifactLoadout;
+
+  /// All equipped artifacts across all 6 Path loadouts.
+  Iterable<ArtifactItem> get allEquippedArtifacts => equippedArtifactsByPath
+      .values
+      .expand((loadout) => loadout.values)
+      .whereType<ArtifactItem>();
+
+  /// Unequipped bag artifacts belonging to the currently active Path.
+  List<ArtifactItem> get activeClassBag => List<ArtifactItem>.unmodifiable(
+    artifactBag.where((a) => a.setPath == activePath),
+  );
+
   PlayerStatSummary get statSummary => PlayerStatSummary.compute(
     totalPathLevelUps: totalPathLevelUps,
     baseStatLevels: baseStatLevels,
@@ -273,6 +313,7 @@ class CombatState {
     equippedArtifacts: equippedArtifacts,
     masteredCount: masteredCount,
     activePath: activePath,
+    activePathLevel: activePathProgress.level,
     activePathStatLevel: activePathProgress.statLevel,
     equippedUltimates: equippedUltimates,
   );
@@ -334,10 +375,12 @@ class CombatState {
     int? bossSeals,
     int? reforgeStones,
     int? autoSalvageRarity,
+    bool? autoUpgradeArtifacts,
+    StatBuyMode? specialtyBuyMode,
     bool? tutorialCompleted,
     Map<BaseStatType, int>? baseStatLevels,
     Map<ShrineType, int>? shrineLevels,
-    Map<ArtifactSlot, ArtifactItem?>? equippedArtifacts,
+    Map<PathId, Map<ArtifactSlot, ArtifactItem?>>? equippedArtifactsByPath,
     List<ArtifactItem>? artifactBag,
     BigNum? enemyMaxHp,
     BigNum? enemyCurrentHp,
@@ -378,10 +421,13 @@ class CombatState {
       bossSeals: bossSeals ?? this.bossSeals,
       reforgeStones: reforgeStones ?? this.reforgeStones,
       autoSalvageRarity: autoSalvageRarity ?? this.autoSalvageRarity,
+      autoUpgradeArtifacts: autoUpgradeArtifacts ?? this.autoUpgradeArtifacts,
+      specialtyBuyMode: specialtyBuyMode ?? this.specialtyBuyMode,
       tutorialCompleted: tutorialCompleted ?? this.tutorialCompleted,
       baseStatLevels: baseStatLevels ?? this.baseStatLevels,
       shrineLevels: shrineLevels ?? this.shrineLevels,
-      equippedArtifacts: equippedArtifacts ?? this.equippedArtifacts,
+      equippedArtifactsByPath:
+          equippedArtifactsByPath ?? this.equippedArtifactsByPath,
       artifactBag: artifactBag ?? this.artifactBag,
       enemyMaxHp: enemyMaxHp ?? this.enemyMaxHp,
       enemyCurrentHp: enemyCurrentHp ?? this.enemyCurrentHp,

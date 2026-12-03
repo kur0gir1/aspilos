@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/ota_update_service.dart';
 import '../domain/combat_state.dart';
 import '../domain/formulas.dart';
 import '../state/game_controller.dart';
@@ -47,6 +48,7 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
       if (!state.isLoaded) {
         unawaited(ref.read(gameControllerProvider.notifier).initialize());
       }
+      unawaited(ref.read(otaUpdateServiceProvider).checkAndDownloadPatch());
     });
   }
 
@@ -112,14 +114,17 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
   }
 
   Widget _buildActiveWindow() {
-    return switch (_selectedWindow) {
-      0 => const UpgradesWindow(),
-      1 => const EquipmentWindow(),
-      2 => const SocketsWindow(),
-      3 => const PathsWindow(),
-      4 => const WardrobeWindow(),
-      _ => const StatsWindow(),
-    };
+    return IndexedStack(
+      index: _selectedWindow,
+      children: const [
+        UpgradesWindow(),
+        EquipmentWindow(),
+        SocketsWindow(),
+        PathsWindow(),
+        WardrobeWindow(),
+        StatsWindow(),
+      ],
+    );
   }
 
   @override
@@ -414,21 +419,25 @@ class _CanvasSection extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           ExcludeSemantics(
-            child: CustomPaint(
-              painter: StickmanPainter(
-                colors: colors,
-                activePathLevel: activeProgress.level,
-                isBossEncounter: combat.isBossEncounter,
-                enemyHpFraction: hpFraction,
-                attackPhase: combat.attackAccumulator.clamp(0.0, 1.0),
-                tickCount: combat.tickCount,
-                disableAnimations: disableAnimations,
-                critFlashActive: critFlashActive,
-                visibleMasteredStrokes: combat.visibleMasteredStrokes,
-                activePath: combat.activePath,
-                enemyDeathProgress: combat.enemyDeathProgress,
-                floatingDamages: combat.floatingDamages,
-                hitShakeIntensity: combat.hitShakeIntensity,
+            child: RepaintBoundary(
+              child: CustomPaint(
+                isComplex: true,
+                willChange: true,
+                painter: StickmanPainter(
+                  colors: colors,
+                  activePathLevel: activeProgress.level,
+                  isBossEncounter: combat.isBossEncounter,
+                  enemyHpFraction: hpFraction,
+                  attackPhase: combat.attackAccumulator.clamp(0.0, 1.0),
+                  tickCount: combat.tickCount,
+                  disableAnimations: disableAnimations,
+                  critFlashActive: critFlashActive,
+                  visibleMasteredStrokes: combat.visibleMasteredStrokes,
+                  activePath: combat.activePath,
+                  enemyDeathProgress: combat.enemyDeathProgress,
+                  floatingDamages: combat.floatingDamages,
+                  hitShakeIntensity: combat.hitShakeIntensity,
+                ),
               ),
             ),
           ),

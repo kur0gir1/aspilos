@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:aspilos/data/ota_update_service.dart';
 import 'package:aspilos/data/update_service.dart';
 import 'package:aspilos/domain/bignum.dart';
 import 'package:aspilos/domain/offline_projection.dart';
@@ -259,6 +260,200 @@ void main() {
         isFalse,
       );
     });
+  });
+
+  group('UpdateService.downloadAndInstallApk', () {
+    const apkFileName = 'aspilos-v2.5.0-release.apk';
+    const apkUrl =
+        'https://github.com/kur0gir1/aspilos/releases/download/v2.5.0/$apkFileName';
+    const sumsUrl =
+        'https://github.com/kur0gir1/aspilos/releases/download/v2.5.0/SHA256SUMS.txt';
+
+    ReleaseInfo makeRelease({
+      String? downloadUrl = apkUrl,
+      String? fileName = apkFileName,
+      String? checksumsUrl = sumsUrl,
+    }) {
+      return ReleaseInfo(
+        version: '2.5.0',
+        tag: 'v2.5.0',
+        releasePageUrl:
+            'https://github.com/kur0gir1/aspilos/releases/tag/v2.5.0',
+        apkFileName: fileName,
+        apkDownloadUrl: downloadUrl,
+        checksumsUrl: checksumsUrl,
+      );
+    }
+
+    test('streams APK with progress events, verifies SHA-256, and hands off to installer', () async {
+      final chunk1 = utf8.encode('aspilos-apk-chunk-1-');
+      final chunk2 = utf8.encode('aspilos-apk-chunk-2');
+      final fullBytes = <int>[...chunk1, ...chunk2];
+      final validHash = sha256.convert(fullBytes).toString();
+      final tempDir = await Directory.systemTemp.createTemp('aspilos_upd_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final client = MockClient.streaming((request, bodyStream) async {
+        if (request.url.toString() == apkUrl) {
+          return http.StreamedResponse(
+            Stream<List<int>>.fromIterable(<List<int>>[chunk1, chunk2]),
+            200,
+            contentLength: fullBytes.length,
+          );
+        }
+        if (request.url.toString() == sumsUrl) {
+          final sumsBytes = utf8.encode('$validHash  $apkFileName\n');
+          return http.StreamedResponse(
+            Stream<List<int>>.value(sumsBytes),
+            200,
+            contentLength: sumsBytes.length,
+          );
+        }
+        return http.StreamedResponse(const Stream<List<int>>.empty(), 404);
+      });
+
+      String? installedPath;
+      final service = UpdateService(
+        client: client,
+        cacheDirectoryProvider: () async => tempDir,
+        apkInstaller: (path) async {
+          installedPath = path;
+          return ApkInstallStatus.launchedInstaller;
+        },
+      );
+
+      final progressEvents = <(int, int?)>[];
+      final result = await service.downloadAndInstallApk(
+        makeRelease(),
+        onProgress: (received, total) => progressEvents.add((received, total)),
+      );
+
+      expect(result.status, ApkInstallStatus.launchedInstaller);
+      expect(result.filePath, isNotNull);
+      expect(installedPath, result.filePath);
+      expect(File(result.filePath!).existsSync(), isTrue);
+      expect(File(result.filePath!).readAsBytesSync(), fullBytes);
+      expect(progressEvents, <(int, int?)>[
+        (chunk1.length, fullBytes.length),
+        (fullBytes.length, fullBytes.length),
+      ]);
+    });
+
+    test('deletes downloaded APK immediately on SHA-256 mismatch', () async {
+      final payload = utf8.encode('tampered-apk-bytes');
+      final tempDir = await Directory.systemTemp.createTemp('aspilos_bad_');
+      addTearDown(() async {
+        if (await tempDir.exists()) {
+          await tempDir.delete(recursive: true);
+        }
+      });
+
+      final client = MockClient.streaming((request, bodyStream) async {
+        if (request.url.toString() == apkUrl) {
+          return http.StreamedResponse(
+            Stream<List<int>>.value(payload),
+            200,
+            contentLength: payload.length,
+          );
+        }
+        if (request.url.toString() == sumsUrl) {
+          final badSums = utf8.encode('${'f' * 64}  $apkFileName\n');
+          return http.StreamedResponse(
+            Stream<List<int>>.value(badSums),
+            200,
+            contentLength: badSums.length,
+          );
+        }
+        return http.StreamedResponse(const Stream<List<int>>.empty(), 404);
+      });
+
+      var installerCalled = false;
+      final service = UpdateService(
+        client: client,
+        cacheDirectoryProvider: () async => tempDir,
+        apkInstaller: (_) async {
+          installerCalled = true;
+          return ApkInstallStatus.launchedInstaller;
+        },
+      );
+
+      final result = await service.downloadAndInstallApk(makeRelease());
+
+      expect(result.status, ApkInstallStatus.failed);
+      expect(result.filePath, isNull);
+      expect(result.message, contains('SHA-256'));
+      expect(installerCalled, isFalse);
+
+      final expectedFile = File(
+        '${tempDir.path}${Platform.pathSeparator}updates${Platform.pathSeparator}$apkFileName',
+      );
+      expect(expectedFile.existsSync(), isFalse);
+    });
+
+    test(
+      'rejects non-HTTPS APK or checksum URLs without hitting network',
+      () async {
+        var httpCalled = false;
+        final service = UpdateService(
+          client: MockClient((_) async {
+            httpCalled = true;
+            return http.Response('', 200);
+          }),
+        );
+
+        final insecureApk = await service.downloadAndInstallApk(
+          makeRelease(downloadUrl: 'http://insecure.example.com/$apkFileName'),
+        );
+        expect(insecureApk.status, ApkInstallStatus.failed);
+        expect(insecureApk.message, contains('non-HTTPS'));
+
+        final insecureSums = await service.downloadAndInstallApk(
+          makeRelease(
+            checksumsUrl: 'http://insecure.example.com/SHA256SUMS.txt',
+          ),
+        );
+        expect(insecureSums.status, ApkInstallStatus.failed);
+        expect(insecureSums.message, contains('non-HTTPS'));
+        expect(httpCalled, isFalse);
+      },
+    );
+
+    test('handles missing APK or SHA256SUMS.txt asset cleanly', () async {
+      final service = UpdateService(
+        client: MockClient((_) async => http.Response('', 200)),
+      );
+
+      final missingApk = await service.downloadAndInstallApk(
+        makeRelease(downloadUrl: null, fileName: null),
+      );
+      expect(missingApk.status, ApkInstallStatus.failed);
+      expect(missingApk.message, contains('APK'));
+
+      final missingSums = await service.downloadAndInstallApk(
+        makeRelease(checksumsUrl: null),
+      );
+      expect(missingSums.status, ApkInstallStatus.failed);
+      expect(missingSums.message, contains('SHA256SUMS.txt'));
+    });
+  });
+
+  group('OtaUpdateService', () {
+    test(
+      'reports unavailable cleanly in unit tests without throwing',
+      () async {
+        final service = OtaUpdateService();
+        expect(service.isAvailable, isFalse);
+        expect(await service.readCurrentPatchNumber(), isNull);
+
+        final result = await service.checkAndDownloadPatch();
+        expect(result.status, OtaUpdateStatus.unavailable);
+        expect(result.currentPatchNumber, isNull);
+      },
+    );
   });
 
   group('OfflineSummaryDialog', () {

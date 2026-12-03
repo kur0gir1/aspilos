@@ -22,16 +22,21 @@ class SaveImportException implements Exception {
 
 /// Versioned, SHA-256 checksummed JSON export/import (`specs.md §4.3`, `docs/SECURITY.md §3.4`).
 ///
-/// Exports `schemaVersion: 2` and supports backward-compatible `schemaVersion: 1` imports.
+/// Exports `schemaVersion: 3` and supports backward-compatible `schemaVersion: 1` & `2` imports.
 class SavePortabilityService {
   const SavePortabilityService._();
 
-  static const int currentSchemaVersion = 2;
+  static const int currentSchemaVersion = 3;
   static const int maxImportBytes = 262144; // 256 KB
   static const Set<String> _allowedThemeModes = <String>{
     'light',
     'dark',
     'system',
+  };
+  static const Set<String> _allowedSpecialtyBuyModes = <String>{
+    'x1',
+    'x10',
+    'max',
   };
   static final RegExp _sha256HexPattern = RegExp(r'^[0-9a-fA-F]{64}$');
 
@@ -74,6 +79,8 @@ class SavePortabilityService {
           'reforgeStones': profile.reforgeStones,
           'autoSalvageRarity': profile.autoSalvageRarity,
           'tutorialCompleted': profile.tutorialCompleted,
+          'specialtyBuyMode': profile.specialtyBuyMode,
+          'autoUpgradeArtifacts': profile.autoUpgradeArtifacts,
         },
         'paths': paths
             .map(
@@ -183,7 +190,8 @@ class SavePortabilityService {
 
     final schemaVersion = decoded['schemaVersion'];
     if (schemaVersion is! int ||
-        (schemaVersion != 1 && schemaVersion != currentSchemaVersion)) {
+        schemaVersion < 1 ||
+        schemaVersion > currentSchemaVersion) {
       throw SaveImportException(
         'unsupported_schema',
         'Unsupported schemaVersion: $schemaVersion.',
@@ -222,7 +230,7 @@ class SavePortabilityService {
 
     final profileCompanion = _validateProfile(
       profileMap,
-      isV2: schemaVersion >= 2,
+      schemaVersion: schemaVersion,
     );
     final highestFloor = profileCompanion.highestFloor.value;
 
@@ -306,8 +314,10 @@ class SavePortabilityService {
 
   static PlayerProfilesCompanion _validateProfile(
     Map<String, dynamic> map, {
-    required bool isV2,
+    required int schemaVersion,
   }) {
+    final isV2 = schemaVersion >= 2;
+    final isV3 = schemaVersion >= 3;
     final activePathId = _requireString(map, 'activePathId');
     if (pathIdFromString(activePathId) == null) {
       throw SaveImportException(
@@ -373,6 +383,18 @@ class SavePortabilityService {
     final tutorialCompleted = isV2
         ? _requireBool(map, 'tutorialCompleted')
         : false;
+    final specialtyBuyMode = isV3 || map.containsKey('specialtyBuyMode')
+        ? _requireString(map, 'specialtyBuyMode')
+        : 'x1';
+    if (!_allowedSpecialtyBuyModes.contains(specialtyBuyMode)) {
+      throw SaveImportException(
+        'invalid_specialty_buy_mode',
+        'Unsupported specialtyBuyMode: $specialtyBuyMode',
+      );
+    }
+    final autoUpgradeArtifacts = isV3 || map.containsKey('autoUpgradeArtifacts')
+        ? _requireBool(map, 'autoUpgradeArtifacts')
+        : false;
 
     if (bossSeals < 0 || reforgeStones < 0) {
       throw const SaveImportException(
@@ -411,6 +433,8 @@ class SavePortabilityService {
       reforgeStones: Value(reforgeStones),
       autoSalvageRarity: Value(autoSalvageRarity),
       tutorialCompleted: Value(tutorialCompleted),
+      specialtyBuyMode: Value(specialtyBuyMode),
+      autoUpgradeArtifacts: Value(autoUpgradeArtifacts),
     );
   }
 
@@ -645,7 +669,9 @@ class SavePortabilityService {
   }
 
   static List<ArtifactItemsCompanion> _validateArtifacts(List<dynamic> list) {
-    if (list.length > kMaxArtifactBagCapacity + ArtifactSlot.values.length) {
+    if (list.length >
+        kMaxArtifactBagCapacity +
+            PathId.values.length * ArtifactSlot.values.length) {
       throw const SaveImportException(
         'invalid_artifact_count',
         'Artifact count exceeds maximum allowed capacity.',
@@ -703,7 +729,7 @@ class SavePortabilityService {
       if (equippedSlotId != null) {
         if (equippedSlotId is! String ||
             equippedSlotId != slotId ||
-            !seenEquippedSlots.add(equippedSlotId)) {
+            !seenEquippedSlots.add('$setPathId:$equippedSlotId')) {
           throw SaveImportException(
             'invalid_equipped_slot',
             'Invalid or duplicate equippedSlotId: $equippedSlotId',

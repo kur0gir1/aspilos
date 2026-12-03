@@ -53,6 +53,14 @@ BigNum mobExpDrop(int floor, {bool isBoss = false}) {
   return BigNum.powBase(f.toDouble(), 1.10).scale(isBoss ? 60.0 : 12.0);
 }
 
+/// Active Path level scaling for dedicated material drops: $1 + 0.03 \times (L - 1)$.
+///
+/// Scales from `1.00x` at Lv. 1 to `3.97x` at Lv. 100 (`specs.md §5.4`).
+double classLevelMaterialMultiplier(int pathLevel) {
+  final clamped = pathLevel.clamp(1, kMaxPathLevel);
+  return 1.0 + 0.03 * (clamped - 1);
+}
+
 /// Material dropped per kill on [floor]: $\max(1, \lfloor F^{0.95} / 3 \rfloor) \times \text{mult}$.
 BigNum floorMaterialDrop(
   int floor, {

@@ -12,23 +12,18 @@ import '../widgets/brush_frame.dart';
 import '../widgets/brush_icons.dart';
 
 /// Window 1: Active Path Specialty (Unique Material) + Gold Base Stats + Boss Seal Shrines.
-class UpgradesWindow extends ConsumerStatefulWidget {
+class UpgradesWindow extends ConsumerWidget {
   const UpgradesWindow({super.key});
 
   @override
-  ConsumerState<UpgradesWindow> createState() => _UpgradesWindowState();
-}
-
-class _UpgradesWindowState extends ConsumerState<UpgradesWindow> {
-  StatBuyMode _buyMode = StatBuyMode.x1;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
     final combat = ref.watch(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
 
     final activePath = combat.activePath;
+    final pathColor = colors.pathColorFor(activePath);
+    final buyMode = combat.specialtyBuyMode;
     final spec = kPathCatalog[activePath]!;
     final progress = combat.activePathProgress;
     final expFraction = (progress.isMastered || progress.level >= kMaxPathLevel)
@@ -39,7 +34,7 @@ class _UpgradesWindowState extends ConsumerState<UpgradesWindow> {
       currentStatLevel: progress.statLevel,
       availableMaterial: combat.activeMaterialAmount,
       costMultiplier: combat.costMultiplier,
-      mode: _buyMode,
+      mode: buyMode,
     );
     final nextSingleCost = CombatEngine.nextStatCost(combat);
     final canAffordSpecialty = bulk.levels > 0;
@@ -61,7 +56,7 @@ class _UpgradesWindowState extends ConsumerState<UpgradesWindow> {
                     BrushIcon(
                       type: BrushIconType.material,
                       size: 18,
-                      color: colors.inkPrimary,
+                      color: pathColor,
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -71,7 +66,7 @@ class _UpgradesWindowState extends ConsumerState<UpgradesWindow> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: colors.inkPrimary,
+                          color: pathColor,
                         ),
                       ),
                     ),
@@ -111,12 +106,12 @@ class _UpgradesWindowState extends ConsumerState<UpgradesWindow> {
                           StatBuyMode.x10 => '10x',
                           StatBuyMode.max => 'MAX',
                         },
-                        isPrimary: _buyMode == mode,
+                        isPrimary: buyMode == mode,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 8,
                         ),
-                        onPressed: () => setState(() => _buyMode = mode),
+                        onPressed: () => controller.setSpecialtyBuyMode(mode),
                       ),
                   ],
                 ),
@@ -132,7 +127,7 @@ class _UpgradesWindowState extends ConsumerState<UpgradesWindow> {
                   isPrimary: canAffordSpecialty,
                   enableHaptics: combat.hapticsEnabled,
                   onPressed: canAffordSpecialty
-                      ? () => controller.upgradeActiveStat(_buyMode)
+                      ? () => controller.upgradeActiveStat(buyMode)
                       : null,
                 ),
               ],

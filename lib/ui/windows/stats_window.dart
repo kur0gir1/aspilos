@@ -160,6 +160,11 @@ class StatsWindow extends ConsumerWidget {
                   colors,
                 ),
                 _StatRow(
+                  'Class Level Mat Bonus (Lv.${combat.activePathProgress.level})',
+                  '${s.classLevelMaterialMult.toStringAsFixed(2)}x',
+                  colors,
+                ),
+                _StatRow(
                   'Artifact Drop Chance',
                   '${(s.artifactDropChance * 100).toStringAsFixed(1)}%',
                   colors,

@@ -1,5 +1,6 @@
 import 'dart:ui' show Tristate;
 
+import 'package:aspilos/domain/path_id.dart';
 import 'package:aspilos/theme/aspilos_colors.dart';
 import 'package:aspilos/theme/aspilos_theme.dart';
 import 'package:aspilos/ui/widgets/brush_frame.dart';
@@ -85,6 +86,67 @@ void main() {
         Color.lerp(light.enemyDeathFlash, dark.enemyDeathFlash, 0.5),
       );
     });
+
+    test(
+      'provides exact v2.5.0 class colors and enemyCritFlash for light & dark',
+      () {
+        const light = AspilosColors.light;
+        const dark = AspilosColors.dark;
+
+        // Exact PALETTE §1.5 Light class accents
+        expect(light.pathColorFor(PathId.warrior), const Color(0xFFA81D1D));
+        expect(light.pathColorFor(PathId.mage), const Color(0xFF5E2B97));
+        expect(light.pathColorFor(PathId.rogue), const Color(0xFF186343));
+        expect(light.pathColorFor(PathId.scribe), const Color(0xFF164E9E));
+        expect(light.pathColorFor(PathId.cook), const Color(0xFF805300));
+        expect(light.pathColorFor(PathId.blacksmith), const Color(0xFF9E4108));
+
+        // Exact PALETTE §1.5 Dark class accents
+        expect(dark.pathColorFor(PathId.warrior), const Color(0xFFF47171));
+        expect(dark.pathColorFor(PathId.mage), const Color(0xFFC28BFF));
+        expect(dark.pathColorFor(PathId.rogue), const Color(0xFF5CD69D));
+        expect(dark.pathColorFor(PathId.scribe), const Color(0xFF6EA8FF));
+        expect(dark.pathColorFor(PathId.cook), const Color(0xFFF0C04A));
+        expect(dark.pathColorFor(PathId.blacksmith), const Color(0xFFF59A52));
+
+        // Exact Gilded Crit Flash tokens
+        expect(light.enemyCritFlash, const Color(0xFFB38200));
+        expect(dark.enemyCritFlash, const Color(0xFFF5D042));
+
+        // copyWith preserves and overrides enemyCritFlash & pathColors
+        final customMap = <PathId, Color>{
+          ...light.pathColors,
+          PathId.warrior: const Color(0xFF112233),
+        };
+        final copied = light.copyWith(
+          enemyCritFlash: const Color(0xFF445566),
+          pathColors: customMap,
+        );
+        expect(copied.enemyCritFlash, const Color(0xFF445566));
+        expect(copied.pathColorFor(PathId.warrior), const Color(0xFF112233));
+        expect(
+          copied.pathColorFor(PathId.mage),
+          light.pathColorFor(PathId.mage),
+        );
+
+        // Fallback to inkPrimary if pathColors map omits a key
+        final emptyPaths = light.copyWith(pathColors: const <PathId, Color>{});
+        expect(emptyPaths.pathColorFor(PathId.rogue), light.inkPrimary);
+
+        // lerp interpolates enemyCritFlash and all 6 pathColors
+        final lerped = light.lerp(dark, 0.5);
+        expect(
+          lerped.enemyCritFlash,
+          Color.lerp(light.enemyCritFlash, dark.enemyCritFlash, 0.5),
+        );
+        for (final path in PathId.values) {
+          expect(
+            lerped.pathColorFor(path),
+            Color.lerp(light.pathColorFor(path), dark.pathColorFor(path), 0.5),
+          );
+        }
+      },
+    );
   });
 
   group('DryBrushFrame', () {
@@ -212,7 +274,7 @@ void main() {
     testWidgets(
       'renders every BrushIconType value in Light and Dark themes without error',
       (WidgetTester tester) async {
-        expect(BrushIconType.values.length, 24);
+        expect(BrushIconType.values.length, 27);
 
         for (final brightness in [Brightness.light, Brightness.dark]) {
           await tester.pumpWidget(

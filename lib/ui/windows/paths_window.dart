@@ -91,6 +91,7 @@ class _PathCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
+    final pathColor = colors.pathColorFor(pathId);
     final statusText = isActive
         ? 'ACTIVE'
         : (progress.isMastered
@@ -104,12 +105,13 @@ class _PathCard extends StatelessWidget {
         onTap: onSelect,
         child: DryBrushFrame(
           isSelected: isActive,
+          borderColor: isActive ? pathColor : null,
           backgroundColor: isActive ? colors.surfaceRecessed : colors.canvasBg,
           padding: const EdgeInsets.all(10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              BrushIcon(type: iconType, size: 22, color: colors.inkPrimary),
+              BrushIcon(type: iconType, size: 22, color: pathColor),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -125,7 +127,7 @@ class _PathCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: colors.inkPrimary,
+                            color: pathColor,
                           ),
                         ),
                         Container(

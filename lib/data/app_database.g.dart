@@ -296,6 +296,32 @@ class $PlayerProfilesTable extends PlayerProfiles
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _specialtyBuyModeMeta = const VerificationMeta(
+    'specialtyBuyMode',
+  );
+  @override
+  late final GeneratedColumn<String> specialtyBuyMode = GeneratedColumn<String>(
+    'specialty_buy_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('x1'),
+  );
+  static const VerificationMeta _autoUpgradeArtifactsMeta =
+      const VerificationMeta('autoUpgradeArtifacts');
+  @override
+  late final GeneratedColumn<bool> autoUpgradeArtifacts = GeneratedColumn<bool>(
+    'auto_upgrade_artifacts',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("auto_upgrade_artifacts" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -321,6 +347,8 @@ class $PlayerProfilesTable extends PlayerProfiles
     reforgeStones,
     autoSalvageRarity,
     tutorialCompleted,
+    specialtyBuyMode,
+    autoUpgradeArtifacts,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -528,6 +556,24 @@ class $PlayerProfilesTable extends PlayerProfiles
         ),
       );
     }
+    if (data.containsKey('specialty_buy_mode')) {
+      context.handle(
+        _specialtyBuyModeMeta,
+        specialtyBuyMode.isAcceptableOrUnknown(
+          data['specialty_buy_mode']!,
+          _specialtyBuyModeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('auto_upgrade_artifacts')) {
+      context.handle(
+        _autoUpgradeArtifactsMeta,
+        autoUpgradeArtifacts.isAcceptableOrUnknown(
+          data['auto_upgrade_artifacts']!,
+          _autoUpgradeArtifactsMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -629,6 +675,14 @@ class $PlayerProfilesTable extends PlayerProfiles
         DriftSqlType.bool,
         data['${effectivePrefix}tutorial_completed'],
       )!,
+      specialtyBuyMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}specialty_buy_mode'],
+      )!,
+      autoUpgradeArtifacts: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}auto_upgrade_artifacts'],
+      )!,
     );
   }
 
@@ -662,6 +716,8 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
   final int reforgeStones;
   final int autoSalvageRarity;
   final bool tutorialCompleted;
+  final String specialtyBuyMode;
+  final bool autoUpgradeArtifacts;
   const PlayerProfile({
     required this.id,
     required this.currentFloor,
@@ -686,6 +742,8 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     required this.reforgeStones,
     required this.autoSalvageRarity,
     required this.tutorialCompleted,
+    required this.specialtyBuyMode,
+    required this.autoUpgradeArtifacts,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -713,6 +771,8 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     map['reforge_stones'] = Variable<int>(reforgeStones);
     map['auto_salvage_rarity'] = Variable<int>(autoSalvageRarity);
     map['tutorial_completed'] = Variable<bool>(tutorialCompleted);
+    map['specialty_buy_mode'] = Variable<String>(specialtyBuyMode);
+    map['auto_upgrade_artifacts'] = Variable<bool>(autoUpgradeArtifacts);
     return map;
   }
 
@@ -741,6 +801,8 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       reforgeStones: Value(reforgeStones),
       autoSalvageRarity: Value(autoSalvageRarity),
       tutorialCompleted: Value(tutorialCompleted),
+      specialtyBuyMode: Value(specialtyBuyMode),
+      autoUpgradeArtifacts: Value(autoUpgradeArtifacts),
     );
   }
 
@@ -773,6 +835,10 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       reforgeStones: serializer.fromJson<int>(json['reforgeStones']),
       autoSalvageRarity: serializer.fromJson<int>(json['autoSalvageRarity']),
       tutorialCompleted: serializer.fromJson<bool>(json['tutorialCompleted']),
+      specialtyBuyMode: serializer.fromJson<String>(json['specialtyBuyMode']),
+      autoUpgradeArtifacts: serializer.fromJson<bool>(
+        json['autoUpgradeArtifacts'],
+      ),
     );
   }
   @override
@@ -802,6 +868,8 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       'reforgeStones': serializer.toJson<int>(reforgeStones),
       'autoSalvageRarity': serializer.toJson<int>(autoSalvageRarity),
       'tutorialCompleted': serializer.toJson<bool>(tutorialCompleted),
+      'specialtyBuyMode': serializer.toJson<String>(specialtyBuyMode),
+      'autoUpgradeArtifacts': serializer.toJson<bool>(autoUpgradeArtifacts),
     };
   }
 
@@ -829,6 +897,8 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     int? reforgeStones,
     int? autoSalvageRarity,
     bool? tutorialCompleted,
+    String? specialtyBuyMode,
+    bool? autoUpgradeArtifacts,
   }) => PlayerProfile(
     id: id ?? this.id,
     currentFloor: currentFloor ?? this.currentFloor,
@@ -853,6 +923,8 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     reforgeStones: reforgeStones ?? this.reforgeStones,
     autoSalvageRarity: autoSalvageRarity ?? this.autoSalvageRarity,
     tutorialCompleted: tutorialCompleted ?? this.tutorialCompleted,
+    specialtyBuyMode: specialtyBuyMode ?? this.specialtyBuyMode,
+    autoUpgradeArtifacts: autoUpgradeArtifacts ?? this.autoUpgradeArtifacts,
   );
   PlayerProfile copyWithCompanion(PlayerProfilesCompanion data) {
     return PlayerProfile(
@@ -919,6 +991,12 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       tutorialCompleted: data.tutorialCompleted.present
           ? data.tutorialCompleted.value
           : this.tutorialCompleted,
+      specialtyBuyMode: data.specialtyBuyMode.present
+          ? data.specialtyBuyMode.value
+          : this.specialtyBuyMode,
+      autoUpgradeArtifacts: data.autoUpgradeArtifacts.present
+          ? data.autoUpgradeArtifacts.value
+          : this.autoUpgradeArtifacts,
     );
   }
 
@@ -947,7 +1025,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
           ..write('bossSeals: $bossSeals, ')
           ..write('reforgeStones: $reforgeStones, ')
           ..write('autoSalvageRarity: $autoSalvageRarity, ')
-          ..write('tutorialCompleted: $tutorialCompleted')
+          ..write('tutorialCompleted: $tutorialCompleted, ')
+          ..write('specialtyBuyMode: $specialtyBuyMode, ')
+          ..write('autoUpgradeArtifacts: $autoUpgradeArtifacts')
           ..write(')'))
         .toString();
   }
@@ -977,6 +1057,8 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     reforgeStones,
     autoSalvageRarity,
     tutorialCompleted,
+    specialtyBuyMode,
+    autoUpgradeArtifacts,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1004,7 +1086,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
           other.bossSeals == this.bossSeals &&
           other.reforgeStones == this.reforgeStones &&
           other.autoSalvageRarity == this.autoSalvageRarity &&
-          other.tutorialCompleted == this.tutorialCompleted);
+          other.tutorialCompleted == this.tutorialCompleted &&
+          other.specialtyBuyMode == this.specialtyBuyMode &&
+          other.autoUpgradeArtifacts == this.autoUpgradeArtifacts);
 }
 
 class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
@@ -1031,6 +1115,8 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
   final Value<int> reforgeStones;
   final Value<int> autoSalvageRarity;
   final Value<bool> tutorialCompleted;
+  final Value<String> specialtyBuyMode;
+  final Value<bool> autoUpgradeArtifacts;
   const PlayerProfilesCompanion({
     this.id = const Value.absent(),
     this.currentFloor = const Value.absent(),
@@ -1055,6 +1141,8 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     this.reforgeStones = const Value.absent(),
     this.autoSalvageRarity = const Value.absent(),
     this.tutorialCompleted = const Value.absent(),
+    this.specialtyBuyMode = const Value.absent(),
+    this.autoUpgradeArtifacts = const Value.absent(),
   });
   PlayerProfilesCompanion.insert({
     this.id = const Value.absent(),
@@ -1080,6 +1168,8 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     this.reforgeStones = const Value.absent(),
     this.autoSalvageRarity = const Value.absent(),
     this.tutorialCompleted = const Value.absent(),
+    this.specialtyBuyMode = const Value.absent(),
+    this.autoUpgradeArtifacts = const Value.absent(),
   }) : lastEpochMs = Value(lastEpochMs);
   static Insertable<PlayerProfile> custom({
     Expression<int>? id,
@@ -1105,6 +1195,8 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     Expression<int>? reforgeStones,
     Expression<int>? autoSalvageRarity,
     Expression<bool>? tutorialCompleted,
+    Expression<String>? specialtyBuyMode,
+    Expression<bool>? autoUpgradeArtifacts,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1130,6 +1222,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
       if (reforgeStones != null) 'reforge_stones': reforgeStones,
       if (autoSalvageRarity != null) 'auto_salvage_rarity': autoSalvageRarity,
       if (tutorialCompleted != null) 'tutorial_completed': tutorialCompleted,
+      if (specialtyBuyMode != null) 'specialty_buy_mode': specialtyBuyMode,
+      if (autoUpgradeArtifacts != null)
+        'auto_upgrade_artifacts': autoUpgradeArtifacts,
     });
   }
 
@@ -1157,6 +1252,8 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     Value<int>? reforgeStones,
     Value<int>? autoSalvageRarity,
     Value<bool>? tutorialCompleted,
+    Value<String>? specialtyBuyMode,
+    Value<bool>? autoUpgradeArtifacts,
   }) {
     return PlayerProfilesCompanion(
       id: id ?? this.id,
@@ -1182,6 +1279,8 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
       reforgeStones: reforgeStones ?? this.reforgeStones,
       autoSalvageRarity: autoSalvageRarity ?? this.autoSalvageRarity,
       tutorialCompleted: tutorialCompleted ?? this.tutorialCompleted,
+      specialtyBuyMode: specialtyBuyMode ?? this.specialtyBuyMode,
+      autoUpgradeArtifacts: autoUpgradeArtifacts ?? this.autoUpgradeArtifacts,
     );
   }
 
@@ -1257,6 +1356,14 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     if (tutorialCompleted.present) {
       map['tutorial_completed'] = Variable<bool>(tutorialCompleted.value);
     }
+    if (specialtyBuyMode.present) {
+      map['specialty_buy_mode'] = Variable<String>(specialtyBuyMode.value);
+    }
+    if (autoUpgradeArtifacts.present) {
+      map['auto_upgrade_artifacts'] = Variable<bool>(
+        autoUpgradeArtifacts.value,
+      );
+    }
     return map;
   }
 
@@ -1285,7 +1392,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
           ..write('bossSeals: $bossSeals, ')
           ..write('reforgeStones: $reforgeStones, ')
           ..write('autoSalvageRarity: $autoSalvageRarity, ')
-          ..write('tutorialCompleted: $tutorialCompleted')
+          ..write('tutorialCompleted: $tutorialCompleted, ')
+          ..write('specialtyBuyMode: $specialtyBuyMode, ')
+          ..write('autoUpgradeArtifacts: $autoUpgradeArtifacts')
           ..write(')'))
         .toString();
   }
@@ -3835,6 +3944,8 @@ typedef $$PlayerProfilesTableCreateCompanionBuilder =
       Value<int> reforgeStones,
       Value<int> autoSalvageRarity,
       Value<bool> tutorialCompleted,
+      Value<String> specialtyBuyMode,
+      Value<bool> autoUpgradeArtifacts,
     });
 typedef $$PlayerProfilesTableUpdateCompanionBuilder =
     PlayerProfilesCompanion Function({
@@ -3861,6 +3972,8 @@ typedef $$PlayerProfilesTableUpdateCompanionBuilder =
       Value<int> reforgeStones,
       Value<int> autoSalvageRarity,
       Value<bool> tutorialCompleted,
+      Value<String> specialtyBuyMode,
+      Value<bool> autoUpgradeArtifacts,
     });
 
 class $$PlayerProfilesTableFilterComposer
@@ -3984,6 +4097,16 @@ class $$PlayerProfilesTableFilterComposer
 
   ColumnFilters<bool> get tutorialCompleted => $composableBuilder(
     column: $table.tutorialCompleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get specialtyBuyMode => $composableBuilder(
+    column: $table.specialtyBuyMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get autoUpgradeArtifacts => $composableBuilder(
+    column: $table.autoUpgradeArtifacts,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4111,6 +4234,16 @@ class $$PlayerProfilesTableOrderingComposer
     column: $table.tutorialCompleted,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get specialtyBuyMode => $composableBuilder(
+    column: $table.specialtyBuyMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get autoUpgradeArtifacts => $composableBuilder(
+    column: $table.autoUpgradeArtifacts,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PlayerProfilesTableAnnotationComposer
@@ -4230,6 +4363,16 @@ class $$PlayerProfilesTableAnnotationComposer
     column: $table.tutorialCompleted,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get specialtyBuyMode => $composableBuilder(
+    column: $table.specialtyBuyMode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get autoUpgradeArtifacts => $composableBuilder(
+    column: $table.autoUpgradeArtifacts,
+    builder: (column) => column,
+  );
 }
 
 class $$PlayerProfilesTableTableManager
@@ -4288,6 +4431,8 @@ class $$PlayerProfilesTableTableManager
                 Value<int> reforgeStones = const Value.absent(),
                 Value<int> autoSalvageRarity = const Value.absent(),
                 Value<bool> tutorialCompleted = const Value.absent(),
+                Value<String> specialtyBuyMode = const Value.absent(),
+                Value<bool> autoUpgradeArtifacts = const Value.absent(),
               }) => PlayerProfilesCompanion(
                 id: id,
                 currentFloor: currentFloor,
@@ -4312,6 +4457,8 @@ class $$PlayerProfilesTableTableManager
                 reforgeStones: reforgeStones,
                 autoSalvageRarity: autoSalvageRarity,
                 tutorialCompleted: tutorialCompleted,
+                specialtyBuyMode: specialtyBuyMode,
+                autoUpgradeArtifacts: autoUpgradeArtifacts,
               ),
           createCompanionCallback:
               ({
@@ -4338,6 +4485,8 @@ class $$PlayerProfilesTableTableManager
                 Value<int> reforgeStones = const Value.absent(),
                 Value<int> autoSalvageRarity = const Value.absent(),
                 Value<bool> tutorialCompleted = const Value.absent(),
+                Value<String> specialtyBuyMode = const Value.absent(),
+                Value<bool> autoUpgradeArtifacts = const Value.absent(),
               }) => PlayerProfilesCompanion.insert(
                 id: id,
                 currentFloor: currentFloor,
@@ -4362,6 +4511,8 @@ class $$PlayerProfilesTableTableManager
                 reforgeStones: reforgeStones,
                 autoSalvageRarity: autoSalvageRarity,
                 tutorialCompleted: tutorialCompleted,
+                specialtyBuyMode: specialtyBuyMode,
+                autoUpgradeArtifacts: autoUpgradeArtifacts,
               ),
           withReferenceMapper: (p0) => p0
               .map(

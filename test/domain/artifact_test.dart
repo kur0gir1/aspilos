@@ -95,37 +95,43 @@ void main() {
       expect(eligibleRaritiesForFloor(500).length, 10);
     });
 
-    test(
-      'ArtifactGenerator rolls valid floor-gated items deterministically',
-      () {
-        final rng = math.Random(42);
-        final f1 = ArtifactGenerator.rollFromFloor(
-          floor: 1,
-          random: rng,
-          id: 'art_f1',
-        );
-        expect(f1.rarity, ArtifactRarity.red);
-        expect(f1.substats.length, 1);
-        expect(f1.uniqueEffect, isNull);
-        expect(f1.slot.mainStatPool, contains(f1.mainStat.type));
+    test('ArtifactGenerator rolls class-locked floor-gated items with distinct substats', () {
+      final rng = math.Random(42);
+      final f1 = ArtifactGenerator.rollFromFloor(
+        floor: 1,
+        setPath: PathId.mage,
+        random: rng,
+        id: 'art_f1',
+      );
+      expect(f1.setPath, PathId.mage);
+      expect(f1.rarity, ArtifactRarity.red);
+      expect(f1.substats.length, 1);
+      expect(f1.substats.first.type, isNot(f1.mainStat.type));
+      expect(f1.uniqueEffect, isNull);
+      expect(f1.slot.mainStatPool, contains(f1.mainStat.type));
 
-        final rolledRarities = <ArtifactRarity>{};
-        for (var i = 0; i < 400; i++) {
-          final item = ArtifactGenerator.rollFromFloor(
-            floor: 500,
-            random: rng,
-            id: 'art_$i',
-          );
-          rolledRarities.add(item.rarity);
-          expect(item.substats.length, item.rarity.substatCount);
-          expect(item.uniqueEffect != null, item.rarity.hasUniqueEffect);
-        }
-        expect(rolledRarities, containsAll(ArtifactRarity.values));
-      },
-    );
+      final rolledRarities = <ArtifactRarity>{};
+      for (var i = 0; i < 400; i++) {
+        final targetPath = PathId.values[i % PathId.values.length];
+        final item = ArtifactGenerator.rollFromFloor(
+          floor: 500,
+          setPath: targetPath,
+          random: rng,
+          id: 'art_$i',
+        );
+        expect(item.setPath, targetPath);
+        rolledRarities.add(item.rarity);
+        expect(item.substats.length, item.rarity.substatCount);
+        final subTypes = item.substats.map((s) => s.type).toSet();
+        expect(subTypes.length, item.substats.length);
+        expect(subTypes, isNot(contains(item.mainStat.type)));
+        expect(item.uniqueEffect != null, item.rarity.hasUniqueEffect);
+      }
+      expect(rolledRarities, containsAll(ArtifactRarity.values));
+    });
   });
 
-  group('ArtifactItem, Sets & Flex Off-Piece', () {
+  group('ArtifactItem & Class-Locked Sets', () {
     test(
       'kSetCatalog covers all 6 Paths and JSON roundtrip preserves fields',
       () {
@@ -167,76 +173,74 @@ void main() {
       },
     );
 
-    test(
-      'computeActiveSetBonuses detects 4pc + 1 flex off-piece and 2pc+2pc',
-      () {
-        final fourPlusFlex = <ArtifactSlot, ArtifactItem?>{
-          ArtifactSlot.weapon: _makeArtifact(
-            id: '1',
-            setPath: PathId.warrior,
-            slot: ArtifactSlot.weapon,
-          ),
-          ArtifactSlot.inkstone: _makeArtifact(
-            id: '2',
-            setPath: PathId.warrior,
-            slot: ArtifactSlot.inkstone,
-          ),
-          ArtifactSlot.seal: _makeArtifact(
-            id: '3',
-            setPath: PathId.warrior,
-            slot: ArtifactSlot.seal,
-          ),
-          ArtifactSlot.scroll: _makeArtifact(
-            id: '4',
-            setPath: PathId.warrior,
-            slot: ArtifactSlot.scroll,
-          ),
-          ArtifactSlot.mantle: _makeArtifact(
-            id: '5',
-            setPath: PathId.rogue,
-            slot: ArtifactSlot.mantle,
-          ),
-        };
+    test('computeActiveSetBonuses enforces active class set and ignores off-class pieces', () {
+      final warriorFourPlusOffClass = <ArtifactSlot, ArtifactItem?>{
+        ArtifactSlot.weapon: _makeArtifact(
+          id: '1',
+          setPath: PathId.warrior,
+          slot: ArtifactSlot.weapon,
+        ),
+        ArtifactSlot.inkstone: _makeArtifact(
+          id: '2',
+          setPath: PathId.warrior,
+          slot: ArtifactSlot.inkstone,
+        ),
+        ArtifactSlot.seal: _makeArtifact(
+          id: '3',
+          setPath: PathId.warrior,
+          slot: ArtifactSlot.seal,
+        ),
+        ArtifactSlot.scroll: _makeArtifact(
+          id: '4',
+          setPath: PathId.warrior,
+          slot: ArtifactSlot.scroll,
+        ),
+        ArtifactSlot.mantle: _makeArtifact(
+          id: '5',
+          setPath: PathId.rogue,
+          slot: ArtifactSlot.mantle,
+        ),
+      };
 
-        final bonuses = computeActiveSetBonuses(fourPlusFlex);
-        expect(bonuses, hasLength(1));
-        expect(bonuses.first.pathId, PathId.warrior);
-        expect(bonuses.first.pieceCount, 4);
-        expect(bonuses.first.hasTwoPiece, isTrue);
-        expect(bonuses.first.hasFourPiece, isTrue);
+      final bonuses = computeActiveSetBonuses(
+        warriorFourPlusOffClass,
+        activePath: PathId.warrior,
+      );
+      expect(bonuses, hasLength(1));
+      expect(bonuses.first.pathId, PathId.warrior);
+      expect(bonuses.first.pieceCount, 4);
+      expect(bonuses.first.hasTwoPiece, isTrue);
+      expect(bonuses.first.hasFourPiece, isTrue);
 
-        final twoPlusTwo = <ArtifactSlot, ArtifactItem?>{
-          ArtifactSlot.weapon: _makeArtifact(
-            id: 'a',
-            setPath: PathId.mage,
-            slot: ArtifactSlot.weapon,
-          ),
-          ArtifactSlot.inkstone: _makeArtifact(
-            id: 'b',
-            setPath: PathId.mage,
-            slot: ArtifactSlot.inkstone,
-          ),
-          ArtifactSlot.seal: _makeArtifact(
-            id: 'c',
-            setPath: PathId.cook,
-            slot: ArtifactSlot.seal,
-          ),
-          ArtifactSlot.scroll: _makeArtifact(
-            id: 'd',
-            setPath: PathId.cook,
-            slot: ArtifactSlot.scroll,
-          ),
-          ArtifactSlot.mantle: _makeArtifact(
-            id: 'e',
-            setPath: PathId.blacksmith,
-            slot: ArtifactSlot.mantle,
-          ),
-        };
-        final split = computeActiveSetBonuses(twoPlusTwo);
-        expect(split, hasLength(2));
-        expect(split.every((b) => b.hasTwoPiece && !b.hasFourPiece), isTrue);
-      },
-    );
+      // Off-class pieces never grant set bonuses to the active class
+      final mixed = <ArtifactSlot, ArtifactItem?>{
+        ArtifactSlot.weapon: _makeArtifact(
+          id: 'a',
+          setPath: PathId.mage,
+          slot: ArtifactSlot.weapon,
+        ),
+        ArtifactSlot.inkstone: _makeArtifact(
+          id: 'b',
+          setPath: PathId.mage,
+          slot: ArtifactSlot.inkstone,
+        ),
+        ArtifactSlot.seal: _makeArtifact(
+          id: 'c',
+          setPath: PathId.cook,
+          slot: ArtifactSlot.seal,
+        ),
+        ArtifactSlot.scroll: _makeArtifact(
+          id: 'd',
+          setPath: PathId.cook,
+          slot: ArtifactSlot.scroll,
+        ),
+      };
+      final mageOnly = computeActiveSetBonuses(mixed, activePath: PathId.mage);
+      expect(mageOnly, hasLength(1));
+      expect(mageOnly.first.pathId, PathId.mage);
+      expect(mageOnly.first.hasTwoPiece, isTrue);
+      expect(mageOnly.first.hasFourPiece, isFalse);
+    });
   });
 
   group('ArtifactEnhancer & Unique Effects', () {
@@ -453,7 +457,7 @@ void main() {
         ),
         ArtifactSlot.mantle: _makeArtifact(
           id: 'eq_m',
-          setPath: PathId.rogue,
+          setPath: PathId.warrior,
           slot: ArtifactSlot.mantle,
           rarity: ArtifactRarity.white,
           mainStat: const ArtifactStatRoll(
@@ -540,5 +544,21 @@ void main() {
         expect(leveled.effectiveDps > baseline.effectiveDps, isTrue);
       },
     );
+
+    test('ClassLevelMatMult scales materialMultiplier from 1.00x at L=1 to 3.97x at L=100', () {
+      expect(classLevelMaterialMultiplier(1), closeTo(1.0, 1e-9));
+      expect(classLevelMaterialMultiplier(100), closeTo(3.97, 1e-9));
+
+      final lv1 = PlayerStatSummary.compute(activePathLevel: 1);
+      final lv100 = PlayerStatSummary.compute(
+        activePathLevel: 100,
+        equippedUltimates: const <PathId>{PathId.blacksmith}, // +35%
+      );
+
+      expect(lv1.classLevelMaterialMult, closeTo(1.0, 1e-9));
+      expect(lv1.materialMultiplier, closeTo(1.0, 1e-9));
+      expect(lv100.classLevelMaterialMult, closeTo(3.97, 1e-9));
+      expect(lv100.materialMultiplier, closeTo(1.35 * 3.97, 1e-9));
+    });
   });
 }

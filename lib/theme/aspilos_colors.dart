@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Measured WCAG 2.1 colour tokens for ÁSPILOS (see docs/PALETTE.md §1.4 & §7).
+import '../domain/path_id.dart';
+
+/// Measured WCAG 2.1 colour tokens for ÁSPILOS (see docs/PALETTE.md §1.4, §1.5 & §7).
 @immutable
 class AspilosColors extends ThemeExtension<AspilosColors> {
   const AspilosColors({
@@ -17,6 +19,8 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     required this.statusWarning,
     this.rarityInk = lightRarityInk,
     this.enemyDeathFlash = const Color(0xFFA61C1C),
+    this.enemyCritFlash = const Color(0xFFB38200),
+    this.pathColors = lightPathColors,
   });
 
   static const List<Color> lightRarityInk = <Color>[
@@ -45,6 +49,24 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     Color(0xFFD4B3FF), // R10 Rainbow
   ];
 
+  static const Map<PathId, Color> lightPathColors = <PathId, Color>{
+    PathId.warrior: Color(0xFFA81D1D), // Crimson Ink
+    PathId.mage: Color(0xFF5E2B97), // Indigo Ink
+    PathId.rogue: Color(0xFF186343), // Jade Ink
+    PathId.scribe: Color(0xFF164E9E), // Cobalt Ink
+    PathId.cook: Color(0xFF805300), // Amber Ink
+    PathId.blacksmith: Color(0xFF9E4108), // Forge Rust
+  };
+
+  static const Map<PathId, Color> darkPathColors = <PathId, Color>{
+    PathId.warrior: Color(0xFFF47171), // Crimson Ink Dark
+    PathId.mage: Color(0xFFC28BFF), // Indigo Ink Dark
+    PathId.rogue: Color(0xFF5CD69D), // Jade Ink Dark
+    PathId.scribe: Color(0xFF6EA8FF), // Cobalt Ink Dark
+    PathId.cook: Color(0xFFF0C04A), // Amber Ink Dark
+    PathId.blacksmith: Color(0xFFF59A52), // Forge Rust Dark
+  };
+
   final Color canvasBg;
   final Color surfaceRecessed;
   final Color inkPrimary;
@@ -58,6 +80,8 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
   final Color statusWarning;
   final List<Color> rarityInk;
   final Color enemyDeathFlash;
+  final Color enemyCritFlash;
+  final Map<PathId, Color> pathColors;
 
   static const light = AspilosColors(
     canvasBg: Color(0xFFF5F4F0),
@@ -73,6 +97,8 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     statusWarning: Color(0xFF7A4F00),
     rarityInk: lightRarityInk,
     enemyDeathFlash: Color(0xFFA61C1C),
+    enemyCritFlash: Color(0xFFB38200),
+    pathColors: lightPathColors,
   );
 
   static const dark = AspilosColors(
@@ -89,7 +115,12 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     statusWarning: Color(0xFFE8B84B),
     rarityInk: darkRarityInk,
     enemyDeathFlash: Color(0xFFF26D6D),
+    enemyCritFlash: Color(0xFFF5D042),
+    pathColors: darkPathColors,
   );
+
+  /// Returns the measured class accent ink colour for [pathId].
+  Color pathColorFor(PathId pathId) => pathColors[pathId] ?? inkPrimary;
 
   /// Returns the measured rarity ink colour for [tierIndex] clamped to `0..9`.
   Color rarityInkAt(int tierIndex) {
@@ -150,6 +181,8 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     Color? statusWarning,
     List<Color>? rarityInk,
     Color? enemyDeathFlash,
+    Color? enemyCritFlash,
+    Map<PathId, Color>? pathColors,
   }) {
     return AspilosColors(
       canvasBg: canvasBg ?? this.canvasBg,
@@ -165,6 +198,8 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
       statusWarning: statusWarning ?? this.statusWarning,
       rarityInk: rarityInk ?? this.rarityInk,
       enemyDeathFlash: enemyDeathFlash ?? this.enemyDeathFlash,
+      enemyCritFlash: enemyCritFlash ?? this.enemyCritFlash,
+      pathColors: pathColors ?? this.pathColors,
     );
   }
 
@@ -188,6 +223,11 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
           Color.lerp(rarityInkAt(i), other.rarityInkAt(i), t)!,
       ],
       enemyDeathFlash: Color.lerp(enemyDeathFlash, other.enemyDeathFlash, t)!,
+      enemyCritFlash: Color.lerp(enemyCritFlash, other.enemyCritFlash, t)!,
+      pathColors: <PathId, Color>{
+        for (final path in PathId.values)
+          path: Color.lerp(pathColorFor(path), other.pathColorFor(path), t)!,
+      },
     );
   }
 }

@@ -450,6 +450,7 @@ class CombatEngine {
             (nextTick * 0xC2B2AE35);
         final rolled = ArtifactGenerator.rollFromFloor(
           floor: killedFloor,
+          setPath: activePath,
           random: math.Random(seed),
           id: 'art_${epochMs}_$seq',
         );
@@ -555,6 +556,7 @@ class CombatEngine {
         }
       }
 
+      final gainedDust = updatedDust > state.inkDust;
       nextState = nextState.copyWith(
         currentFloor: currentFloor,
         highestFloor: highestFloor,
@@ -570,6 +572,9 @@ class CombatEngine {
         enemyDeathProgress: 0.01,
         combatLog: List<CombatLogEntry>.unmodifiable(log),
       );
+      if (gainedDust && nextState.autoUpgradeArtifacts) {
+        nextState = _applyAutoUpgrade(nextState);
+      }
       nextState = spawnEnemyForFloor(
         nextState,
         resetFloorTimers: resetFloorTimers,
@@ -671,12 +676,15 @@ class CombatEngine {
     );
   }
 
-  /// Equips an artifact from the bag into its slot (swapping any displaced piece back to bag).
+  /// Equips a class-matching artifact from the bag into its slot on the active Path
+  /// (swapping any displaced piece back to bag). Off-class items are rejected.
   static CombatState equipArtifact(CombatState state, String artifactId) {
     final bagIdx = state.artifactBag.indexWhere((a) => a.id == artifactId);
     if (bagIdx < 0) return state;
 
     final item = state.artifactBag[bagIdx];
+    if (item.setPath != state.activePath) return state;
+
     final nextBag = List<ArtifactItem>.of(state.artifactBag)..removeAt(bagIdx);
     final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(
       state.equippedArtifacts,
@@ -688,15 +696,18 @@ class CombatEngine {
     }
     nextEquipped[item.slot] = item.copyWith(equippedSlot: item.slot);
 
-    return state.copyWith(
-      equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
+    final updated = state.copyWith(
+      equippedArtifactsByPath: _withPathLoadout(
+        state,
+        state.activePath,
         nextEquipped,
       ),
       artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
     );
+    return _applyAutoUpgrade(updated);
   }
 
-  /// Unequips an artifact from [slot] into the bag when space remains.
+  /// Unequips an artifact from [slot] on the active Path into the bag when space remains.
   static CombatState unequipArtifact(CombatState state, ArtifactSlot slot) {
     final item = state.equippedArtifacts[slot];
     if (item == null || state.artifactBag.length >= kMaxArtifactBagCapacity) {
@@ -711,30 +722,76 @@ class CombatEngine {
       ..add(item.copyWith(clearEquippedSlot: true));
 
     return state.copyWith(
-      equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
+      equippedArtifactsByPath: _withPathLoadout(
+        state,
+        state.activePath,
         nextEquipped,
       ),
       artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
     );
   }
 
+  /// Equips the highest-[ArtifactItem.powerScore] item for each slot among the
+  /// active class's bagged and currently equipped artifacts.
+  static CombatState equipBestArtifacts(CombatState state) {
+    final active = state.activePath;
+    final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(
+      state.equippedArtifacts,
+    );
+    final nextBag = List<ArtifactItem>.of(state.artifactBag);
+    var changed = false;
+
+    for (final slot in ArtifactSlot.values) {
+      final current = nextEquipped[slot];
+      var bestBagIndex = -1;
+      var bestScore = current?.powerScore ?? double.negativeInfinity;
+
+      for (var i = 0; i < nextBag.length; i++) {
+        final candidate = nextBag[i];
+        if (candidate.setPath != active || candidate.slot != slot) continue;
+        if (candidate.powerScore > bestScore) {
+          bestScore = candidate.powerScore;
+          bestBagIndex = i;
+        }
+      }
+
+      if (bestBagIndex >= 0) {
+        final chosen = nextBag.removeAt(bestBagIndex);
+        if (current != null) {
+          nextBag.add(current.copyWith(clearEquippedSlot: true));
+        }
+        nextEquipped[slot] = chosen.copyWith(equippedSlot: slot);
+        changed = true;
+      }
+    }
+
+    if (!changed) return state;
+    final updated = state.copyWith(
+      equippedArtifactsByPath: _withPathLoadout(state, active, nextEquipped),
+      artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
+    );
+    return _applyAutoUpgrade(updated);
+  }
+
   /// Enhances an equipped or bagged artifact by `+1` (up to `+20`) using Ink Dust.
   static CombatState enhanceArtifact(CombatState state, String artifactId) {
-    for (final slot in ArtifactSlot.values) {
-      final item = state.equippedArtifacts[slot];
-      if (item != null && item.id == artifactId) {
-        final cost = ArtifactEnhancer.enhanceCost(item);
-        if (cost.isZero || state.inkDust < cost) return state;
-        final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(
-          state.equippedArtifacts,
-        );
-        nextEquipped[slot] = ArtifactEnhancer.enhance(item);
-        return state.copyWith(
-          inkDust: state.inkDust - cost,
-          equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
-            nextEquipped,
-          ),
-        );
+    for (final entry in state.equippedArtifactsByPath.entries) {
+      for (final slot in ArtifactSlot.values) {
+        final item = entry.value[slot];
+        if (item != null && item.id == artifactId) {
+          final cost = ArtifactEnhancer.enhanceCost(item);
+          if (cost.isZero || state.inkDust < cost) return state;
+          final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(entry.value);
+          nextEquipped[slot] = ArtifactEnhancer.enhance(item);
+          return state.copyWith(
+            inkDust: state.inkDust - cost,
+            equippedArtifactsByPath: _withPathLoadout(
+              state,
+              entry.key,
+              nextEquipped,
+            ),
+          );
+        }
       }
     }
 
@@ -764,20 +821,22 @@ class CombatEngine {
           state.tickCount ^ artifactId.hashCode ^ state.reforgeStones,
         );
 
-    for (final slot in ArtifactSlot.values) {
-      final item = state.equippedArtifacts[slot];
-      if (item != null && item.id == artifactId) {
-        if (item.isLocked || !item.rarity.hasUniqueEffect) return state;
-        final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(
-          state.equippedArtifacts,
-        );
-        nextEquipped[slot] = ArtifactEnhancer.reforge(item, rng);
-        return state.copyWith(
-          reforgeStones: state.reforgeStones - 1,
-          equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
-            nextEquipped,
-          ),
-        );
+    for (final entry in state.equippedArtifactsByPath.entries) {
+      for (final slot in ArtifactSlot.values) {
+        final item = entry.value[slot];
+        if (item != null && item.id == artifactId) {
+          if (item.isLocked || !item.rarity.hasUniqueEffect) return state;
+          final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(entry.value);
+          nextEquipped[slot] = ArtifactEnhancer.reforge(item, rng);
+          return state.copyWith(
+            reforgeStones: state.reforgeStones - 1,
+            equippedArtifactsByPath: _withPathLoadout(
+              state,
+              entry.key,
+              nextEquipped,
+            ),
+          );
+        }
       }
     }
 
@@ -795,18 +854,20 @@ class CombatEngine {
 
   /// Toggles lock protection on an equipped or bagged artifact.
   static CombatState toggleArtifactLock(CombatState state, String artifactId) {
-    for (final slot in ArtifactSlot.values) {
-      final item = state.equippedArtifacts[slot];
-      if (item != null && item.id == artifactId) {
-        final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(
-          state.equippedArtifacts,
-        );
-        nextEquipped[slot] = item.copyWith(isLocked: !item.isLocked);
-        return state.copyWith(
-          equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
-            nextEquipped,
-          ),
-        );
+    for (final entry in state.equippedArtifactsByPath.entries) {
+      for (final slot in ArtifactSlot.values) {
+        final item = entry.value[slot];
+        if (item != null && item.id == artifactId) {
+          final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(entry.value);
+          nextEquipped[slot] = item.copyWith(isLocked: !item.isLocked);
+          return state.copyWith(
+            equippedArtifactsByPath: _withPathLoadout(
+              state,
+              entry.key,
+              nextEquipped,
+            ),
+          );
+        }
       }
     }
 
@@ -833,15 +894,17 @@ class CombatEngine {
       yieldMultiplier: state.statSummary.salvageYieldMultiplier,
     );
     final nextBag = List<ArtifactItem>.of(state.artifactBag)..removeAt(bagIdx);
-    return state.copyWith(
+    final updated = state.copyWith(
       inkDust: state.inkDust + reward.dust,
       reforgeStones: state.reforgeStones + reward.reforgeStones,
       artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
     );
+    return _applyAutoUpgrade(updated);
   }
 
-  /// Salvages every unlocked artifact currently in the bag.
+  /// Salvages every unlocked, unequipped artifact in the bag belonging to the active class.
   static CombatState salvageAllUnlocked(CombatState state) {
+    final active = state.activePath;
     final yieldMult = state.statSummary.salvageYieldMultiplier;
     var dust = state.inkDust;
     var stones = state.reforgeStones;
@@ -849,7 +912,7 @@ class CombatEngine {
     var salvagedAny = false;
 
     for (final item in state.artifactBag) {
-      if (item.isLocked) {
+      if (item.setPath != active || item.isLocked) {
         kept.add(item);
       } else {
         salvagedAny = true;
@@ -863,11 +926,12 @@ class CombatEngine {
     }
     if (!salvagedAny) return state;
 
-    return state.copyWith(
+    final updated = state.copyWith(
       inkDust: dust,
       reforgeStones: stones,
       artifactBag: List<ArtifactItem>.unmodifiable(kept),
     );
+    return _applyAutoUpgrade(updated);
   }
 
   /// Sets the Auto-Salvage threshold (`-1` off, or `0..9` rarity tier index).
@@ -875,6 +939,19 @@ class CombatEngine {
     final normalized = tierIndex < 0 ? -1 : tierIndex.clamp(0, 9);
     if (state.autoSalvageRarity == normalized) return state;
     return state.copyWith(autoSalvageRarity: normalized);
+  }
+
+  /// Toggles automatic Ink Dust enhancement of the active class's equipped artifacts.
+  static CombatState setAutoUpgradeArtifacts(CombatState state, bool enabled) {
+    if (state.autoUpgradeArtifacts == enabled) return state;
+    final updated = state.copyWith(autoUpgradeArtifacts: enabled);
+    return enabled ? _applyAutoUpgrade(updated) : updated;
+  }
+
+  /// Sets the persisted Specialty Stat buy mode (`1x`, `10x`, or `Max`).
+  static CombatState setSpecialtyBuyMode(CombatState state, StatBuyMode mode) {
+    if (state.specialtyBuyMode == mode) return state;
+    return state.copyWith(specialtyBuyMode: mode);
   }
 
   /// Grants a starter Red weapon for the active Path during onboarding (idempotent).
@@ -1001,6 +1078,64 @@ class CombatEngine {
     ];
     return state.copyWith(
       strokes: List<StrokeLayerState>.unmodifiable(normalized),
+    );
+  }
+
+  static Map<PathId, Map<ArtifactSlot, ArtifactItem?>> _withPathLoadout(
+    CombatState state,
+    PathId pathId,
+    Map<ArtifactSlot, ArtifactItem?> loadout,
+  ) {
+    final next = Map<PathId, Map<ArtifactSlot, ArtifactItem?>>.of(
+      state.equippedArtifactsByPath,
+    );
+    next[pathId] = Map<ArtifactSlot, ArtifactItem?>.unmodifiable(loadout);
+    return Map<PathId, Map<ArtifactSlot, ArtifactItem?>>.unmodifiable(next);
+  }
+
+  static CombatState _applyAutoUpgrade(CombatState state) {
+    if (!state.autoUpgradeArtifacts || state.inkDust.isZero) return state;
+
+    final nextEquipped = Map<ArtifactSlot, ArtifactItem?>.of(
+      state.equippedArtifacts,
+    );
+    var dust = state.inkDust;
+    var upgradedAny = false;
+    const maxSteps = 100; // 5 slots * 20 levels
+
+    for (var step = 0; step < maxSteps; step++) {
+      ArtifactSlot? bestSlot;
+      ArtifactItem? bestItem;
+      BigNum? bestCost;
+
+      for (final slot in ArtifactSlot.values) {
+        final item = nextEquipped[slot];
+        if (item == null || item.enhanceLevel >= kMaxArtifactEnhanceLevel) {
+          continue;
+        }
+        final cost = ArtifactEnhancer.enhanceCost(item);
+        if (cost.isZero || dust < cost) continue;
+        if (bestItem == null || item.enhanceLevel < bestItem.enhanceLevel) {
+          bestSlot = slot;
+          bestItem = item;
+          bestCost = cost;
+        }
+      }
+
+      if (bestSlot == null || bestItem == null || bestCost == null) break;
+      dust = dust - bestCost;
+      nextEquipped[bestSlot] = ArtifactEnhancer.enhance(bestItem);
+      upgradedAny = true;
+    }
+
+    if (!upgradedAny) return state;
+    return state.copyWith(
+      inkDust: dust,
+      equippedArtifactsByPath: _withPathLoadout(
+        state,
+        state.activePath,
+        nextEquipped,
+      ),
     );
   }
 

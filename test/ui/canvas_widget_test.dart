@@ -174,6 +174,39 @@ void main() {
           ],
         );
         expect(base.shouldRepaint(damagesChanged), isTrue);
+
+        final critFlashColorChanged = StickmanPainter(
+          colors: AspilosColors.light.copyWith(
+            enemyCritFlash: const Color(0xFFCC9900),
+          ),
+          activePathLevel: 10,
+          isBossEncounter: false,
+          enemyHpFraction: 0.75,
+          attackPhase: 0.25,
+          tickCount: 5,
+          disableAnimations: false,
+          critFlashActive: false,
+          visibleMasteredStrokes: const <PathId>[PathId.warrior, PathId.mage],
+        );
+        expect(base.shouldRepaint(critFlashColorChanged), isTrue);
+
+        final pathColorChanged = StickmanPainter(
+          colors: AspilosColors.light.copyWith(
+            pathColors: <PathId, Color>{
+              ...AspilosColors.light.pathColors,
+              PathId.warrior: const Color(0xFF990000),
+            },
+          ),
+          activePathLevel: 10,
+          isBossEncounter: false,
+          enemyHpFraction: 0.75,
+          attackPhase: 0.25,
+          tickCount: 5,
+          disableAnimations: false,
+          critFlashActive: false,
+          visibleMasteredStrokes: const <PathId>[PathId.warrior, PathId.mage],
+        );
+        expect(base.shouldRepaint(pathColorChanged), isTrue);
       },
     );
 
@@ -486,6 +519,41 @@ void main() {
 
         expect(find.byType(CustomPaint), findsWidgets);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'renders all 6 PathIds with critFlashActive true/false in light & dark and disableAnimations true',
+      (WidgetTester tester) async {
+        for (final brightness in Brightness.values) {
+          final colors = brightness == Brightness.dark
+              ? AspilosColors.dark
+              : AspilosColors.light;
+          for (final pathId in PathId.values) {
+            for (final critActive in const <bool>[false, true]) {
+              for (final disableAnim in const <bool>[false, true]) {
+                await pumpCanvas(
+                  tester,
+                  brightness: brightness,
+                  painter: StickmanPainter(
+                    colors: colors,
+                    activePathLevel: 50,
+                    isBossEncounter: critActive && pathId.index.isEven,
+                    enemyHpFraction: 0.5,
+                    attackPhase: 0.65,
+                    tickCount: 33,
+                    disableAnimations: disableAnim,
+                    critFlashActive: critActive,
+                    visibleMasteredStrokes: <PathId>[pathId],
+                    activePath: pathId,
+                  ),
+                );
+                expect(find.byType(CustomPaint), findsWidgets);
+                expect(tester.takeException(), isNull);
+              }
+            }
+          }
+        }
       },
     );
   });

@@ -1,4 +1,5 @@
 import 'package:aspilos/domain/bignum.dart';
+import 'package:aspilos/domain/currencies.dart';
 import 'package:aspilos/domain/formulas.dart';
 import 'package:aspilos/domain/offline_projection.dart';
 import 'package:aspilos/domain/path_id.dart';
@@ -166,5 +167,50 @@ void main() {
         expect(result.newlyMastered, isTrue);
       },
     );
+
+    test('scales offline material drops with ClassLevelMatMult from PlayerStatSummary', () {
+      final multLv1 = PlayerStatSummary.compute(activePathLevel: 1)
+          .materialMultiplier;
+      final multLv100 = PlayerStatSummary.compute(activePathLevel: 100)
+          .materialMultiplier;
+
+      final resLv1 = OfflineProjectionService.project(
+        OfflineProjectionInput(
+          lastEpochMs: baseEpoch,
+          nowEpochMs: baseEpoch + 3600 * 1000,
+          currentFloor: 30,
+          highestFloor: 30,
+          floorKills: 0,
+          autoAdvance: false,
+          dpsCached: BigNum.fromInt(100000),
+          activePathLevel: 1,
+          activePathExp: BigNum.zero,
+          activePathMastered: false,
+          equippedUltimates: const <PathId>{},
+          materialMultiplier: multLv1,
+        ),
+      );
+      final resLv100 = OfflineProjectionService.project(
+        OfflineProjectionInput(
+          lastEpochMs: baseEpoch,
+          nowEpochMs: baseEpoch + 3600 * 1000,
+          currentFloor: 30,
+          highestFloor: 30,
+          floorKills: 0,
+          autoAdvance: false,
+          dpsCached: BigNum.fromInt(100000),
+          activePathLevel: 100,
+          activePathExp: BigNum.zero,
+          activePathMastered: true,
+          equippedUltimates: const <PathId>{},
+          materialMultiplier: multLv100,
+        ),
+      );
+
+      expect(
+        resLv100.gainedMaterial.toDouble() / resLv1.gainedMaterial.toDouble(),
+        closeTo(3.97, 0.02),
+      );
+    });
   });
 }

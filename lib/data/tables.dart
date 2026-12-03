@@ -32,6 +32,11 @@ class PlayerProfiles extends Table {
   BoolColumn get tutorialCompleted =>
       boolean().withDefault(const Constant(false))();
 
+  // v3.0 persisted control state columns
+  TextColumn get specialtyBuyMode => text().withDefault(const Constant('x1'))();
+  BoolColumn get autoUpgradeArtifacts =>
+      boolean().withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {id};
 }

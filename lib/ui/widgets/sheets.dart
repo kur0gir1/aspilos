@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/ota_update_service.dart';
 import '../../data/save_portability_service.dart';
 import '../../data/update_service.dart';
 import '../../domain/bignum.dart';
@@ -515,6 +516,11 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
   bool _statusIsError = false;
   bool _checkingUpdates = false;
   UpdateCheckResult? _updateResult;
+  OtaUpdateResult? _otaResult;
+  bool _downloadingApk = false;
+  double? _downloadProgress;
+  int _lastProgressPercent = -1;
+  ApkUpdateResult? _apkInstallResult;
 
   Future<void> _exportSave() async {
     final db = ref.read(appDatabaseProvider);
@@ -653,14 +659,54 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
     setState(() {
       _checkingUpdates = true;
       _statusMessage = null;
+      _apkInstallResult = null;
+      _downloadProgress = null;
     });
-    final result = await ref
+    final otaFuture = ref
+        .read(otaUpdateServiceProvider)
+        .checkAndDownloadPatch();
+    final apkFuture = ref
         .read(updateServiceProvider)
         .checkForUpdates(force: true);
+    final otaResult = await otaFuture;
+    final apkResult = await apkFuture;
     if (!mounted) return;
     setState(() {
       _checkingUpdates = false;
-      _updateResult = result;
+      _otaResult = otaResult;
+      _updateResult = apkResult;
+    });
+  }
+
+  Future<void> _downloadAndInstallApk(ReleaseInfo release) async {
+    setState(() {
+      _downloadingApk = true;
+      _downloadProgress = 0.0;
+      _lastProgressPercent = 0;
+      _apkInstallResult = null;
+    });
+    final result = await ref
+        .read(updateServiceProvider)
+        .downloadAndInstallApk(
+          release,
+          onProgress: (received, total) {
+            if (!mounted) return;
+            if (total != null && total > 0) {
+              final ratio = (received / total).clamp(0.0, 1.0);
+              final pct = (ratio * 100).round();
+              if (pct != _lastProgressPercent) {
+                _lastProgressPercent = pct;
+                setState(() => _downloadProgress = ratio);
+              }
+            } else if (_downloadProgress != null) {
+              setState(() => _downloadProgress = null);
+            }
+          },
+        );
+    if (!mounted) return;
+    setState(() {
+      _downloadingApk = false;
+      _apkInstallResult = result;
     });
   }
 
@@ -790,7 +836,7 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
             ],
             Divider(height: 24, color: colors.dividerSubtle),
             Text(
-              'RELEASES (GITHUB: kur0gir1/aspilos)',
+              'UPDATES (SHOREBIRD OTA + GITHUB RELEASES)',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -805,14 +851,79 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
                 side: BorderSide(color: colors.inkPrimary, width: 1.5),
                 shape: const RoundedRectangleBorder(),
               ),
-              onPressed: _checkingUpdates ? null : _checkUpdates,
+              onPressed: (_checkingUpdates || _downloadingApk)
+                  ? null
+                  : _checkUpdates,
               child: Text(
                 _checkingUpdates ? 'CHECKING...' : 'CHECK FOR UPDATES',
               ),
             ),
+            if (_otaResult != null) ...[
+              const SizedBox(height: 8),
+              _OtaResultBanner(result: _otaResult!),
+            ],
             if (_updateResult != null) ...[
               const SizedBox(height: 8),
               _UpdateResultBanner(result: _updateResult!),
+              if (_updateResult!.updateAvailable &&
+                  _updateResult!.latestRelease?.apkDownloadUrl != null) ...[
+                const SizedBox(height: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    backgroundColor: colors.inkPrimary,
+                    foregroundColor: colors.onInkPrimary,
+                    shape: const RoundedRectangleBorder(),
+                  ),
+                  onPressed: _downloadingApk
+                      ? null
+                      : () => _downloadAndInstallApk(
+                          _updateResult!.latestRelease!,
+                        ),
+                  child: Text(
+                    _downloadingApk
+                        ? 'DOWNLOADING APK...'
+                        : 'DOWNLOAD & INSTALL',
+                  ),
+                ),
+              ],
+              if (_downloadingApk) ...[
+                const SizedBox(height: 8),
+                Semantics(
+                  label: _downloadProgress != null
+                      ? 'Downloading APK update, ${(_downloadProgress! * 100).round()} percent'
+                      : 'Downloading APK update',
+                  child: LinearProgressIndicator(
+                    value: _downloadProgress,
+                    minHeight: 8,
+                    backgroundColor: colors.surfaceRecessed,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      colors.inkPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _downloadProgress != null
+                      ? 'Downloading & verifying APK... ${(_downloadProgress! * 100).round()}%'
+                      : 'Downloading & verifying APK...',
+                  style: TextStyle(fontSize: 12, color: colors.inkBody),
+                ),
+              ],
+              if (_apkInstallResult != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _apkInstallResult!.message,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color:
+                        _apkInstallResult!.status ==
+                            ApkInstallStatus.launchedInstaller
+                        ? colors.statusSuccess
+                        : colors.statusWarning,
+                  ),
+                ),
+              ],
             ],
             if (kAspilosDev) ...[
               Divider(height: 24, color: colors.dividerSubtle),
@@ -898,5 +1009,49 @@ class _UpdateResultBanner extends StatelessWidget {
       '[UP TO DATE] Running latest version v${result.currentVersion}.',
       style: TextStyle(fontSize: 12, color: colors.statusSuccess),
     );
+  }
+}
+
+class _OtaResultBanner extends StatelessWidget {
+  const _OtaResultBanner({required this.result});
+
+  final OtaUpdateResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AspilosColors>()!;
+    switch (result.status) {
+      case OtaUpdateStatus.patchReady:
+        return Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: colors.surfaceRecessed,
+            border: Border.all(color: colors.statusSuccess, width: 1.5),
+          ),
+          child: Text(
+            '[PATCH READY] RESTART TO APPLY PATCH\n${result.message}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: colors.statusSuccess,
+            ),
+          ),
+        );
+      case OtaUpdateStatus.upToDate:
+        return Text(
+          '[OTA UP TO DATE] ${result.message}',
+          style: TextStyle(fontSize: 12, color: colors.statusSuccess),
+        );
+      case OtaUpdateStatus.unavailable:
+        return Text(
+          '[OTA] ${result.message}',
+          style: TextStyle(fontSize: 12, color: colors.inkMuted),
+        );
+      case OtaUpdateStatus.error:
+        return Text(
+          '[!] ${result.message}',
+          style: TextStyle(fontSize: 12, color: colors.statusWarning),
+        );
+    }
   }
 }

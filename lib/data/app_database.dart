@@ -37,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -58,10 +58,37 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(artifactItems);
         await m.createTable(baseStatUpgrades);
         await m.createTable(bossShrineUpgrades);
+      }
+      if (from < 3) {
+        await m.addColumn(playerProfiles, playerProfiles.specialtyBuyMode);
+        await m.addColumn(playerProfiles, playerProfiles.autoUpgradeArtifacts);
+        await _normalizeEquippedArtifacts();
+      }
+      if (from < 2) {
         await seedInitialData();
       }
     },
   );
+
+  /// Unequips any duplicate or mismatched `(setPathId, equippedSlotId)` rows
+  /// into the bag so each class has at most one equipped artifact per slot.
+  Future<void> _normalizeEquippedArtifacts() async {
+    final equipped =
+        await (select(artifactItems)
+              ..where((t) => t.equippedSlotId.isNotNull())
+              ..orderBy([(t) => OrderingTerm.asc(t.id)]))
+            .get();
+    final seen = <String>{};
+    for (final row in equipped) {
+      final slot = row.equippedSlotId!;
+      final key = '${row.setPathId}:$slot';
+      if (slot != row.slotId || !seen.add(key)) {
+        await (update(artifactItems)..where((t) => t.id.equals(row.id))).write(
+          const ArtifactItemsCompanion(equippedSlotId: Value(null)),
+        );
+      }
+    }
+  }
 
   /// Idempotently seeds the default profile, 6 Paths, 6 Materials, 5 Sockets,
   /// 6 Signature Brush stroke layers, 5 Base Stat upgrades, and 5 Boss Shrines.

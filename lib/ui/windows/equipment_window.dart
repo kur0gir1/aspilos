@@ -7,27 +7,42 @@ import '../../theme/aspilos_colors.dart';
 import '../widgets/brush_frame.dart';
 import '../widgets/brush_icons.dart';
 
-/// Window 2: 5-Piece Class Equipment, 2pc/4pc Set Bonuses, Auto-Salvage & 100-Slot Bag.
+/// Maps each of the 5 [ArtifactSlot] values to its dedicated sumi-e piece icon.
+BrushIconType brushIconForArtifactSlot(ArtifactSlot slot) {
+  switch (slot) {
+    case ArtifactSlot.weapon:
+      return BrushIconType.sword;
+    case ArtifactSlot.inkstone:
+      return BrushIconType.inkstone;
+    case ArtifactSlot.seal:
+      return BrushIconType.seal;
+    case ArtifactSlot.scroll:
+      return BrushIconType.scroll;
+    case ArtifactSlot.mantle:
+      return BrushIconType.mantle;
+  }
+}
+
+bool _isHighContrastCard(int? tierIdx) =>
+    tierIdx == ArtifactRarity.white.tierIndex ||
+    tierIdx == ArtifactRarity.black.tierIndex;
+
+String _formatArtifactRoll(ArtifactStatRoll roll, {double? overrideValue}) {
+  final v = overrideValue ?? roll.value;
+  final valStr = roll.type.isPercent
+      ? '+${v.toStringAsFixed(1)}%'
+      : '+${v.toStringAsFixed(1)}';
+  return '${roll.type.displayName} $valStr';
+}
+
+/// Window 2: Class-Scoped 5-Piece Equipment, Automation, Set Bonuses & Bag.
 class EquipmentWindow extends ConsumerWidget {
   const EquipmentWindow({super.key});
 
-  String _formatRoll(ArtifactStatRoll roll, {double? overrideValue}) {
-    final v = overrideValue ?? roll.value;
-    final valStr = roll.type.isPercent
-        ? '+${v.toStringAsFixed(1)}%'
-        : '+${v.toStringAsFixed(1)}';
-    return '${roll.type.displayName} $valStr';
-  }
-
-  Future<void> _showItemDialog(
-    BuildContext context,
-    WidgetRef ref,
-    String itemId,
-  ) {
+  Future<void> _showItemDialog(BuildContext context, String itemId) {
     return showDialog<void>(
       context: context,
-      builder: (dialogContext) =>
-          _ArtifactDetailDialog(itemId: itemId, formatRoll: _formatRoll),
+      builder: (_) => _ArtifactDetailDialog(itemId: itemId),
     );
   }
 
@@ -37,7 +52,9 @@ class EquipmentWindow extends ConsumerWidget {
     final combat = ref.watch(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
     final summary = combat.statSummary;
-    final sortedBag = List<ArtifactItem>.of(combat.artifactBag)
+    final activeClassName = combat.activePath.displayName;
+    final classAccent = colors.pathColorFor(combat.activePath);
+    final sortedBag = List<ArtifactItem>.of(combat.activeClassBag)
       ..sort((a, b) => b.powerScore.compareTo(a.powerScore));
 
     return SingleChildScrollView(
@@ -45,16 +62,49 @@ class EquipmentWindow extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Equipped 5-Piece Loadout
+          // 1. Class-Scoped Loadout Header
           Text(
-            'EQUIPPED ARTIFACTS (5 SLOTS + FLEX OFF-PIECE)',
+            '${activeClassName.toUpperCase()} ARTIFACTS (5 SLOTS)',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: colors.inkMuted,
+              color: classAccent,
             ),
           ),
           const SizedBox(height: 6),
+
+          // 2. Quick Automation Bar
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              BrushButton(
+                label: 'EQUIP BEST',
+                icon: BrushIconType.artifact,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                onPressed: controller.equipBestArtifacts,
+              ),
+              BrushButton(
+                label:
+                    'AUTO UPGRADE: ${combat.autoUpgradeArtifacts ? 'ON' : 'OFF'}',
+                icon: BrushIconType.upgrade,
+                isPrimary: combat.autoUpgradeArtifacts,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                onPressed: () => controller.setAutoUpgradeArtifacts(
+                  !combat.autoUpgradeArtifacts,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // 3. Equipped 5-Piece Loadout
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -66,7 +116,6 @@ class EquipmentWindow extends ConsumerWidget {
                   onTap: combat.equippedArtifacts[slot] != null
                       ? () => _showItemDialog(
                           context,
-                          ref,
                           combat.equippedArtifacts[slot]!.id,
                         )
                       : null,
@@ -75,7 +124,7 @@ class EquipmentWindow extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
 
-          // 2. Active Class Set Bonuses (2-pc & 4-pc)
+          // 4. Active Class Set Bonuses (2-pc & 4-pc)
           if (summary.activeSetBonuses.isNotEmpty) ...[
             Text(
               'ACTIVE SET BONUSES',
@@ -120,7 +169,7 @@ class EquipmentWindow extends ConsumerWidget {
             ],
           ],
 
-          // 3. Auto-Salvage Filter & Bulk Salvage
+          // 5. Auto-Salvage Filter
           Text(
             'AUTO-SALVAGE BELOW RARITY',
             style: TextStyle(
@@ -159,7 +208,7 @@ class EquipmentWindow extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
 
-          // 4. Bag Header + Salvage All Unlocked
+          // 6. Class-Scoped Bag Header + Salvage Unlocked
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -167,11 +216,11 @@ class EquipmentWindow extends ConsumerWidget {
             alignment: WrapAlignment.spaceBetween,
             children: [
               Text(
-                'BAG (${sortedBag.length}/$kMaxArtifactBagCapacity)',
+                '${activeClassName.toUpperCase()} BAG (${sortedBag.length})',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: colors.inkMuted,
+                  color: classAccent,
                 ),
               ),
               BrushButton(
@@ -192,7 +241,7 @@ class EquipmentWindow extends ConsumerWidget {
             DryBrushFrame(
               padding: const EdgeInsets.all(12),
               child: Text(
-                'No bagged artifacts yet. Defeat enemies to farm class sets!',
+                'No $activeClassName artifacts in bag yet. Defeat enemies to farm class sets!',
                 style: TextStyle(fontSize: 12, color: colors.inkMuted),
               ),
             )
@@ -200,11 +249,7 @@ class EquipmentWindow extends ConsumerWidget {
             for (final item in sortedBag) ...[
               _BagArtifactTile(
                 item: item,
-                mainLabel: _formatRoll(
-                  item.mainStat,
-                  overrideValue: item.effectiveMainValue,
-                ),
-                onTap: () => _showItemDialog(context, ref, item.id),
+                onTap: () => _showItemDialog(context, item.id),
               ),
               const SizedBox(height: 6),
             ],
@@ -229,62 +274,226 @@ class _EquippedSlotTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
     final tierIdx = item?.rarity.tierIndex;
-    final textColor = tierIdx != null
-        ? (tierIdx == ArtifactRarity.black.tierIndex
-              ? colors.rarityInkAt(tierIdx)
-              : colors.rarityInkAt(tierIdx))
+    final highContrast = _isHighContrastCard(tierIdx);
+    final accentColor = tierIdx != null
+        ? colors.rarityInkAt(tierIdx)
         : colors.inkMuted;
+    final slotLabelColor = highContrast ? accentColor : colors.inkMuted;
+    final mainStatColor = highContrast ? accentColor : colors.inkPrimary;
+    final mainLabel = item == null
+        ? null
+        : _formatArtifactRoll(
+            item!.mainStat,
+            overrideValue: item!.effectiveMainValue,
+          );
 
     return Semantics(
       button: onTap != null,
       label: item == null
           ? '${slot.displayName} slot empty'
           : '${slot.displayName} equipped: ${item!.rarity.tag} '
-                '${item!.setPath.displayName} +${item!.enhanceLevel}',
-      child: InkWell(
-        onTap: onTap,
+                '${item!.setPath.displayName} +${item!.enhanceLevel}, '
+                '$mainLabel',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 156, minHeight: 48),
         child: SizedBox(
-          width: 150,
+          width: 156,
+          child: InkWell(
+            onTap: onTap,
+            child: DryBrushFrame(
+              rarityIndex: tierIdx,
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      BrushIcon(
+                        type: brushIconForArtifactSlot(slot),
+                        size: 16,
+                        color: accentColor,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          slot.displayName.toUpperCase(),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: slotLabelColor,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  if (item == null)
+                    Text(
+                      'EMPTY',
+                      style: TextStyle(fontSize: 12, color: colors.inkMuted),
+                    )
+                  else ...[
+                    Text(
+                      '[${item!.rarity.tag}] +${item!.enhanceLevel}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: accentColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      mainLabel!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: mainStatColor,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BagArtifactTile extends StatelessWidget {
+  const _BagArtifactTile({required this.item, required this.onTap});
+
+  final ArtifactItem item;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).extension<AspilosColors>()!;
+    final tierIdx = item.rarity.tierIndex;
+    final highContrast = _isHighContrastCard(tierIdx);
+    final accentColor = colors.rarityInkAt(tierIdx);
+    final primaryTextColor = highContrast ? accentColor : colors.inkPrimary;
+    final bodyTextColor = highContrast ? accentColor : colors.inkBody;
+    final mutedTextColor = highContrast ? accentColor : colors.inkMuted;
+    final dividerColor = highContrast
+        ? accentColor.withValues(alpha: 0.25)
+        : colors.dividerSubtle;
+    final mainLabel = _formatArtifactRoll(
+      item.mainStat,
+      overrideValue: item.effectiveMainValue,
+    );
+
+    return Semantics(
+      button: true,
+      label:
+          '${item.rarity.tag} ${kSetCatalog[item.setPath]!.setName} '
+          '${item.slot.displayName} +${item.enhanceLevel}, $mainLabel',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: InkWell(
+          onTap: onTap,
           child: DryBrushFrame(
             rarityIndex: tierIdx,
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(10),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // Section 1: Header (Slot icon, rarity badge, set/slot/+N, floor, lock)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    BrushIcon(
+                      type: brushIconForArtifactSlot(item.slot),
+                      size: 18,
+                      color: accentColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '[${item.rarity.tag}]',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: accentColor,
+                            ),
+                          ),
+                          Text(
+                            '${kSetCatalog[item.setPath]!.setName} • '
+                            '${item.slot.displayName} +${item.enhanceLevel}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: primaryTextColor,
+                            ),
+                          ),
+                          Text(
+                            'F${item.itemFloor}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: mutedTextColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (item.isLocked) ...[
+                      const SizedBox(width: 6),
+                      BrushIcon(
+                        type: BrushIconType.lock,
+                        size: 16,
+                        color: accentColor,
+                      ),
+                    ],
+                  ],
+                ),
+
+                // Section 2: Main Stat (larger, bolder)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Container(height: 1, color: dividerColor),
+                ),
                 Text(
-                  slot.displayName.toUpperCase(),
+                  mainLabel,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
-                    color: tierIdx == ArtifactRarity.black.tierIndex
-                        ? textColor
-                        : colors.inkMuted,
+                    color: primaryTextColor,
                   ),
                 ),
-                const SizedBox(height: 2),
-                if (item == null)
-                  Text(
-                    'EMPTY',
-                    style: TextStyle(fontSize: 12, color: colors.inkMuted),
-                  )
-                else ...[
-                  Text(
-                    '[${item!.rarity.tag}] +${item!.enhanceLevel}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
-                    ),
+
+                // Section 3: Substats (& Unique Effect on White+) (smaller font)
+                if (item.substats.isNotEmpty ||
+                    (item.uniqueEffect != null &&
+                        item.rarity.hasUniqueEffect)) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Container(height: 1, color: dividerColor),
                   ),
-                  Text(
-                    kSetCatalog[item!.setPath]!.setName,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: tierIdx == ArtifactRarity.black.tierIndex
-                          ? textColor
-                          : colors.inkBody,
+                  for (final sub in item.substats)
+                    Text(
+                      '• ${_formatArtifactRoll(sub)}',
+                      style: TextStyle(fontSize: 11, color: bodyTextColor),
                     ),
-                  ),
+                  if (item.uniqueEffect != null &&
+                      item.rarity.hasUniqueEffect) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'UNIQUE: ${item.uniqueEffect!.displayName}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: accentColor,
+                      ),
+                    ),
+                  ],
                 ],
               ],
             ),
@@ -295,96 +504,10 @@ class _EquippedSlotTile extends StatelessWidget {
   }
 }
 
-class _BagArtifactTile extends StatelessWidget {
-  const _BagArtifactTile({
-    required this.item,
-    required this.mainLabel,
-    required this.onTap,
-  });
-
-  final ArtifactItem item;
-  final String mainLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AspilosColors>()!;
-    final tierIdx = item.rarity.tierIndex;
-    final primaryTextColor = colors.rarityInkAt(tierIdx);
-    final isBlackCard = tierIdx == ArtifactRarity.black.tierIndex;
-
-    return Semantics(
-      button: true,
-      label:
-          '${item.rarity.tag} ${kSetCatalog[item.setPath]!.setName} '
-          '${item.slot.displayName}, $mainLabel',
-      child: InkWell(
-        onTap: onTap,
-        child: DryBrushFrame(
-          rarityIndex: tierIdx,
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 2,
-                      children: [
-                        Text(
-                          '[${item.rarity.tag}]',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: primaryTextColor,
-                          ),
-                        ),
-                        Text(
-                          '${kSetCatalog[item.setPath]!.setName} • '
-                          '${item.slot.displayName} (+${item.enhanceLevel})',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: isBlackCard
-                                ? primaryTextColor
-                                : colors.inkPrimary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$mainLabel • F${item.itemFloor}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isBlackCard ? primaryTextColor : colors.inkBody,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (item.isLocked)
-                BrushIcon(
-                  type: BrushIconType.lock,
-                  size: 16,
-                  color: primaryTextColor,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _ArtifactDetailDialog extends ConsumerWidget {
-  const _ArtifactDetailDialog({required this.itemId, required this.formatRoll});
+  const _ArtifactDetailDialog({required this.itemId});
 
   final String itemId;
-  final String Function(ArtifactStatRoll roll, {double? overrideValue})
-  formatRoll;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -399,6 +522,14 @@ class _ArtifactDetailDialog extends ConsumerWidget {
         found = eq;
         isEquipped = true;
         break;
+      }
+    }
+    if (found == null) {
+      for (final bagItem in combat.activeClassBag) {
+        if (bagItem.id == itemId) {
+          found = bagItem;
+          break;
+        }
       }
     }
     if (found == null) {
@@ -425,9 +556,14 @@ class _ArtifactDetailDialog extends ConsumerWidget {
 
     final item = found;
     final tierIdx = item.rarity.tierIndex;
-    final titleColor = colors.rarityInkAt(tierIdx);
-    final isBlack = tierIdx == ArtifactRarity.black.tierIndex;
-    final bodyColor = isBlack ? titleColor : colors.inkBody;
+    final highContrast = _isHighContrastCard(tierIdx);
+    final accentColor = colors.rarityInkAt(tierIdx);
+    final primaryTextColor = highContrast ? accentColor : colors.inkPrimary;
+    final bodyColor = highContrast ? accentColor : colors.inkBody;
+    final mutedColor = highContrast ? accentColor : colors.inkMuted;
+    final dividerColor = highContrast
+        ? accentColor.withValues(alpha: 0.25)
+        : colors.dividerSubtle;
     final enhanceCost = ArtifactEnhancer.enhanceCost(item);
     final canEnhance =
         item.enhanceLevel < kMaxArtifactEnhanceLevel &&
@@ -449,124 +585,213 @@ class _ArtifactDetailDialog extends ConsumerWidget {
         child: DryBrushFrame(
           rarityIndex: tierIdx,
           padding: const EdgeInsets.all(14),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  '[${item.rarity.tag}] ${item.slot.displayName.toUpperCase()} '
-                  '+${item.enhanceLevel}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: titleColor,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${kSetCatalog[item.setPath]!.setName} (${item.setPath.displayName}) '
-                  '• Floor ${item.itemFloor}',
-                  style: TextStyle(fontSize: 12, color: bodyColor),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'MAIN: ${formatRoll(item.mainStat, overrideValue: item.effectiveMainValue)}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: titleColor,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                for (final sub in item.substats)
-                  Text(
-                    '• ${formatRoll(sub)}',
-                    style: TextStyle(fontSize: 12, color: bodyColor),
-                  ),
-                if (item.uniqueEffect != null &&
-                    item.rarity.hasUniqueEffect) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'UNIQUE: ${item.uniqueEffect!.displayName}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: titleColor,
-                    ),
-                  ),
-                  Text(
-                    item.uniqueEffect!.describeForRarity(
-                      item.rarity,
-                      masteredCount: combat.masteredCount,
-                    ),
-                    style: TextStyle(fontSize: 12, color: bodyColor),
-                  ),
-                ],
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (!isEquipped)
-                      BrushButton(
-                        label: 'EQUIP',
-                        icon: BrushIconType.artifact,
-                        isPrimary: true,
-                        onPressed: () {
-                          controller.equipArtifact(item.id);
-                          Navigator.of(context).pop();
-                        },
-                      )
-                    else
-                      BrushButton(
-                        label: 'UNEQUIP',
-                        onPressed: () {
-                          controller.unequipArtifact(item.slot);
-                          Navigator.of(context).pop();
-                        },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Section 1: Header
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: BrushIcon(
+                              type: brushIconForArtifactSlot(item.slot),
+                              size: 22,
+                              color: accentColor,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '[${item.rarity.tag}] '
+                                  '${item.slot.displayName.toUpperCase()} '
+                                  '+${item.enhanceLevel}',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: accentColor,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${kSetCatalog[item.setPath]!.setName} '
+                                  '(${item.setPath.displayName}) • '
+                                  'Floor ${item.itemFloor}',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: bodyColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (item.isLocked) ...[
+                            const SizedBox(width: 6),
+                            BrushIcon(
+                              type: BrushIconType.lock,
+                              size: 18,
+                              color: accentColor,
+                            ),
+                          ],
+                        ],
                       ),
-                    BrushButton(
-                      label: item.enhanceLevel >= kMaxArtifactEnhanceLevel
-                          ? 'MAX +20'
-                          : 'ENHANCE (${enhanceCost.formatCompact()} DUST)',
-                      icon: BrushIconType.dust,
-                      onPressed: canEnhance
-                          ? () => controller.enhanceArtifact(item.id)
-                          : null,
-                    ),
-                    if (item.rarity.hasUniqueEffect)
+
+                      // Section 2: Main Stat (larger, bolder)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Container(height: 1, color: dividerColor),
+                      ),
+                      Text(
+                        'MAIN STAT',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: mutedColor,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _formatArtifactRoll(
+                          item.mainStat,
+                          overrideValue: item.effectiveMainValue,
+                        ),
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: primaryTextColor,
+                        ),
+                      ),
+
+                      // Section 3: Substats & Unique Effect (smaller font)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        child: Container(height: 1, color: dividerColor),
+                      ),
+                      Text(
+                        'SUBSTATS',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: mutedColor,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      for (final sub in item.substats)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Text(
+                            '• ${_formatArtifactRoll(sub)}',
+                            style: TextStyle(fontSize: 12, color: bodyColor),
+                          ),
+                        ),
+                      if (item.uniqueEffect != null &&
+                          item.rarity.hasUniqueEffect) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          'UNIQUE: ${item.uniqueEffect!.displayName}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: accentColor,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          item.uniqueEffect!.describeForRarity(
+                            item.rarity,
+                            masteredCount: combat.masteredCount,
+                          ),
+                          style: TextStyle(fontSize: 12, color: bodyColor),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+
+              // Section 4: Dedicated Actions Footer
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 10),
+                child: Container(height: 1, color: dividerColor),
+              ),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 240),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (!isEquipped)
+                        BrushButton(
+                          label: 'EQUIP',
+                          icon: BrushIconType.artifact,
+                          isPrimary: true,
+                          onPressed: () {
+                            controller.equipArtifact(item.id);
+                            Navigator.of(context).pop();
+                          },
+                        )
+                      else
+                        BrushButton(
+                          label: 'UNEQUIP',
+                          onPressed: () {
+                            controller.unequipArtifact(item.slot);
+                            Navigator.of(context).pop();
+                          },
+                        ),
                       BrushButton(
-                        label: 'REFORGE (1 STONE)',
-                        icon: BrushIconType.reforge,
-                        onPressed: canReforge
-                            ? () => controller.reforgeArtifact(item.id)
+                        label: item.enhanceLevel >= kMaxArtifactEnhanceLevel
+                            ? 'MAX +20'
+                            : 'ENHANCE (${enhanceCost.formatCompact()} DUST)',
+                        icon: BrushIconType.dust,
+                        onPressed: canEnhance
+                            ? () => controller.enhanceArtifact(item.id)
                             : null,
                       ),
-                    BrushButton(
-                      label: item.isLocked ? 'UNLOCK' : 'LOCK',
-                      icon: BrushIconType.lock,
-                      onPressed: () => controller.toggleArtifactLock(item.id),
-                    ),
-                    if (!isEquipped)
+                      if (item.rarity.hasUniqueEffect)
+                        BrushButton(
+                          label: 'REFORGE (1 STONE)',
+                          icon: BrushIconType.reforge,
+                          onPressed: canReforge
+                              ? () => controller.reforgeArtifact(item.id)
+                              : null,
+                        ),
                       BrushButton(
-                        label: 'SALVAGE (+${reward.dust.formatCompact()} DUST)',
-                        icon: BrushIconType.salvage,
-                        onPressed: item.isLocked
-                            ? null
-                            : () {
-                                controller.salvageArtifact(item.id);
-                                Navigator.of(context).pop();
-                              },
+                        label: item.isLocked ? 'UNLOCK' : 'LOCK',
+                        icon: BrushIconType.lock,
+                        onPressed: () => controller.toggleArtifactLock(item.id),
                       ),
-                    BrushButton(
-                      label: 'CLOSE',
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
+                      if (!isEquipped)
+                        BrushButton(
+                          label:
+                              'SALVAGE (+${reward.dust.formatCompact()} DUST)',
+                          icon: BrushIconType.salvage,
+                          onPressed: item.isLocked
+                              ? null
+                              : () {
+                                  controller.salvageArtifact(item.id);
+                                  Navigator.of(context).pop();
+                                },
+                        ),
+                      BrushButton(
+                        label: 'CLOSE',
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

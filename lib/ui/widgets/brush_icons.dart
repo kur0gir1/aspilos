@@ -33,6 +33,9 @@ enum BrushIconType {
   cleaver,
   dagger,
   orbs,
+  inkstone,
+  scroll,
+  mantle,
 }
 
 /// Renders a hand-drawn sumi-e vector icon from [BrushIconType].
@@ -641,6 +644,93 @@ class _BrushIconPainter extends CustomPainter {
           const Offset(6.2, 9.2),
           const Offset(12.0, 12.8),
           const Offset(17.8, 9.2),
+        );
+      case BrushIconType.inkstone:
+        // Carved rectangular suzuri inkstone slab with recessed ink well & stick.
+        final slab = Path()
+          ..moveTo(4.2, 6.5)
+          ..lineTo(19.6, 5.8)
+          ..lineTo(20.2, 18.4)
+          ..lineTo(3.8, 19.0)
+          ..close();
+        canvas.drawPath(slab, bold);
+        canvas.drawOval(const Rect.fromLTWH(6.8, 9.2, 7.6, 6.2), medium);
+        canvas.drawCircle(const Offset(10.6, 12.3), 1.6, fill);
+        _drawLine(
+          canvas,
+          bristle,
+          const Offset(16.6, 8.6),
+          const Offset(16.8, 16.2),
+        );
+      case BrushIconType.scroll:
+        // Unrolled calligraphy makimono scroll with wooden rollers & ink script.
+        final sheet = Path()
+          ..moveTo(6.2, 5.2)
+          ..lineTo(17.8, 5.2)
+          ..lineTo(17.8, 18.8)
+          ..lineTo(6.2, 18.8)
+          ..close();
+        canvas.drawPath(sheet, bold);
+        _drawLine(
+          canvas,
+          bold,
+          const Offset(3.5, 5.2),
+          const Offset(20.5, 5.2),
+        );
+        _drawLine(
+          canvas,
+          bold,
+          const Offset(3.5, 18.8),
+          const Offset(20.5, 18.8),
+        );
+        _drawLine(
+          canvas,
+          medium,
+          const Offset(9.2, 9.2),
+          const Offset(14.8, 9.2),
+        );
+        _drawLine(
+          canvas,
+          medium,
+          const Offset(9.2, 12.2),
+          const Offset(15.2, 12.2),
+        );
+        _drawLine(
+          canvas,
+          bristle,
+          const Offset(9.2, 15.2),
+          const Offset(13.4, 15.2),
+        );
+      case BrushIconType.mantle:
+        // Draped traveler's sumi-e cloak/mantle with collar clasp & sweeping hem.
+        final cloak = Path()
+          ..moveTo(8.5, 4.4)
+          ..quadraticBezierTo(12.0, 6.8, 15.5, 4.4)
+          ..lineTo(19.8, 10.6)
+          ..quadraticBezierTo(18.6, 16.2, 19.6, 20.0)
+          ..quadraticBezierTo(12.0, 18.2, 4.4, 20.0)
+          ..quadraticBezierTo(5.4, 16.2, 4.2, 10.6)
+          ..close();
+        canvas.drawPath(cloak, bold);
+        canvas.drawCircle(const Offset(12.0, 7.6), 1.4, fill);
+        _drawCurve(
+          canvas,
+          medium,
+          const Offset(12.0, 8.8),
+          const Offset(11.6, 13.8),
+          const Offset(12.0, 18.6),
+        );
+        _drawLine(
+          canvas,
+          bristle,
+          const Offset(7.4, 11.2),
+          const Offset(6.8, 17.0),
+        );
+        _drawLine(
+          canvas,
+          bristle,
+          const Offset(16.6, 11.2),
+          const Offset(17.2, 17.0),
         );
     }
 

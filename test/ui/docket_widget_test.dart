@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:aspilos/data/app_database.dart';
 import 'package:aspilos/data/update_service.dart';
+import 'package:aspilos/domain/combat_state.dart';
 import 'package:aspilos/main.dart';
 import 'package:aspilos/state/game_controller.dart';
 import 'package:aspilos/theme/aspilos_colors.dart';
+import 'package:aspilos/ui/widgets/brush_frame.dart';
 import 'package:aspilos/ui/widgets/sheets.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -227,6 +229,84 @@ void main() {
           find.textContaining('[UPDATE AVAILABLE] v2.0.0'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'persists Specialty MAX buy mode across tab switches and displays Class Level Mat Bonus in Stats',
+      (WidgetTester tester) async {
+        final db = AppDatabase.inMemory();
+        addTearDown(db.close);
+        await db.seedInitialData();
+        await (db.update(
+          db.playerProfiles,
+        )..where((t) => t.id.equals(1))).write(
+          const PlayerProfilesCompanion(tutorialCompleted: Value(true)),
+        );
+        await (db.update(db.pathMasteries)
+              ..where((t) => t.pathId.equals('warrior')))
+            .write(const PathMasteriesCompanion(currentLevel: Value(11)));
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              appDatabaseProvider.overrideWithValue(db),
+              autoStartSimulationProvider.overrideWithValue(false),
+              skipLoadingScreenProvider.overrideWithValue(true),
+            ],
+            child: const AspilosApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Select MAX in UpgradesWindow
+        final maxButton = find.widgetWithText(BrushButton, 'MAX');
+        expect(maxButton, findsOneWidget);
+        await tester.tap(maxButton);
+        await tester.pumpAndSettle();
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(AspilosApp)),
+        );
+        expect(
+          container.read(gameControllerProvider).combat.specialtyBuyMode,
+          StatBuyMode.max,
+        );
+
+        // Switch to Paths window
+        final pathsTab = find.text('PATHS');
+        await tester.ensureVisible(pathsTab);
+        await tester.tap(pathsTab);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('PATHS & MASTERY LEDGER'), findsOneWidget);
+
+        // Switch to Stats window and verify Class Level Mat Bonus (Lv.11 -> 1.30x)
+        final statsTab = find.text('STATS');
+        await tester.ensureVisible(statsTab);
+        await tester.tap(statsTab);
+        await tester.pumpAndSettle();
+        expect(find.text('Class Level Mat Bonus (Lv.11)'), findsOneWidget);
+        expect(find.text('1.30x'), findsWidgets);
+
+        // Switch back to Upgrades window and verify MAX is still selected
+        final upgradesTab = find.text('UPGRADES');
+        await tester.ensureVisible(upgradesTab);
+        await tester.tap(upgradesTab);
+        await tester.pumpAndSettle();
+
+        expect(
+          container.read(gameControllerProvider).combat.specialtyBuyMode,
+          StatBuyMode.max,
+        );
+        final maxBrushButton = tester.widget<BrushButton>(
+          find.widgetWithText(BrushButton, 'MAX'),
+        );
+        expect(maxBrushButton.isPrimary, isTrue);
+
+        final profile = await (db.select(
+          db.playerProfiles,
+        )..where((t) => t.id.equals(1))).getSingle();
+        expect(profile.specialtyBuyMode, 'max');
       },
     );
   });

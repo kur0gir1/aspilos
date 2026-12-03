@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/android_game_service.dart';
 import '../data/app_database.dart';
 import '../domain/artifact.dart';
 import '../domain/bignum.dart';
@@ -24,8 +25,6 @@ const bool kAspilosDev = bool.fromEnvironment(
 );
 
 const int _kMaxAnomalyLogEntries = 50;
-const Duration _kSimulationTickInterval = Duration(milliseconds: 50);
-const Duration _kFlushInterval = Duration(seconds: 30);
 const Set<String> _kAllowedThemeModes = <String>{'light', 'dark', 'system'};
 
 final appDatabaseProvider = Provider<AppDatabase>(
@@ -84,12 +83,19 @@ class GameController extends Notifier<GameUiState> {
   Future<void>? _activeFlush;
   bool _pendingFlush = false;
   bool _disposed = false;
+  AndroidPerformanceProfile _performanceProfile =
+      AndroidPerformanceProfile.defaultProfile;
+
+  AndroidPerformanceProfile get performanceProfile => _performanceProfile;
 
   @override
   GameUiState build() {
     _disposed = false;
+    final gameService = ref.read(androidGameServiceProvider);
+    gameService.setOnProfileChanged(_onPerformanceProfileChanged);
     ref.onDispose(() {
       _disposed = true;
+      gameService.setOnProfileChanged(null);
       _stopTimers();
     });
 
@@ -97,13 +103,23 @@ class GameController extends Notifier<GameUiState> {
   }
 
   /// Hydrates state from Drift, projects offline earnings up to [nowEpochMs],
-  /// and starts the 20 Hz + 30s flush timers when enabled.
+  /// and starts the simulation + flush timers adapted to Android Game Mode.
   Future<void> initialize({int? nowEpochMs}) async {
+    final gameService = ref.read(androidGameServiceProvider);
+    unawaited(
+      gameService.setGameState(
+        isLoading: true,
+        mode: AndroidGameStateMode.none,
+      ),
+    );
     final db = ref.read(appDatabaseProvider);
     await db.seedInitialData(nowEpochMs: nowEpochMs);
     if (_disposed) return;
 
     final hydrated = await _loadFromDatabase(db);
+    if (_disposed) return;
+
+    _performanceProfile = await gameService.getPerformanceProfile();
     if (_disposed) return;
 
     final now = nowEpochMs ?? DateTime.now().toUtc().millisecondsSinceEpoch;
@@ -126,6 +142,12 @@ class GameController extends Notifier<GameUiState> {
       await flushToDatabase();
     }
     _startTimersIfEnabled();
+    unawaited(
+      gameService.setGameState(
+        isLoading: false,
+        mode: AndroidGameStateMode.gameplayInterruptible,
+      ),
+    );
   }
 
   /// Reloads state directly from Drift (e.g. after JSON save import) without
@@ -212,6 +234,8 @@ class GameController extends Notifier<GameUiState> {
           reforgeStones: Value(combat.reforgeStones),
           autoSalvageRarity: Value(combat.autoSalvageRarity),
           tutorialCompleted: Value(combat.tutorialCompleted),
+          specialtyBuyMode: Value(combat.specialtyBuyMode.name),
+          autoUpgradeArtifacts: Value(combat.autoUpgradeArtifacts),
         ),
       );
 
@@ -291,7 +315,7 @@ class GameController extends Notifier<GameUiState> {
 
       await db.delete(db.artifactItems).go();
       final allArtifacts = <ArtifactItem>[
-        ...combat.equippedArtifacts.values.whereType<ArtifactItem>(),
+        ...combat.allEquippedArtifacts,
         ...combat.artifactBag,
       ];
       for (final art in allArtifacts) {
@@ -337,13 +361,22 @@ class GameController extends Notifier<GameUiState> {
     if (_disposed || !state.isLoaded) return;
     final now = nowEpochMs ?? DateTime.now().toUtc().millisecondsSinceEpoch;
 
+    final gameService = ref.read(androidGameServiceProvider);
     switch (lifecycleState) {
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
         _stopTimers();
+        unawaited(
+          gameService.setGameState(
+            isLoading: false,
+            mode: AndroidGameStateMode.none,
+          ),
+        );
         state = state.copyWith(combat: state.combat.copyWith(lastEpochMs: now));
         await flushToDatabase();
       case AppLifecycleState.resumed:
+        _performanceProfile = await gameService.getPerformanceProfile();
+        if (_disposed) return;
         final applied = _applyOfflineProjection(
           state.combat,
           nowEpochMs: now,
@@ -357,7 +390,14 @@ class GameController extends Notifier<GameUiState> {
         if (applied.didMutate) {
           await flushToDatabase();
         }
+        _stopTimers();
         _startTimersIfEnabled();
+        unawaited(
+          gameService.setGameState(
+            isLoading: false,
+            mode: AndroidGameStateMode.gameplayInterruptible,
+          ),
+        );
       case AppLifecycleState.inactive:
       case AppLifecycleState.hidden:
         break;
@@ -400,6 +440,12 @@ class GameController extends Notifier<GameUiState> {
     _commitPlayerAction(next);
   }
 
+  void equipBestArtifacts() {
+    final next = CombatEngine.equipBestArtifacts(state.combat);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
   void enhanceArtifact(String artifactId) {
     final next = CombatEngine.enhanceArtifact(state.combat, artifactId);
     if (identical(next, state.combat)) return;
@@ -432,6 +478,18 @@ class GameController extends Notifier<GameUiState> {
 
   void setAutoSalvageRarity(int tierIndex) {
     final next = CombatEngine.setAutoSalvageRarity(state.combat, tierIndex);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void setAutoUpgradeArtifacts(bool enabled) {
+    final next = CombatEngine.setAutoUpgradeArtifacts(state.combat, enabled);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void setSpecialtyBuyMode(StatBuyMode mode) {
+    final next = CombatEngine.setSpecialtyBuyMode(state.combat, mode);
     if (identical(next, state.combat)) return;
     _commitPlayerAction(next);
   }
@@ -550,11 +608,25 @@ class GameController extends Notifier<GameUiState> {
     unawaited(flushToDatabase());
   }
 
+  void _onPerformanceProfileChanged(AndroidPerformanceProfile next) {
+    if (_disposed) return;
+    final cadenceChanged =
+        _performanceProfile.shouldSaveBattery != next.shouldSaveBattery;
+    _performanceProfile = next;
+    if (cadenceChanged && _tickTimer != null) {
+      _stopTimers();
+      _startTimersIfEnabled();
+    }
+  }
+
   void _startTimersIfEnabled() {
     if (_disposed || !ref.read(autoStartSimulationProvider)) return;
-    _tickTimer ??= Timer.periodic(_kSimulationTickInterval, (_) => _onTick());
+    _tickTimer ??= Timer.periodic(
+      _performanceProfile.simulationTickInterval,
+      (_) => _onTick(),
+    );
     _flushTimer ??= Timer.periodic(
-      _kFlushInterval,
+      _performanceProfile.dbFlushInterval,
       (_) => unawaited(flushToDatabase()),
     );
   }
@@ -571,14 +643,14 @@ class GameController extends Notifier<GameUiState> {
     final sw = Stopwatch()..start();
     final result = CombatEngine.tick(
       state.combat,
-      dtSeconds: 0.05,
+      dtSeconds: _performanceProfile.simulationTickDtSeconds,
       nowEpochMs: DateTime.now().toUtc().millisecondsSinceEpoch,
     );
     sw.stop();
 
     final tickMs = sw.elapsedMilliseconds;
     var anomalies = state.anomalyLog;
-    if (tickMs > 50) {
+    if (tickMs > _performanceProfile.simulationTickInterval.inMilliseconds) {
       anomalies = _appendAnomaly(anomalies, 'tick_overrun:${tickMs}ms');
     }
 
@@ -684,8 +756,11 @@ class GameController extends Notifier<GameUiState> {
       }
     }
 
-    final equipped = <ArtifactSlot, ArtifactItem?>{
-      for (final slot in ArtifactSlot.values) slot: null,
+    final equippedByPath = <PathId, Map<ArtifactSlot, ArtifactItem?>>{
+      for (final path in PathId.values)
+        path: <ArtifactSlot, ArtifactItem?>{
+          for (final slot in ArtifactSlot.values) slot: null,
+        },
     };
     final bag = <ArtifactItem>[];
     for (final row in artifactRows) {
@@ -723,10 +798,13 @@ class GameController extends Notifier<GameUiState> {
         substats: List<ArtifactStatRoll>.unmodifiable(parsedSubstats),
         uniqueEffect: uniqueEffectIdFromString(row.uniqueEffectId),
       );
-      if (equippedSlot != null && equipped[equippedSlot] == null) {
-        equipped[equippedSlot] = item;
+      final classLoadout = equippedByPath[item.setPath]!;
+      if (equippedSlot != null &&
+          equippedSlot == item.slot &&
+          classLoadout[equippedSlot] == null) {
+        classLoadout[equippedSlot] = item;
       } else {
-        bag.add(item);
+        bag.add(item.copyWith(clearEquippedSlot: true));
       }
     }
 
@@ -762,12 +840,21 @@ class GameController extends Notifier<GameUiState> {
           bossSeals: math.max(0, profile.bossSeals),
           reforgeStones: math.max(0, profile.reforgeStones),
           autoSalvageRarity: profile.autoSalvageRarity.clamp(-1, 9),
+          autoUpgradeArtifacts: profile.autoUpgradeArtifacts,
+          specialtyBuyMode:
+              statBuyModeFromString(profile.specialtyBuyMode) ?? StatBuyMode.x1,
           tutorialCompleted: profile.tutorialCompleted,
           baseStatLevels: Map<BaseStatType, int>.unmodifiable(baseStats),
           shrineLevels: Map<ShrineType, int>.unmodifiable(shrines),
-          equippedArtifacts: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
-            equipped,
-          ),
+          equippedArtifactsByPath:
+              Map<PathId, Map<ArtifactSlot, ArtifactItem?>>.unmodifiable(
+                <PathId, Map<ArtifactSlot, ArtifactItem?>>{
+                  for (final entry in equippedByPath.entries)
+                    entry.key: Map<ArtifactSlot, ArtifactItem?>.unmodifiable(
+                      entry.value,
+                    ),
+                },
+              ),
           artifactBag: List<ArtifactItem>.unmodifiable(bag),
         );
 

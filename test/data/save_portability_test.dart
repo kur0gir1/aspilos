@@ -56,6 +56,8 @@ void main() {
             reforgeStones: Value(2),
             autoSalvageRarity: Value(3),
             tutorialCompleted: Value(true),
+            specialtyBuyMode: Value('max'),
+            autoUpgradeArtifacts: Value(true),
           ),
         );
         await (db.update(db.baseStatUpgrades)
@@ -110,6 +112,10 @@ void main() {
       });
 
       final exported = await SavePortabilityService.exportSave(db);
+      final decodedExport = jsonDecode(exported) as Map<String, dynamic>;
+      expect(decodedExport['schemaVersion'], 3);
+      expect(decodedExport['payload']['profile']['specialtyBuyMode'], 'max');
+      expect(decodedExport['payload']['profile']['autoUpgradeArtifacts'], true);
 
       // Mutate DB back to defaults before re-importing
       await (db.update(db.playerProfiles)..where((t) => t.id.equals(1))).write(
@@ -120,6 +126,8 @@ void main() {
           autoAdvance: Value(true),
           activePathId: Value('warrior'),
           reduceFlash: Value(false),
+          specialtyBuyMode: Value('x1'),
+          autoUpgradeArtifacts: Value(false),
         ),
       );
 
@@ -132,6 +140,8 @@ void main() {
       expect(profile.autoAdvance, isFalse);
       expect(profile.activePathId, 'mage');
       expect(profile.reduceFlash, isTrue);
+      expect(profile.specialtyBuyMode, 'max');
+      expect(profile.autoUpgradeArtifacts, isTrue);
 
       final paths = await db.getAllPaths();
       final warrior = paths.firstWhere((p) => p.pathId == 'warrior');
@@ -159,10 +169,10 @@ void main() {
     });
 
     test('accepts backward-compatible v1 JSON saves cleanly', () async {
-      final exportedV2 = jsonDecode(
+      final exportedV3 = jsonDecode(
         await SavePortabilityService.exportSave(db),
       ) as Map<String, dynamic>;
-      final payload = exportedV2['payload'] as Map<String, dynamic>;
+      final payload = exportedV3['payload'] as Map<String, dynamic>;
       payload.remove('artifacts');
       payload.remove('baseStats');
       payload.remove('shrines');
@@ -178,20 +188,49 @@ void main() {
         'reforgeStones',
         'autoSalvageRarity',
         'tutorialCompleted',
+        'specialtyBuyMode',
+        'autoUpgradeArtifacts',
       ]) {
         prof.remove(k);
       }
-      exportedV2['schemaVersion'] = 1;
+      exportedV3['schemaVersion'] = 1;
 
       await SavePortabilityService.importSave(
         db,
-        _recomputeSignedEnvelope(exportedV2),
+        _recomputeSignedEnvelope(exportedV3),
       );
       final imported = await db.getProfile();
       expect(imported.currentFloor, 33);
       expect(imported.bossSeals, 0);
+      expect(imported.specialtyBuyMode, 'x1');
+      expect(imported.autoUpgradeArtifacts, isFalse);
       expect((await db.getAllBaseStats()).length, 5);
       expect((await db.getAllShrines()).length, 5);
+    });
+
+    test('accepts backward-compatible v2 JSON saves cleanly', () async {
+      final exportedV3 = jsonDecode(
+        await SavePortabilityService.exportSave(db),
+      ) as Map<String, dynamic>;
+      final payload = exportedV3['payload'] as Map<String, dynamic>;
+      final prof = payload['profile'] as Map<String, dynamic>;
+      prof['currentFloor'] = 44;
+      prof['highestFloor'] = 50;
+      prof['bossSeals'] = 5;
+      prof.remove('specialtyBuyMode');
+      prof.remove('autoUpgradeArtifacts');
+      exportedV3['schemaVersion'] = 2;
+
+      await SavePortabilityService.importSave(
+        db,
+        _recomputeSignedEnvelope(exportedV3),
+      );
+      final imported = await db.getProfile();
+      expect(imported.currentFloor, 44);
+      expect(imported.highestFloor, 50);
+      expect(imported.bossSeals, 5);
+      expect(imported.specialtyBuyMode, 'x1');
+      expect(imported.autoUpgradeArtifacts, isFalse);
     });
 
     Future<void> expectImportRejected(String raw, String expectedCode) async {
@@ -296,6 +335,59 @@ void main() {
         await expectImportRejected(
           _recomputeSignedEnvelope(badBigNum),
           'invalid_bignum',
+        );
+
+        // 6. Invalid specialtyBuyMode
+        final badBuyMode = jsonDecode(baseExport) as Map<String, dynamic>;
+        badBuyMode['payload']['profile']['specialtyBuyMode'] = 'x100';
+        await expectImportRejected(
+          _recomputeSignedEnvelope(badBuyMode),
+          'invalid_specialty_buy_mode',
+        );
+
+        // 7. Non-boolean autoUpgradeArtifacts
+        final badAutoUpgrade = jsonDecode(baseExport) as Map<String, dynamic>;
+        badAutoUpgrade['payload']['profile']['autoUpgradeArtifacts'] = 'yes';
+        await expectImportRejected(
+          _recomputeSignedEnvelope(badAutoUpgrade),
+          'invalid_field',
+        );
+
+        // 8. Duplicate equipped (setPathId, equippedSlotId) for same class
+        final dupEquipped = jsonDecode(baseExport) as Map<String, dynamic>;
+        dupEquipped['payload']['artifacts'] = <Map<String, Object?>>[
+          <String, Object?>{
+            'id': 'art_dup_1',
+            'setPathId': 'warrior',
+            'slotId': 'weapon',
+            'rarityId': 'red',
+            'itemFloor': 10,
+            'enhanceLevel': 0,
+            'isLocked': false,
+            'equippedSlotId': 'weapon',
+            'mainStatType': 'flat_strike',
+            'mainStatValue': 25.0,
+            'substatsJson': '[]',
+            'uniqueEffectId': null,
+          },
+          <String, Object?>{
+            'id': 'art_dup_2',
+            'setPathId': 'warrior',
+            'slotId': 'weapon',
+            'rarityId': 'blue',
+            'itemFloor': 15,
+            'enhanceLevel': 0,
+            'isLocked': false,
+            'equippedSlotId': 'weapon',
+            'mainStatType': 'flat_strike',
+            'mainStatValue': 35.0,
+            'substatsJson': '[]',
+            'uniqueEffectId': null,
+          },
+        ];
+        await expectImportRejected(
+          _recomputeSignedEnvelope(dupEquipped),
+          'invalid_equipped_slot',
         );
 
         // Confirm DB remained completely intact after all failed imports

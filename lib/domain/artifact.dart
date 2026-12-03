@@ -688,16 +688,20 @@ class ActiveSetBonus {
       Object.hash(pathId, pieceCount, hasTwoPiece, hasFourPiece);
 }
 
-/// Evaluates 2-piece & 4-piece bonuses across up to 5 equipped slots (with flex off-piece support).
+/// Evaluates 2-piece & 4-piece class set bonuses for an equipped loadout (`specs.md §5.10`).
+///
+/// When [activePath] is provided, only pieces belonging to [activePath] count
+/// toward set thresholds (strict class-locked loadouts; no flex off-piece).
 List<ActiveSetBonus> computeActiveSetBonuses(
-  Map<ArtifactSlot, ArtifactItem?> equipped,
-) {
+  Map<ArtifactSlot, ArtifactItem?> equipped, {
+  PathId? activePath,
+}) {
   final counts = <PathId, int>{};
   for (final slot in ArtifactSlot.values) {
     final item = equipped[slot];
-    if (item != null) {
-      counts[item.setPath] = (counts[item.setPath] ?? 0) + 1;
-    }
+    if (item == null) continue;
+    if (activePath != null && item.setPath != activePath) continue;
+    counts[item.setPath] = (counts[item.setPath] ?? 0) + 1;
   }
 
   final active = <ActiveSetBonus>[];
@@ -728,12 +732,12 @@ class ArtifactGenerator {
 
   static ArtifactItem rollFromFloor({
     required int floor,
+    required PathId setPath,
     required math.Random random,
     required String id,
   }) {
     final safeFloor = math.max(1, floor);
     final rarity = _rollEligibleRarity(safeFloor, random);
-    final setPath = PathId.values[random.nextInt(PathId.values.length)];
     final slot =
         ArtifactSlot.values[random.nextInt(ArtifactSlot.values.length)];
 

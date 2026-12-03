@@ -8,9 +8,9 @@ import 'floating_damage.dart';
 
 /// Procedural sumi-e vector combat canvas painter.
 ///
-/// Renders strictly monochromatic vector brush work using only the measured
-/// canvas palette tokens from [AspilosColors]: `canvasBg`, `inkPrimary`,
-/// `inkBody`, `borderControl`, `onInkPrimary`, and `statusDanger`.
+/// Renders vector brush work using only measured tokens from [AspilosColors]:
+/// core ink & paper tokens, `statusDanger`, `enemyCritFlash` (enemy-only crit
+/// silhouette tint), and per-Path class accent inks via `pathColorFor`.
 class StickmanPainter extends CustomPainter {
   const StickmanPainter({
     required this.colors,
@@ -195,32 +195,7 @@ class StickmanPainter extends CustomPainter {
       j: j,
     );
 
-    // 7. Strike arc & scoped polarity-inverted impact frame on crit pulse.
-    if (critFlashActive) {
-      _drawScopedCritImpact(
-        canvas: canvas,
-        size: size,
-        rig: rig,
-        enemyX: enemyX,
-        groundY: groundY,
-        unit: unit,
-        j: j,
-      );
-    } else if (!disableAnimations &&
-        clampedPhase > 0.15 &&
-        clampedPhase < 0.85) {
-      _drawNormalStrikeArc(
-        canvas: canvas,
-        rig: rig,
-        enemyX: enemyX,
-        groundY: groundY,
-        unit: unit,
-        paint: heroPaint,
-        j: j,
-      );
-    }
-
-    // 8. Per-class sumi-e attack impact VFX near enemy.
+    // 7. Per-class sumi-e attack impact VFX near enemy (tinted in class ink).
     if (clampedPhase > 0.35) {
       _drawPathAttackVfx(
         canvas: canvas,
@@ -229,6 +204,18 @@ class StickmanPainter extends CustomPainter {
         unit: unit,
         heroStroke: heroStroke,
         attackProgress: ((clampedPhase - 0.35) / 0.65).clamp(0.0, 1.0),
+        j: j,
+      );
+    }
+
+    // 8. Class-unique compact crit impact animation near enemy (no arena border).
+    if (critFlashActive) {
+      _drawClassCritImpact(
+        canvas: canvas,
+        enemyX: enemyX,
+        groundY: groundY,
+        unit: unit,
+        heroStroke: heroStroke,
         j: j,
       );
     }
@@ -599,7 +586,9 @@ class StickmanPainter extends CustomPainter {
       isBossEncounter ? 3.0 : 2.2,
     );
     final enemyFill = Paint()
-      ..color = isDying ? deathSilhouetteColor : colors.inkBody
+      ..color = isDying
+          ? deathSilhouetteColor
+          : (critFlashActive ? colors.enemyCritFlash : colors.inkBody)
       ..style = PaintingStyle.fill;
     final eyePaint = _strokePaint(
       colors.onInkPrimary.withValues(alpha: enemyAlpha),
@@ -774,16 +763,17 @@ class StickmanPainter extends CustomPainter {
     required Offset Function(Offset) j,
   }) {
     final alpha = (1.0 - attackProgress * 0.45).clamp(0.25, 1.0);
+    final classColor = colors.pathColorFor(activePath);
     final primaryPaint = _strokePaint(
-      colors.inkPrimary.withValues(alpha: alpha),
+      classColor.withValues(alpha: alpha),
       math.max(2.0, heroStroke * 1.15),
     );
     final accentPaint = _strokePaint(
-      colors.inkBody.withValues(alpha: alpha * 0.85),
+      classColor.withValues(alpha: alpha * 0.85),
       math.max(1.4, heroStroke * 0.70),
     );
     final fillPaint = Paint()
-      ..color = colors.inkPrimary.withValues(alpha: alpha)
+      ..color = classColor.withValues(alpha: alpha)
       ..style = PaintingStyle.fill;
 
     final impactCenter = Offset(
@@ -808,7 +798,7 @@ class StickmanPainter extends CustomPainter {
         canvas.drawPath(
           cleave,
           _strokePaint(
-            colors.inkPrimary.withValues(alpha: alpha),
+            classColor.withValues(alpha: alpha),
             math.max(3.0, heroStroke * 1.45),
           ),
         );
@@ -935,7 +925,7 @@ class StickmanPainter extends CustomPainter {
           );
           canvas.drawRect(
             Rect.fromCenter(center: pt, width: 3.0, height: 3.0),
-            _strokePaint(colors.inkPrimary.withValues(alpha: alpha), 0.9),
+            _strokePaint(classColor.withValues(alpha: alpha), 0.9),
           );
         }
       case PathId.blacksmith:
@@ -965,7 +955,7 @@ class StickmanPainter extends CustomPainter {
         canvas.drawPath(
           wave1,
           _strokePaint(
-            colors.inkPrimary.withValues(alpha: alpha),
+            classColor.withValues(alpha: alpha),
             math.max(2.8, heroStroke * 1.35),
           ),
         );
@@ -973,88 +963,211 @@ class StickmanPainter extends CustomPainter {
     }
   }
 
-  void _drawNormalStrikeArc({
+  void _drawClassCritImpact({
     required Canvas canvas,
-    required _StickmanRig rig,
     required double enemyX,
     required double groundY,
     required double unit,
-    required Paint paint,
+    required double heroStroke,
     required Offset Function(Offset) j,
   }) {
-    final midX = (rig.frontHand.dx + enemyX) * 0.5;
-    final top = j(Offset(midX + unit * 0.04, groundY - unit * 0.86));
-    final ctrl = j(Offset(midX + unit * 0.24, groundY - unit * 0.52));
-    final bot = j(Offset(midX - unit * 0.02, groundY - unit * 0.20));
-
-    final arc = Path()
-      ..moveTo(top.dx, top.dy)
-      ..quadraticBezierTo(ctrl.dx, ctrl.dy, bot.dx, bot.dy);
-    canvas.drawPath(arc, paint);
-  }
-
-  void _drawScopedCritImpact({
-    required Canvas canvas,
-    required Size size,
-    required _StickmanRig rig,
-    required double enemyX,
-    required double groundY,
-    required double unit,
-    required Offset Function(Offset) j,
-  }) {
-    // 1. Scoped inverted canvas border frame (never full-screen strobe).
-    final insetOuter = Rect.fromLTWH(
-      2.5,
-      2.5,
-      math.max(0.0, size.width - 5.0),
-      math.max(0.0, size.height - 5.0),
+    final classColor = colors.pathColorFor(activePath);
+    final boldPaint = _strokePaint(
+      classColor,
+      math.max(3.0, heroStroke * 1.35),
     );
-    final insetInner = insetOuter.deflate(3.5);
-    canvas.drawRect(insetOuter, _strokePaint(colors.inkPrimary, 5.0));
-    if (insetInner.width > 0 && insetInner.height > 0) {
-      canvas.drawRect(insetInner, _strokePaint(colors.onInkPrimary, 1.5));
-    }
+    final accentPaint = _strokePaint(
+      classColor.withValues(alpha: 0.90),
+      math.max(1.6, heroStroke * 0.72),
+    );
+    final corePaint = _strokePaint(
+      colors.inkPrimary,
+      math.max(1.4, heroStroke * 0.55),
+    );
+    final fillPaint = Paint()
+      ..color = classColor
+      ..style = PaintingStyle.fill;
 
-    // 2. Localized inverted ink impact burst at the strike zone.
     final impactCenter = Offset(
-      (rig.frontHand.dx + enemyX) * 0.56,
-      groundY - unit * 0.52,
-    );
-    final burst = _buildPolyline(
-      [
-        impactCenter + Offset(0, -unit * 0.34),
-        impactCenter + Offset(unit * 0.14, -unit * 0.12),
-        impactCenter + Offset(unit * 0.30, 0),
-        impactCenter + Offset(unit * 0.12, unit * 0.14),
-        impactCenter + Offset(0, unit * 0.34),
-        impactCenter + Offset(-unit * 0.14, unit * 0.12),
-        impactCenter + Offset(-unit * 0.30, 0),
-        impactCenter + Offset(-unit * 0.12, -unit * 0.14),
-      ],
-      j,
-      close: true,
-    );
-    canvas.drawPath(
-      burst,
-      Paint()
-        ..color = colors.inkPrimary
-        ..style = PaintingStyle.fill,
+      enemyX - unit * 0.04,
+      groundY - unit * (isBossEncounter ? 0.56 : 0.42),
     );
 
-    // 3. Polarity-inverted impact strike arc across the burst.
-    final arcStart = j(impactCenter + Offset(-unit * 0.18, -unit * 0.28));
-    final arcCtrl = j(impactCenter + Offset(unit * 0.18, -unit * 0.02));
-    final arcEnd = j(impactCenter + Offset(-unit * 0.16, unit * 0.28));
-    final strikeArc = Path()
-      ..moveTo(arcStart.dx, arcStart.dy)
-      ..quadraticBezierTo(arcCtrl.dx, arcCtrl.dy, arcEnd.dx, arcEnd.dy);
-    canvas.drawPath(strikeArc, _strokePaint(colors.onInkPrimary, 3.2));
-
-    canvas.drawLine(
-      j(impactCenter + Offset(-unit * 0.20, unit * 0.08)),
-      j(impactCenter + Offset(unit * 0.22, -unit * 0.10)),
-      _strokePaint(colors.onInkPrimary, 1.8),
-    );
+    switch (activePath) {
+      case PathId.warrior:
+        // Heavy X-slash with secondary edge-shear strokes.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.34, -unit * 0.32)),
+          j(impactCenter + Offset(unit * 0.34, unit * 0.32)),
+          boldPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(unit * 0.34, -unit * 0.32)),
+          j(impactCenter + Offset(-unit * 0.34, unit * 0.32)),
+          boldPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.22, -unit * 0.36)),
+          j(impactCenter + Offset(unit * 0.24, unit * 0.14)),
+          accentPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.18, -unit * 0.18)),
+          j(impactCenter + Offset(unit * 0.18, unit * 0.18)),
+          corePaint,
+        );
+      case PathId.mage:
+        // Ink orb burst: central arcane ring + 6 radiating orbs & curved flares.
+        final ringRadius = unit * 0.18;
+        canvas.drawCircle(j(impactCenter), ringRadius, boldPaint);
+        final phaseOffset = disableAnimations ? 0.0 : (tickCount % 6) * 0.08;
+        for (var i = 0; i < 6; i++) {
+          final theta = phaseOffset + (i * math.pi / 3.0);
+          final orbDist = unit * (i.isEven ? 0.32 : 0.26);
+          final orbPos =
+              impactCenter +
+              Offset(math.cos(theta) * orbDist, math.sin(theta) * orbDist);
+          canvas.drawCircle(
+            j(orbPos),
+            math.max(2.4, unit * (i.isEven ? 0.042 : 0.030)),
+            fillPaint,
+          );
+          if (i.isEven) {
+            final inner =
+                impactCenter +
+                Offset(
+                  math.cos(theta) * ringRadius,
+                  math.sin(theta) * ringRadius,
+                );
+            canvas.drawLine(j(inner), j(orbPos), accentPaint);
+          }
+        }
+      case PathId.rogue:
+        // Twin crossed razor cuts with serrated parallel needle flicks.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.36, -unit * 0.24)),
+          j(impactCenter + Offset(unit * 0.32, unit * 0.20)),
+          boldPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.30, -unit * 0.12)),
+          j(impactCenter + Offset(unit * 0.36, unit * 0.30)),
+          accentPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(unit * 0.34, -unit * 0.28)),
+          j(impactCenter + Offset(-unit * 0.34, unit * 0.26)),
+          boldPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(unit * 0.24, -unit * 0.32)),
+          j(impactCenter + Offset(-unit * 0.26, unit * 0.16)),
+          corePaint,
+        );
+      case PathId.scribe:
+        // Calligraphic rune ring with cardinal brush ticks and inner diamond.
+        final outerR = unit * 0.28;
+        final innerR = unit * 0.15;
+        canvas.drawCircle(j(impactCenter), outerR, boldPaint);
+        canvas.drawPath(
+          _buildPolyline(
+            <Offset>[
+              impactCenter + Offset(0, -innerR),
+              impactCenter + Offset(innerR, 0),
+              impactCenter + Offset(0, innerR),
+              impactCenter + Offset(-innerR, 0),
+            ],
+            j,
+            close: true,
+          ),
+          accentPaint,
+        );
+        const cardinals = <Offset>[
+          Offset(0, -1),
+          Offset(1, 0),
+          Offset(0, 1),
+          Offset(-1, 0),
+        ];
+        for (final dir in cardinals) {
+          canvas.drawLine(
+            j(impactCenter + dir * (outerR * 0.82)),
+            j(impactCenter + dir * (outerR * 1.24)),
+            boldPaint,
+          );
+        }
+      case PathId.cook:
+        // Sizzle sparks: 6 radial heat-spark streaks + 4 diamond salt/ember pips.
+        for (var i = 0; i < 6; i++) {
+          final theta = (i * math.pi / 3.0) + math.pi / 6.0;
+          final inner =
+              impactCenter +
+              Offset(
+                math.cos(theta) * unit * 0.12,
+                math.sin(theta) * unit * 0.12,
+              );
+          final outer =
+              impactCenter +
+              Offset(
+                math.cos(theta) * unit * 0.34,
+                math.sin(theta) * unit * 0.34,
+              );
+          canvas.drawLine(
+            j(inner),
+            j(outer),
+            i.isEven ? boldPaint : accentPaint,
+          );
+        }
+        const pipOffsets = <Offset>[
+          Offset(-0.22, -0.24),
+          Offset(0.24, -0.20),
+          Offset(0.22, 0.22),
+          Offset(-0.24, 0.20),
+        ];
+        final pipR = math.max(2.6, unit * 0.042);
+        for (final offset in pipOffsets) {
+          final c = impactCenter + Offset(offset.dx * unit, offset.dy * unit);
+          canvas.drawPath(
+            _buildPolyline(
+              <Offset>[
+                c + Offset(0, -pipR),
+                c + Offset(pipR, 0),
+                c + Offset(0, pipR),
+                c + Offset(-pipR, 0),
+              ],
+              j,
+              close: true,
+            ),
+            fillPaint,
+          );
+        }
+      case PathId.blacksmith:
+        // Anvil spark shower: concussive strike bar + upward-outward spark fountain.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.32, unit * 0.08)),
+          j(impactCenter + Offset(unit * 0.32, unit * 0.08)),
+          boldPaint,
+        );
+        const sparkAngles = <double>[-2.55, -2.15, -1.75, -1.35, -0.95, -0.55];
+        for (var i = 0; i < sparkAngles.length; i++) {
+          final angle = sparkAngles[i];
+          final start = impactCenter + Offset(0, unit * 0.04);
+          final len = unit * (i.isEven ? 0.36 : 0.27);
+          final tip =
+              start + Offset(math.cos(angle) * len, math.sin(angle) * len);
+          canvas.drawLine(
+            j(
+              start +
+                  Offset(
+                    math.cos(angle) * unit * 0.08,
+                    math.sin(angle) * unit * 0.08,
+                  ),
+            ),
+            j(tip),
+            i.isEven ? boldPaint : accentPaint,
+          );
+          canvas.drawCircle(j(tip), math.max(2.0, unit * 0.028), fillPaint);
+        }
+    }
   }
 
   @override
@@ -1079,12 +1192,21 @@ class StickmanPainter extends CustomPainter {
 
   static bool _colorsEqual(AspilosColors a, AspilosColors b) {
     if (identical(a, b)) return true;
-    return a.canvasBg == b.canvasBg &&
-        a.inkPrimary == b.inkPrimary &&
-        a.inkBody == b.inkBody &&
-        a.borderControl == b.borderControl &&
-        a.onInkPrimary == b.onInkPrimary &&
-        a.statusDanger == b.statusDanger;
+    if (a.canvasBg != b.canvasBg ||
+        a.inkPrimary != b.inkPrimary ||
+        a.inkBody != b.inkBody ||
+        a.borderControl != b.borderControl ||
+        a.onInkPrimary != b.onInkPrimary ||
+        a.statusDanger != b.statusDanger ||
+        a.enemyCritFlash != b.enemyCritFlash) {
+      return false;
+    }
+    for (final path in PathId.values) {
+      if (a.pathColorFor(path) != b.pathColorFor(path)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   static bool _strokesEqual(List<PathId> a, List<PathId> b) {

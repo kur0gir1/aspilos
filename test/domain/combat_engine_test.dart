@@ -1103,4 +1103,350 @@ void main() {
       expect(s.inkDust > dustBefore, isTrue);
     });
   });
+
+  group('v2.5.0 Class-Locked Loadouts, Automation & Economy', () {
+    ArtifactItem mkArt(
+      String id,
+      PathId path,
+      ArtifactSlot slot, {
+      ArtifactRarity rarity = ArtifactRarity.red,
+      int enhanceLevel = 0,
+      bool isLocked = false,
+      double mainVal = 10.0,
+    }) {
+      return ArtifactItem(
+        id: id,
+        setPath: path,
+        slot: slot,
+        rarity: rarity,
+        itemFloor: 1,
+        enhanceLevel: enhanceLevel,
+        isLocked: isLocked,
+        mainStat: ArtifactStatRoll(
+          type: slot.mainStatPool.first,
+          value: mainVal,
+        ),
+        substats: const <ArtifactStatRoll>[],
+      );
+    }
+
+    test('kill drops are strictly class-locked to activePath', () {
+      for (final path in <PathId>[PathId.warrior, PathId.mage, PathId.scribe]) {
+        var s = CombatState.initial(nowEpochMs: baseEpoch).copyWith(
+          activePath: path,
+          baseStatLevels: const <BaseStatType, int>{
+            BaseStatType.strike: 200,
+            BaseStatType.attackSpeed: 0,
+            BaseStatType.critChance: 0,
+            BaseStatType.critMultiplier: 0,
+            BaseStatType.goldGain: 0,
+          },
+        );
+        s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
+        final res = CombatEngine.tick(
+          _runTicks(s, 19, critRoll: (_) => false),
+          dtSeconds: 0.05,
+          nowEpochMs: baseEpoch + 1000,
+          critRoll: (_) => false,
+          dropRoll: () => 0.0,
+        );
+        expect(res.droppedArtifact, isNotNull);
+        expect(res.droppedArtifact!.setPath, path);
+      }
+    });
+
+    test('rejects off-class equip and swaps independent 5-slot loadouts on Path switch', () {
+      final wWeapon = mkArt('w_wpn', PathId.warrior, ArtifactSlot.weapon);
+      final mWeapon = mkArt('m_wpn', PathId.mage, ArtifactSlot.weapon);
+
+      var s = CombatState.initial(nowEpochMs: baseEpoch).copyWith(
+        artifactBag: List<ArtifactItem>.unmodifiable(<ArtifactItem>[
+          wWeapon,
+          mWeapon,
+        ]),
+      );
+
+      // Warrior cannot equip Mage weapon
+      final rejected = CombatEngine.equipArtifact(s, 'm_wpn');
+      expect(identical(rejected, s), isTrue);
+      expect(rejected.equippedArtifacts[ArtifactSlot.weapon], isNull);
+
+      // Warrior equips Warrior weapon
+      s = CombatEngine.equipArtifact(s, 'w_wpn');
+      expect(s.equippedArtifacts[ArtifactSlot.weapon]?.id, 'w_wpn');
+      expect(s.activeClassBag, isEmpty);
+
+      // Switch to Mage -> Warrior weapon stays on Warrior, Mage slot is empty
+      s = CombatEngine.switchPath(s, PathId.mage);
+      expect(s.equippedArtifacts[ArtifactSlot.weapon], isNull);
+      expect(
+        s.equippedArtifactsByPath[PathId.warrior]![ArtifactSlot.weapon]?.id,
+        'w_wpn',
+      );
+      expect(s.activeClassBag.map((a) => a.id), <String>['m_wpn']);
+
+      // Mage equips Mage weapon
+      s = CombatEngine.equipArtifact(s, 'm_wpn');
+      expect(s.equippedArtifacts[ArtifactSlot.weapon]?.id, 'm_wpn');
+
+      // Switch back to Warrior -> Warrior weapon is active again
+      s = CombatEngine.switchPath(s, PathId.warrior);
+      expect(s.equippedArtifacts[ArtifactSlot.weapon]?.id, 'w_wpn');
+    });
+
+    test(
+      'persists independent per-class loadouts and maps legacy rows by setPath',
+      () async {
+        final db = AppDatabase.inMemory();
+        addTearDown(db.close);
+        await db.seedInitialData(nowEpochMs: baseEpoch);
+
+        // Insert equipped Warrior weapon + equipped Mage weapon (simulates legacy or multi-class save)
+        await db
+            .into(db.artifactItems)
+            .insert(
+              ArtifactItemsCompanion.insert(
+                id: 'db_w_wpn',
+                setPathId: 'warrior',
+                slotId: 'weapon',
+                rarityId: 'red',
+                itemFloor: 1,
+                equippedSlotId: const Value('weapon'),
+                mainStatType: 'flat_strike',
+                mainStatValue: 12.0,
+                substatsJson: '[]',
+              ),
+            );
+        await db
+            .into(db.artifactItems)
+            .insert(
+              ArtifactItemsCompanion.insert(
+                id: 'db_m_wpn',
+                setPathId: 'mage',
+                slotId: 'weapon',
+                rarityId: 'orange',
+                itemFloor: 15,
+                equippedSlotId: const Value('weapon'),
+                mainStatType: 'flat_strike',
+                mainStatValue: 20.0,
+                substatsJson: '[]',
+              ),
+            );
+
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            autoStartSimulationProvider.overrideWithValue(false),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final controller = container.read(gameControllerProvider.notifier);
+        await controller.initialize(nowEpochMs: baseEpoch);
+
+        final loaded = container.read(gameControllerProvider).combat;
+        expect(loaded.activePath, PathId.warrior);
+        expect(loaded.equippedArtifacts[ArtifactSlot.weapon]?.id, 'db_w_wpn');
+        expect(
+          loaded.equippedArtifactsByPath[PathId.mage]![ArtifactSlot.weapon]?.id,
+          'db_m_wpn',
+        );
+
+        // Flush and verify both classes' equipped rows survive round-trip
+        await controller.flushToDatabase();
+        final rows = await db.getAllArtifactRows();
+        expect(rows.map((r) => r.id).toSet(), <String>{'db_w_wpn', 'db_m_wpn'});
+      },
+    );
+
+    test('equipBestArtifacts equips highest powerScore per slot for active class only', () {
+      final weakW = mkArt(
+        'w_weak',
+        PathId.warrior,
+        ArtifactSlot.weapon,
+        mainVal: 5.0,
+      );
+      final strongW = mkArt(
+        'w_strong',
+        PathId.warrior,
+        ArtifactSlot.weapon,
+        rarity: ArtifactRarity.blue,
+        mainVal: 40.0,
+      );
+      final inkW = mkArt(
+        'w_ink',
+        PathId.warrior,
+        ArtifactSlot.inkstone,
+        mainVal: 15.0,
+      );
+      final rainbowMage = mkArt(
+        'm_rainbow',
+        PathId.mage,
+        ArtifactSlot.weapon,
+        rarity: ArtifactRarity.rainbow,
+        mainVal: 500.0,
+      );
+
+      var s = CombatState.initial(nowEpochMs: baseEpoch).copyWith(
+        artifactBag: List<ArtifactItem>.unmodifiable(<ArtifactItem>[
+          weakW,
+          strongW,
+          inkW,
+          rainbowMage,
+        ]),
+      );
+      s = CombatEngine.equipArtifact(s, 'w_weak');
+      expect(s.equippedArtifacts[ArtifactSlot.weapon]?.id, 'w_weak');
+
+      s = CombatEngine.equipBestArtifacts(s);
+      expect(s.equippedArtifacts[ArtifactSlot.weapon]?.id, 'w_strong');
+      expect(s.equippedArtifacts[ArtifactSlot.inkstone]?.id, 'w_ink');
+      // Displaced weakW returned to bag, off-class rainbowMage untouched in bag
+      expect(s.artifactBag.map((a) => a.id).toSet(), <String>{
+        'w_weak',
+        'm_rainbow',
+      });
+    });
+
+    test('autoUpgradeArtifacts enhances lowest-level equipped pieces, stops at +20 or when unaffordable', () {
+      final wpn = mkArt(
+        'w1',
+        PathId.warrior,
+        ArtifactSlot.weapon,
+        enhanceLevel: 0,
+      );
+      final ink = mkArt(
+        'w2',
+        PathId.warrior,
+        ArtifactSlot.inkstone,
+        enhanceLevel: 2,
+      );
+
+      var s = CombatState.initial(nowEpochMs: baseEpoch).copyWith(
+        inkDust: BigNum.fromInt(
+          25,
+        ), // Enough for +0->+1 (10) and +1->+2 (11), leaves 4
+        artifactBag: List<ArtifactItem>.unmodifiable(<ArtifactItem>[wpn, ink]),
+      );
+      s = CombatEngine.equipArtifact(s, 'w1');
+      s = CombatEngine.equipArtifact(s, 'w2');
+
+      // Toggle on -> immediately upgrades lowest level (w1: 0 -> 1 -> 2), stops when unaffordable
+      s = CombatEngine.setAutoUpgradeArtifacts(s, true);
+      expect(s.autoUpgradeArtifacts, isTrue);
+      expect(s.equippedArtifacts[ArtifactSlot.weapon]!.enhanceLevel, 2);
+      expect(s.equippedArtifacts[ArtifactSlot.inkstone]!.enhanceLevel, 2);
+      expect(s.inkDust.toDouble(), closeTo(4.0, 1e-9));
+
+      // Huge dust + salvage triggers cap at +20 cleanly
+      final extra = mkArt('w_junk', PathId.warrior, ArtifactSlot.mantle);
+      s = s.copyWith(
+        inkDust: BigNum.fromInt(1000000),
+        artifactBag: List<ArtifactItem>.unmodifiable(<ArtifactItem>[extra]),
+      );
+      s = CombatEngine.salvageArtifact(s, 'w_junk');
+      expect(
+        s.equippedArtifacts[ArtifactSlot.weapon]!.enhanceLevel,
+        kMaxArtifactEnhanceLevel,
+      );
+      expect(
+        s.equippedArtifacts[ArtifactSlot.inkstone]!.enhanceLevel,
+        kMaxArtifactEnhanceLevel,
+      );
+    });
+
+    test(
+      'salvageAllUnlocked only salvages active class unlocked bag items',
+      () {
+        final wUnlocked = mkArt('w_open', PathId.warrior, ArtifactSlot.weapon);
+        final wLocked = mkArt(
+          'w_lock',
+          PathId.warrior,
+          ArtifactSlot.inkstone,
+          isLocked: true,
+        );
+        final mUnlocked = mkArt('m_open', PathId.mage, ArtifactSlot.weapon);
+
+        var s = CombatState.initial(nowEpochMs: baseEpoch).copyWith(
+          artifactBag: List<ArtifactItem>.unmodifiable(<ArtifactItem>[
+            wUnlocked,
+            wLocked,
+            mUnlocked,
+          ]),
+        );
+
+        expect(s.activeClassBag.map((a) => a.id).toSet(), <String>{
+          'w_open',
+          'w_lock',
+        });
+
+        s = CombatEngine.salvageAllUnlocked(s);
+        expect(s.artifactBag.map((a) => a.id).toSet(), <String>{
+          'w_lock',
+          'm_open',
+        });
+        expect(s.inkDust > BigNum.zero, isTrue);
+      },
+    );
+
+    test('specialtyBuyMode updates via engine and controller', () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          autoStartSimulationProvider.overrideWithValue(false),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(gameControllerProvider.notifier);
+      await controller.initialize(nowEpochMs: baseEpoch);
+
+      expect(
+        container.read(gameControllerProvider).combat.specialtyBuyMode,
+        StatBuyMode.x1,
+      );
+      controller.setSpecialtyBuyMode(StatBuyMode.max);
+      await controller.flushToDatabase();
+      expect(
+        container.read(gameControllerProvider).combat.specialtyBuyMode,
+        StatBuyMode.max,
+      );
+    });
+
+    test('live kill drops scale with ClassLevelMatMult at L=1 vs L=100', () {
+      CombatState buildAtLevel(int level) {
+        var s = CombatState.initial(nowEpochMs: baseEpoch).copyWith(
+          currentFloor: 29,
+          highestFloor: 29,
+          baseStatLevels: const <BaseStatType, int>{
+            BaseStatType.strike: 100000,
+            BaseStatType.attackSpeed: 0,
+            BaseStatType.critChance: 0,
+            BaseStatType.critMultiplier: 0,
+            BaseStatType.goldGain: 0,
+          },
+        );
+        final updatedPaths = Map<PathId, PathProgressState>.of(s.paths);
+        updatedPaths[PathId.warrior] = updatedPaths[PathId.warrior]!.copyWith(
+          level: level,
+          isMastered: level >= kMaxPathLevel,
+        );
+        s = s.copyWith(
+          paths: Map<PathId, PathProgressState>.unmodifiable(updatedPaths),
+        );
+        return CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
+      }
+
+      final lv1 = _runTicks(buildAtLevel(1), 20, critRoll: (_) => false);
+      final lv100 = _runTicks(buildAtLevel(100), 20, critRoll: (_) => false);
+      expect(lv1.activeMaterialAmount > BigNum.zero, isTrue);
+      expect(
+        lv100.activeMaterialAmount.toDouble() /
+            lv1.activeMaterialAmount.toDouble(),
+        closeTo(3.97, 0.15),
+      );
+    });
+  });
 }

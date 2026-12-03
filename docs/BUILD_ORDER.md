@@ -66,3 +66,16 @@
 - **Wave 2 (Integration, Persistence & Segregated Windows):**
   1. Drift `schemaVersion: 2` (`onUpgrade` v1→v2 migration), `SavePortabilityService` v2 (backward-compatible v1 import), `CombatEngine`/`OfflineProjectionService`/`GameController` v2 wiring.
   2. `AspilosLoadingScreen`, interactive 30s `TutorialOverlay` (+ Skip), 6 segregated bottom windows (`Upgrades`, `Equipment`, `Sockets`, `Paths`, `Wardrobe`, `Player Stats`), top currency + Settings bar, and full WCAG 2.1 AA + widget test gate.
+
+---
+
+## v2.5.0 Expansion Build Order (Parallel Worktrees)
+
+- **Wave 1 (3 Parallel Tracks):**
+  1. `v2.5-artifacts-and-economy`: Class-locked drops (`setPath = activePath`) & class-locked equipping, independent per-class 5-slot loadouts, `Equip Best`, `Auto Upgrade`, class-scoped `Auto Salvage`, and class-level unique resource scaling (`ClassLevelMatMult(L) = 1 + 0.03 * (L - 1)` in `PlayerStatSummary` / `OfflineProjectionService` / `StatsWindow`).
+  2. `v2.5-class-vfx-and-palette`: `AspilosColors` 6 class accents + `enemyCritFlash` (`docs/PALETTE.md §1.5`), delete `_drawNormalStrikeArc`, render `_drawPathAttackVfx` in class color, replace full-arena crit border flash with enemy-only yellow silhouette flash, and add 6 class-unique crit animations.
+  3. `v2.5-updates-option-c`: Integrate Shorebird OTA (`shorebird_code_push` + `shorebird.yaml`) and extend `UpdateService` for streaming GitHub Release `.apk` download with progress, mandatory `verifyApkSha256` verification, and Android `FileProvider` + `REQUEST_INSTALL_PACKAGES` install handoff.
+- **Wave 2 (Persistence, UI Polish & Verification):**
+  1. Drift `schemaVersion: 3` (`v2 → v3` migration for `specialtyBuyMode`, `autoUpgradeArtifacts`, and normalizing equipped artifacts into per-class loadouts) + `SavePortabilityService` v3 (backward-compatible v1/v2 import).
+  2. `IndexedStack` window-tree preservation in `AspilosHomeScreen`, lifted Specialty buy mode (`1x`/`10x`/`MAX`) in `UpgradesWindow`, separated `EquipmentWindow` card/dialog hierarchy (5 per-slot sumi-e piece icons, larger bold Main Stat, smaller Substats, bottom actions footer, `Equip Best` / `Auto Upgrade` controls), and unified OTA + APK update controls in Settings.
+  3. Full pre-commit & WCAG 2.1 AA verification gate (`dart format --output=none --set-exit-if-changed .`, `dart analyze --fatal-infos`, `flutter test`).

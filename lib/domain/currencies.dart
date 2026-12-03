@@ -198,6 +198,7 @@ class PlayerStatSummary {
     required this.critMultiplier,
     required this.bossDamageMult,
     required this.goldMultiplier,
+    required this.classLevelMaterialMult,
     required this.materialMultiplier,
     required this.artifactDropChance,
     required this.bossTimerSeconds,
@@ -220,6 +221,7 @@ class PlayerStatSummary {
   final double critMultiplier;
   final double bossDamageMult;
   final double goldMultiplier;
+  final double classLevelMaterialMult;
   final double materialMultiplier;
   final double artifactDropChance;
   final double bossTimerSeconds;
@@ -240,6 +242,7 @@ class PlayerStatSummary {
         const <ArtifactSlot, ArtifactItem?>{},
     int masteredCount = 0,
     PathId activePath = PathId.warrior,
+    int activePathLevel = 1,
     int activePathStatLevel = 0,
     Set<PathId> equippedUltimates = const <PathId>{},
   }) {
@@ -329,7 +332,7 @@ class PlayerStatSummary {
 
     for (final slot in ArtifactSlot.values) {
       final item = equippedArtifacts[slot];
-      if (item == null) continue;
+      if (item == null || item.setPath != activePath) continue;
 
       applyRoll(item.mainStat.type, item.effectiveMainValue);
       for (final sub in item.substats) {
@@ -378,7 +381,10 @@ class PlayerStatSummary {
       }
     }
 
-    final activeSetBonuses = computeActiveSetBonuses(equippedArtifacts);
+    final activeSetBonuses = computeActiveSetBonuses(
+      equippedArtifacts,
+      activePath: activePath,
+    );
     for (final setBonus in activeSetBonuses) {
       switch (setBonus.pathId) {
         case PathId.warrior:
@@ -427,7 +433,11 @@ class PlayerStatSummary {
     final critMultiplier = math.max(1.0, critMultiplierRaw);
     final bossDamageMult = math.max(1.0, 1.0 + bossDamageBonus);
     final goldMultiplier = math.max(1.0, 1.0 + goldBonus);
-    final materialMultiplier = math.max(1.0, 1.0 + materialBonus);
+    final classLevelMaterialMult = formulas.classLevelMaterialMultiplier(
+      activePathLevel,
+    );
+    final materialMultiplier =
+        math.max(1.0, 1.0 + materialBonus) * classLevelMaterialMult;
     final artifactDropChance = artifactDropRaw.clamp(0.0, 1.0);
 
     final bossTimerSeconds =
@@ -478,6 +488,7 @@ class PlayerStatSummary {
       critMultiplier: critMultiplier,
       bossDamageMult: bossDamageMult,
       goldMultiplier: goldMultiplier,
+      classLevelMaterialMult: classLevelMaterialMult,
       materialMultiplier: materialMultiplier,
       artifactDropChance: artifactDropChance,
       bossTimerSeconds: bossTimerSeconds,

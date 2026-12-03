@@ -3,8 +3,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 /// Parsed metadata for a published ÁSPILOS GitHub Release.
 class ReleaseInfo {
@@ -42,23 +45,54 @@ class UpdateCheckResult {
   final bool fromCache;
 }
 
-/// Optional read-only HTTPS update checker against public GitHub Releases
-/// (`docs/SECURITY.md §3.2`, `docs/RELEASE.md §1`).
+/// Outcome of downloading, verifying, and handing off a GitHub Release APK.
+enum ApkInstallStatus {
+  launchedInstaller,
+  permissionRequired,
+  unsupportedPlatform,
+  failed,
+}
+
+/// Result returned by [UpdateService.downloadAndInstallApk].
+class ApkUpdateResult {
+  const ApkUpdateResult({
+    required this.status,
+    required this.message,
+    this.filePath,
+  });
+
+  final ApkInstallStatus status;
+  final String message;
+  final String? filePath;
+}
+
+/// Optional read-only HTTPS update checker & in-app APK updater against public
+/// GitHub Releases (`docs/SECURITY.md §3.2`, `docs/RELEASE.md §1`).
 class UpdateService {
   UpdateService({
     http.Client? client,
     Future<String> Function()? currentVersionReader,
     DateTime Function()? clock,
+    Future<Directory> Function()? cacheDirectoryProvider,
+    Future<ApkInstallStatus> Function(String apkFilePath)? apkInstaller,
     this.cacheTtl = defaultCacheTtl,
   }) : _client = client ?? http.Client(),
        _ownsClient = client == null,
        _currentVersionReader = currentVersionReader ?? _defaultVersionReader,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _cacheDirectoryProvider =
+           cacheDirectoryProvider ?? getTemporaryDirectory,
+       _apkInstaller = apkInstaller ?? _defaultAndroidApkInstaller;
 
   static const String latestReleaseEndpoint =
       'https://api.github.com/repos/kur0gir1/aspilos/releases/latest';
+  static const String updaterChannelName = 'dev.kurogiri.aspilos/updater';
   static const Duration defaultCacheTtl = Duration(hours: 6);
   static const Duration _requestTimeout = Duration(seconds: 10);
+  static const Duration _downloadTimeout = Duration(minutes: 5);
+  static const MethodChannel _updaterChannel = MethodChannel(
+    updaterChannelName,
+  );
 
   static final RegExp _sha256LinePattern = RegExp(
     r'^([0-9a-fA-F]{64})\s+\*?(.+)$',
@@ -68,6 +102,8 @@ class UpdateService {
   final bool _ownsClient;
   final Future<String> Function() _currentVersionReader;
   final DateTime Function() _clock;
+  final Future<Directory> Function() _cacheDirectoryProvider;
+  final Future<ApkInstallStatus> Function(String apkFilePath) _apkInstaller;
   final Duration cacheTtl;
 
   UpdateCheckResult? _cachedResult;
@@ -253,6 +289,200 @@ class UpdateService {
     return false;
   }
 
+  /// Stream-downloads the release APK into the app-private `updates/` cache
+  /// directory, downloads `SHA256SUMS.txt` over HTTPS, verifies the SHA-256
+  /// digest (deleting the APK immediately on mismatch or error), and hands off
+  /// to the Android package installer. Never throws.
+  Future<ApkUpdateResult> downloadAndInstallApk(
+    ReleaseInfo release, {
+    void Function(int receivedBytes, int? totalBytes)? onProgress,
+  }) async {
+    final rawApkFileName = release.apkFileName?.trim();
+    if (rawApkFileName == null || rawApkFileName.isEmpty) {
+      return const ApkUpdateResult(
+        status: ApkInstallStatus.failed,
+        message: 'Release is missing an APK asset.',
+      );
+    }
+    if (rawApkFileName != p.basename(rawApkFileName) ||
+        rawApkFileName.contains('..')) {
+      return const ApkUpdateResult(
+        status: ApkInstallStatus.failed,
+        message: 'Invalid APK filename in release metadata.',
+      );
+    }
+
+    final rawApkUrl = release.apkDownloadUrl;
+    if (rawApkUrl == null || rawApkUrl.trim().isEmpty) {
+      return const ApkUpdateResult(
+        status: ApkInstallStatus.failed,
+        message: 'Release is missing an APK download URL.',
+      );
+    }
+    final apkUrl = _httpsUrlOrNull(rawApkUrl);
+    if (apkUrl == null) {
+      return const ApkUpdateResult(
+        status: ApkInstallStatus.failed,
+        message: 'Refused non-HTTPS APK download URL.',
+      );
+    }
+
+    final rawChecksumsUrl = release.checksumsUrl;
+    if (rawChecksumsUrl == null || rawChecksumsUrl.trim().isEmpty) {
+      return const ApkUpdateResult(
+        status: ApkInstallStatus.failed,
+        message: 'Release is missing SHA256SUMS.txt.',
+      );
+    }
+    final checksumsUrl = _httpsUrlOrNull(rawChecksumsUrl);
+    if (checksumsUrl == null) {
+      return const ApkUpdateResult(
+        status: ApkInstallStatus.failed,
+        message: 'Refused non-HTTPS SHA256SUMS.txt URL.',
+      );
+    }
+
+    File? apkFile;
+    IOSink? fileSink;
+    try {
+      final cacheRoot = await _cacheDirectoryProvider();
+      final updatesDir = Directory(p.join(cacheRoot.path, 'updates'));
+      if (!await updatesDir.exists()) {
+        await updatesDir.create(recursive: true);
+      }
+      apkFile = File(p.join(updatesDir.path, rawApkFileName));
+      if (await apkFile.exists()) {
+        await apkFile.delete();
+      }
+
+      final request = http.Request('GET', Uri.parse(apkUrl))
+        ..headers['User-Agent'] = 'aspilos-updater'
+        ..followRedirects = true
+        ..maxRedirects = 5;
+
+      final streamedResponse = await _client
+          .send(request)
+          .timeout(_downloadTimeout);
+      if (streamedResponse.statusCode != 200) {
+        return ApkUpdateResult(
+          status: ApkInstallStatus.failed,
+          message: 'APK download failed (HTTP ${streamedResponse.statusCode}).',
+        );
+      }
+
+      final totalBytes = streamedResponse.contentLength;
+      var receivedBytes = 0;
+      final digestSink = _SingleDigestSink();
+      final hashInput = sha256.startChunkedConversion(digestSink);
+      fileSink = apkFile.openWrite();
+
+      await for (final chunk in streamedResponse.stream.timeout(
+        _downloadTimeout,
+      )) {
+        fileSink.add(chunk);
+        hashInput.add(chunk);
+        receivedBytes += chunk.length;
+        onProgress?.call(receivedBytes, totalBytes);
+      }
+      await fileSink.flush();
+      await fileSink.close();
+      fileSink = null;
+      hashInput.close();
+
+      final actualHash = digestSink.digest?.toString().toLowerCase();
+      if (actualHash == null) {
+        await _deleteQuietly(apkFile);
+        return const ApkUpdateResult(
+          status: ApkInstallStatus.failed,
+          message: 'Failed to compute APK SHA-256 digest.',
+        );
+      }
+
+      final sumsResponse = await _client
+          .get(
+            Uri.parse(checksumsUrl),
+            headers: const <String, String>{'User-Agent': 'aspilos-updater'},
+          )
+          .timeout(_requestTimeout);
+      if (sumsResponse.statusCode != 200) {
+        await _deleteQuietly(apkFile);
+        return ApkUpdateResult(
+          status: ApkInstallStatus.failed,
+          message:
+              'Failed to download SHA256SUMS.txt (HTTP ${sumsResponse.statusCode}).',
+        );
+      }
+
+      final expectedHash = _extractExpectedSha256(
+        apkFileName: rawApkFileName,
+        sha256SumsContent: sumsResponse.body,
+      );
+      if (expectedHash == null || actualHash != expectedHash) {
+        await _deleteQuietly(apkFile);
+        return const ApkUpdateResult(
+          status: ApkInstallStatus.failed,
+          message: 'SHA-256 checksum mismatch; downloaded APK was deleted.',
+        );
+      }
+
+      final installStatus = await _apkInstaller(apkFile.path);
+      switch (installStatus) {
+        case ApkInstallStatus.launchedInstaller:
+          return ApkUpdateResult(
+            status: ApkInstallStatus.launchedInstaller,
+            filePath: apkFile.path,
+            message:
+                'APK verified (SHA-256). Follow Android prompt to install.',
+          );
+        case ApkInstallStatus.permissionRequired:
+          return ApkUpdateResult(
+            status: ApkInstallStatus.permissionRequired,
+            filePath: apkFile.path,
+            message: 'Allow "Install unknown apps" in Android Settings, then tap DOWNLOAD & INSTALL again.',
+          );
+        case ApkInstallStatus.unsupportedPlatform:
+          return ApkUpdateResult(
+            status: ApkInstallStatus.unsupportedPlatform,
+            filePath: apkFile.path,
+            message: 'In-app APK installation is only supported on Android.',
+          );
+        case ApkInstallStatus.failed:
+          return const ApkUpdateResult(
+            status: ApkInstallStatus.failed,
+            message: 'Unable to launch Android package installer.',
+          );
+      }
+    } on TimeoutException {
+      await _closeQuietly(fileSink);
+      await _deleteQuietly(apkFile);
+      return const ApkUpdateResult(
+        status: ApkInstallStatus.failed,
+        message: 'APK download timed out.',
+      );
+    } on SocketException {
+      await _closeQuietly(fileSink);
+      await _deleteQuietly(apkFile);
+      return const ApkUpdateResult(
+        status: ApkInstallStatus.failed,
+        message: 'Network unavailable while downloading APK.',
+      );
+    } on http.ClientException {
+      await _closeQuietly(fileSink);
+      await _deleteQuietly(apkFile);
+      return const ApkUpdateResult(
+        status: ApkInstallStatus.failed,
+        message: 'HTTP error while downloading APK.',
+      );
+    } catch (_) {
+      await _closeQuietly(fileSink);
+      await _deleteQuietly(apkFile);
+      return const ApkUpdateResult(
+        status: ApkInstallStatus.failed,
+        message: 'Unexpected error while downloading or installing APK.',
+      );
+    }
+  }
+
   /// Verifies [apkBytes] against the exact [apkFileName] entry in standard
   /// `sha256sum` output (`<64-hex>  <filename>` or `<64-hex> *<filename>`).
   static bool verifyApkSha256({
@@ -260,7 +490,20 @@ class UpdateService {
     required String apkFileName,
     required String sha256SumsContent,
   }) {
-    if (apkFileName.isEmpty) return false;
+    final expectedHash = _extractExpectedSha256(
+      apkFileName: apkFileName,
+      sha256SumsContent: sha256SumsContent,
+    );
+    if (expectedHash == null) return false;
+    final actualHash = sha256.convert(apkBytes).toString().toLowerCase();
+    return actualHash == expectedHash;
+  }
+
+  static String? _extractExpectedSha256({
+    required String apkFileName,
+    required String sha256SumsContent,
+  }) {
+    if (apkFileName.isEmpty) return null;
 
     String? expectedHash;
     for (final line in const LineSplitter().convert(sha256SumsContent)) {
@@ -272,15 +515,54 @@ class UpdateService {
       final fileName = match.group(2)!;
       if (fileName == apkFileName) {
         if (expectedHash != null && expectedHash != hash) {
-          return false;
+          return null;
         }
         expectedHash = hash;
       }
     }
+    return expectedHash;
+  }
 
-    if (expectedHash == null) return false;
-    final actualHash = sha256.convert(apkBytes).toString().toLowerCase();
-    return actualHash == expectedHash;
+  static Future<ApkInstallStatus> _defaultAndroidApkInstaller(
+    String apkFilePath,
+  ) async {
+    if (!Platform.isAndroid) {
+      return ApkInstallStatus.unsupportedPlatform;
+    }
+    try {
+      final outcome = await _updaterChannel.invokeMethod<String>(
+        'installApk',
+        <String, Object>{'filePath': apkFilePath},
+      );
+      switch (outcome) {
+        case 'launched':
+          return ApkInstallStatus.launchedInstaller;
+        case 'permission_required':
+          return ApkInstallStatus.permissionRequired;
+        default:
+          return ApkInstallStatus.failed;
+      }
+    } on PlatformException {
+      return ApkInstallStatus.failed;
+    } on MissingPluginException {
+      return ApkInstallStatus.failed;
+    }
+  }
+
+  static Future<void> _closeQuietly(IOSink? sink) async {
+    if (sink == null) return;
+    try {
+      await sink.close();
+    } catch (_) {}
+  }
+
+  static Future<void> _deleteQuietly(File? file) async {
+    if (file == null) return;
+    try {
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {}
   }
 
   static Future<String> _defaultVersionReader() async {
@@ -329,4 +611,16 @@ class UpdateService {
     }
     return trimmed;
   }
+}
+
+class _SingleDigestSink implements Sink<Digest> {
+  Digest? digest;
+
+  @override
+  void add(Digest data) {
+    digest = data;
+  }
+
+  @override
+  void close() {}
 }

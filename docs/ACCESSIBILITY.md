@@ -8,13 +8,13 @@
 
 | Screen / Surface | Requirements |
 | :--- | :--- |
-| **Top 40% — Combat Canvas** | Wrapped in `Semantics(label: ..., liveRegion: false)` summarizing active Path, Floor, Enemy/Boss HP%, and Boss countdown; excludes per-tick 20 Hz spam from screen readers. |
-| **Middle 20% — Telemetry Log** | Uses `JetBrains Mono` with tabular figures; supports dynamic text scaling up to `2.0x` via scrollable `ListView` without clipping. `[CRIT]` and `[!]` text prefixes ensure zero colour-only status. |
-| **Bottom 40% — The Docket** | Every upgrade button, socket slot, Farm Lock toggle, and Path switcher meets `>= 48 × 48 dp` minimum tap target. Stat upgrade buttons announce `"Upgrade <Stat> to level <N+1>, costs <Cost> <Material>, <Affordable/Insufficient>"`. |
-| **Path Drawer & Mastery Ledger** | Each Path card uses `MergeSemantics` so TalkBack/VoiceOver reads Path name, Level `X/100`, Status (`Mastered`/`Active`), and Material count as one focus stop. |
+| **Upper Combat Arena** | Wrapped in `Semantics(label: ..., liveRegion: false)` summarizing active Path, Floor, Enemy/Boss HP%, and Boss countdown; excludes per-tick 20 Hz spam from screen readers. |
+| **Upgrades Window** | Every `1x`/`10x`/`MAX` Specialty buy toggle, Gold base stat button, and Boss Seal shrine button meets `>= 48 × 48 dp` minimum tap target. Stat upgrade buttons announce `"Upgrade <Stat> to level <N+1>, costs <Cost> <Material>, <Affordable/Insufficient>"`. |
+| **Equipment Window & Detail Modal** | Equipped slot tiles, `Equip Best`, `Auto Upgrade`, `Auto Salvage` filter buttons, `Salvage Unlocked`, and bottom footer actions (`Equip/Unequip`, `Enhance`, `Reforge`, `Lock`, `Salvage`, `Close`) meet `>= 48 × 48 dp`. Each piece displays a slot icon alongside explicit `[R1..R10]` text and distinct Main Stat / Substat hierarchy. |
+| **Paths Window** | Each Path card uses `MergeSemantics` so TalkBack/VoiceOver reads Path name, Level `X/100`, Status (`Mastered`/`Active`), and Material count as one focus stop. |
 | **Discipline Socket Tray** | Locked sockets announce `"Socket <K>, locked until Floor <F>"`; empty sockets announce `"Socket <K>, empty, double tap to equip"`; equipped sockets announce Ultimate name and effect. |
-| **Layer Wardrobe Modal** | Each brush toggle uses `SwitchListTile` (native semantic checked state) plus explicit move-up/move-down buttons (no drag-only reordering). |
-| **Offline Earnings & Settings Modals** | `barrierDismissible: true`, explicit close button (`>= 48 × 48 dp`), focus moves to modal heading on open. |
+| **Layer Wardrobe Window** | Each brush toggle uses `SwitchListTile` (native semantic checked state) plus explicit move-up/move-down buttons (no drag-only reordering). |
+| **Player Stats, Offline & Settings Modals** | `barrierDismissible: true`, explicit close button (`>= 48 × 48 dp`), focus moves to modal heading on open; in-app updater buttons (`Check for Updates`, `Download & Install`, `Restart to Apply Patch`) meet `>= 48 × 48 dp` and announce progress/status textually. |
 
 ## 3. Mandatory Code Patterns
 
@@ -24,8 +24,8 @@ final reduceMotion = MediaQuery.disableAnimationsOf(context);
 final allowCritFlash = !reduceMotion && !profile.reduceFlash;
 final jitterIntensity = reduceMotion ? 0.0 : 1.2;
 ```
-- Critical-hit polarity inversion MUST enforce a **500 ms minimum cooldown ($\le 2\text{ Hz}$)** in the controller to stay strictly below WCAG 2.3.1's 3-flashes-per-second threshold.
-- Never flash the entire screen; scope inversion strictly to the canvas impact frame / `[CRIT]` badge.
+- Critical-hit flashes MUST enforce a **500 ms minimum cooldown ($\le 2\text{ Hz}$)** in the controller to stay strictly below WCAG 2.3.1's 3-flashes-per-second threshold.
+- Never flash the entire screen or the entire combat arena box border; scope the crit flash strictly to the **enemy silhouette yellow tint (`enemyCritFlash`) + class-colored unique crit animation** (paired with the non-flashing `[CRIT]` badge).
 
 ### Minimum Tap Targets & Merged Semantics
 ```dart
@@ -55,7 +55,7 @@ Implemented in `test/accessibility/a11y_guideline_test.dart`:
 
 ## 5. Known Gaps & Manual Checks
 
-- `CustomPainter` canvas strokes are opaque to Flutter's automated `textContrastGuideline`; contrast is enforced structurally by restricting painter strokes to `AspilosColors.inkPrimary` on `AspilosColors.canvasBg` (`19.08:1` light / `18.88:1` dark).
+- `CustomPainter` canvas strokes are opaque to Flutter's automated `textContrastGuideline`; contrast is enforced structurally via the measured allowlist in `docs/PALETTE.md` (`AspilosColors.inkPrimary`, the 6 class accent inks at `>= 5.28:1`, and `enemyCritFlash` at `3.12:1` light / `12.57:1` dark non-text graphics contrast paired with `Sumi Black` outlines).
 - Real-device TalkBack (Android) and VoiceOver (iOS) traversal order must be verified manually before each store release (`docs/RELEASE.md`).
 
 ## 6. Conventions for New Widgets
