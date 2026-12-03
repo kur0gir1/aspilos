@@ -2,7 +2,7 @@
 
 > *ἄσπιλος* — spotless, unblemished, stainless.
 
-**ÁSPILOS** *(v2.5.0)* is an offline-first incremental mobile RPG built with **Flutter (Dart 3.x)**, **Drift (SQLite)**, and **Riverpod**. Combat runs on a decoupled 20 Hz fixed-timestep simulation loop rendered as procedural sumi-e ink strokes (`CustomPainter`) on digital parchment with per-class accent colors, unique class attack & crit animations, and enemy-only yellow crit flashes — no raster character sprites, no prestige resets, and no Gold bloat.
+**ÁSPILOS** is an offline-first incremental mobile RPG built with **Flutter (Dart 3.x)**, **Drift (SQLite)**, and **Riverpod**. Combat runs on a decoupled 20 Hz fixed-timestep simulation loop rendered as procedural sumi-e ink strokes (`CustomPainter`) on digital parchment with per-class accent colors, unique class attack & crit animations, and enemy-only yellow crit flashes — no raster character sprites, no prestige resets, and no Gold bloat.
 
 ## Core Pillars
 - **Modular Path Mastery:** Level any of the 6 launch Paths (*Warrior, Mage, Rogue, Scribe, Cook, Blacksmith*) to Level 100 using its dedicated floor-dropped material (scaling with active Path level). Switch Paths freely at any time with permanent stat levels and persistent UI buy-mode state; mastered Paths unlock **Global Resonance** (`1.25^M`), an equippable **Ultimate Skill**, and a toggleable **Signature Brush Stroke**.
