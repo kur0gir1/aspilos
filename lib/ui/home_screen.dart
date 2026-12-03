@@ -20,6 +20,7 @@ import 'windows/equipment_window.dart';
 import 'windows/paths_window.dart';
 import 'windows/sockets_window.dart';
 import 'windows/stats_window.dart';
+import 'windows/summon_window.dart';
 import 'windows/upgrades_window.dart';
 import 'windows/wardrobe_window.dart';
 
@@ -98,6 +99,7 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
           PathsWindow(),
           WardrobeWindow(),
           StatsWindow(),
+          SummonWindow(),
         ],
       ),
     );
@@ -602,6 +604,7 @@ class _BottomNavBar extends StatelessWidget {
         ('PATHS', BrushIconType.paths),
         ('WARDROBE', BrushIconType.wardrobe),
         ('STATS', BrushIconType.stats),
+        ('SUMMON', BrushIconType.scroll),
       ];
 
   @override

@@ -6,6 +6,7 @@ import 'combat_state.dart';
 import 'currencies.dart';
 import 'floating_damage_number.dart';
 import 'formulas.dart';
+import 'gacha.dart';
 import 'path_catalog.dart';
 import 'path_id.dart';
 
@@ -686,6 +687,8 @@ class CombatEngine {
       var updatedDust = state.inkDust;
       var updatedSeals = state.bossSeals;
       var updatedReforge = state.reforgeStones;
+      var updatedOracleInk = state.oracleInk + (wasBoss ? 10 : 1);
+      var updatedRelicShards = state.relicShards;
 
       if (wasBoss) {
         updatedSeals += 1;
@@ -718,6 +721,8 @@ class CombatEngine {
           id: 'art_${epochMs}_$seq',
         );
         droppedArtifact = rolled;
+        // Obtaining an artifact grants Relic Shards scaled by rarity tier.
+        updatedRelicShards += rolled.rarity.tierIndex + 1;
 
         final autoSalvage =
             state.autoSalvageRarity >= 0 &&
@@ -729,6 +734,7 @@ class CombatEngine {
           );
           updatedDust = updatedDust + reward.dust;
           updatedReforge += reward.reforgeStones;
+          updatedRelicShards += 2 * (rolled.rarity.tierIndex + 1);
         } else {
           updatedBag.add(rolled);
         }
@@ -848,6 +854,8 @@ class CombatEngine {
         inkDust: updatedDust,
         bossSeals: updatedSeals,
         reforgeStones: updatedReforge,
+        oracleInk: updatedOracleInk,
+        relicShards: updatedRelicShards,
         artifactBag: List<ArtifactItem>.unmodifiable(updatedBag),
         nextArtifactSeq: nextArtifactSeq,
         enemyDeathProgress: 0.01,
@@ -888,8 +896,12 @@ class CombatEngine {
   }
 
   /// Switches the active Path freely with zero currency cost or progress loss.
+  ///
+  /// Locked Myth Classes cannot be equipped until summoned via the Mythic Altar.
   static CombatState switchPath(CombatState state, PathId targetPath) {
     if (state.activePath == targetPath) return state;
+    final progress = state.paths[targetPath];
+    if (progress != null && !progress.isUnlocked) return state;
     return state.copyWith(
       activePath: targetPath,
       attackAccumulator: 0.0,
@@ -1178,6 +1190,7 @@ class CombatEngine {
     final updated = state.copyWith(
       inkDust: state.inkDust + reward.dust,
       reforgeStones: state.reforgeStones + reward.reforgeStones,
+      relicShards: state.relicShards + 2 * (item.rarity.tierIndex + 1),
       artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
     );
     return _applyAutoUpgrade(updated);
@@ -1189,6 +1202,7 @@ class CombatEngine {
     final yieldMult = state.statSummary.salvageYieldMultiplier;
     var dust = state.inkDust;
     var stones = state.reforgeStones;
+    var shards = state.relicShards;
     final kept = <ArtifactItem>[];
     var salvagedAny = false;
 
@@ -1203,6 +1217,7 @@ class CombatEngine {
         );
         dust = dust + reward.dust;
         stones += reward.reforgeStones;
+        shards += 2 * (item.rarity.tierIndex + 1);
       }
     }
     if (!salvagedAny) return state;
@@ -1210,6 +1225,7 @@ class CombatEngine {
     final updated = state.copyWith(
       inkDust: dust,
       reforgeStones: stones,
+      relicShards: shards,
       artifactBag: List<ArtifactItem>.unmodifiable(kept),
     );
     return _applyAutoUpgrade(updated);
@@ -1537,7 +1553,208 @@ class CombatEngine {
         guaranteedCrit: true,
         doubleOnBoss: false,
       ),
+      PathId.musashi => (
+        name: 'Five Rings Slash',
+        cooldownSeconds: 7.0,
+        multiplier: 6.5,
+        ignoreHalfArmor: true,
+        guaranteedCrit: true,
+        doubleOnBoss: false,
+      ),
+      PathId.arthur => (
+        name: 'Pendragon Surge',
+        cooldownSeconds: 8.0,
+        multiplier: 7.0,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: true,
+      ),
+      PathId.sunWukong => (
+        name: 'Havoc in Heaven',
+        cooldownSeconds: 6.0,
+        multiplier: 6.0,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.joan => (
+        name: 'Sacred Charge',
+        cooldownSeconds: 7.0,
+        multiplier: 5.5,
+        ignoreHalfArmor: false,
+        guaranteedCrit: true,
+        doubleOnBoss: true,
+      ),
     };
+  }
+
+  /// Claims startup 1,000-pull milestone [milestoneIndex] (0..4 → Floors 10..50),
+  /// awarding 200 Mythic Altar pulls (`20,000` Oracle Ink).
+  static CombatState claimPullMilestone(CombatState state, int milestoneIndex) {
+    if (!state.canClaimPullMilestone(milestoneIndex)) return state;
+    return state.copyWith(
+      oracleInk: state.oracleInk + kStartupOracleInkPerMilestone,
+      claimedPullMilestonesMask:
+          state.claimedPullMilestonesMask | (1 << milestoneIndex),
+    );
+  }
+
+  /// Executes `1x` or `10x` pulls on the Mythic Altar (Class Banner).
+  static ({CombatState state, GachaPullBatchResult? result}) pullMythBanner(
+    CombatState state,
+    int count, {
+    math.Random? random,
+  }) {
+    final safeCount = count == 10 ? 10 : 1;
+    final cost = safeCount == 10 ? kMythTenPullCost : kMythPullCost;
+    if (state.oracleInk < cost) {
+      return (state: state, result: null);
+    }
+
+    final banner =
+        state.gachaBanners[GachaBannerId.mythClass] ??
+        const GachaBannerState(bannerId: GachaBannerId.mythClass);
+    final rng =
+        random ??
+        math.Random(
+          state.lastEpochMs ^
+              (banner.totalPulls * 0x9E3779B1) ^
+              state.tickCount,
+        );
+    final batch = GachaEngine.rollMythBanner(
+      count: safeCount,
+      bannerState: banner,
+      unlockedPaths: <PathId, bool>{
+        for (final entry in state.paths.entries)
+          entry.key: entry.value.isUnlocked,
+      },
+      constellations: <PathId, int>{
+        for (final entry in state.paths.entries)
+          entry.key: entry.value.constellationLevel,
+      },
+      highestFloor: state.highestFloor,
+      random: rng,
+      nextArtifactSeq: state.nextArtifactSeq,
+    );
+
+    final nextPaths = Map<PathId, PathProgressState>.of(state.paths);
+    var nextInk = state.oracleInk - cost;
+    var nextGold = state.gold;
+    var nextDust = state.inkDust;
+    var nextSeals = state.bossSeals;
+    var nextStones = state.reforgeStones;
+
+    for (final entry in batch.entries) {
+      if (entry.pathId != null) {
+        final pid = entry.pathId!;
+        final existing =
+            nextPaths[pid] ??
+            PathProgressState(
+              pathId: pid,
+              level: 1,
+              exp: BigNum.zero,
+              statLevel: 0,
+              isMastered: false,
+            );
+        nextPaths[pid] = existing.copyWith(
+          isUnlocked: true,
+          constellationLevel: entry.newConstellationLevel,
+        );
+        nextInk += entry.overflowRefundInk;
+        nextStones += entry.overflowRefundReforgeStones;
+      } else {
+        nextGold = nextGold + entry.bonusGold;
+        nextDust = nextDust + entry.bonusInkDust;
+        nextSeals += entry.bonusBossSeals;
+        nextStones += entry.bonusReforgeStones;
+      }
+    }
+
+    final nextBanners = Map<GachaBannerId, GachaBannerState>.of(
+      state.gachaBanners,
+    )..[GachaBannerId.mythClass] = batch.updatedBannerState;
+
+    final updated = state.copyWith(
+      oracleInk: nextInk,
+      gold: nextGold,
+      inkDust: nextDust,
+      bossSeals: nextSeals,
+      reforgeStones: nextStones,
+      paths: Map<PathId, PathProgressState>.unmodifiable(nextPaths),
+      gachaBanners: Map<GachaBannerId, GachaBannerState>.unmodifiable(
+        nextBanners,
+      ),
+    );
+    return (state: updated, result: batch);
+  }
+
+  /// Executes `1x` or `10x` pulls on the Relic Forge (Artifact Banner).
+  static ({CombatState state, GachaPullBatchResult? result}) pullArtifactBanner(
+    CombatState state,
+    int count, {
+    math.Random? random,
+  }) {
+    final safeCount = count == 10 ? 10 : 1;
+    final cost = safeCount == 10 ? kArtifactTenPullCost : kArtifactPullCost;
+    if (state.relicShards < cost) {
+      return (state: state, result: null);
+    }
+
+    final banner =
+        state.gachaBanners[GachaBannerId.artifactSummon] ??
+        const GachaBannerState(bannerId: GachaBannerId.artifactSummon);
+    final rng =
+        random ??
+        math.Random(
+          state.lastEpochMs ^
+              (banner.totalPulls * 0x85EBCA6B) ^
+              state.nextArtifactSeq,
+        );
+    final batch = GachaEngine.rollArtifactBanner(
+      count: safeCount,
+      bannerState: banner,
+      activePath: state.activePath,
+      highestFloor: state.highestFloor,
+      startArtifactSeq: state.nextArtifactSeq,
+      random: rng,
+    );
+
+    final nextBag = List<ArtifactItem>.of(state.artifactBag);
+    var nextDust = state.inkDust;
+    var nextStones = state.reforgeStones;
+    var nextShards = state.relicShards - cost;
+
+    for (final entry in batch.entries) {
+      final item = entry.artifact;
+      if (item == null) continue;
+      if (nextBag.length >= kMaxArtifactBagCapacity) {
+        final reward = ArtifactEnhancer.salvageReward(
+          item,
+          yieldMultiplier: state.statSummary.salvageYieldMultiplier,
+        );
+        nextDust = nextDust + reward.dust;
+        nextStones += reward.reforgeStones;
+        nextShards += 2 * (item.rarity.tierIndex + 1);
+      } else {
+        nextBag.add(item);
+      }
+    }
+
+    final nextBanners = Map<GachaBannerId, GachaBannerState>.of(
+      state.gachaBanners,
+    )..[GachaBannerId.artifactSummon] = batch.updatedBannerState;
+
+    final updated = state.copyWith(
+      relicShards: nextShards,
+      inkDust: nextDust,
+      reforgeStones: nextStones,
+      artifactBag: List<ArtifactItem>.unmodifiable(nextBag),
+      nextArtifactSeq: batch.nextArtifactSeq,
+      gachaBanners: Map<GachaBannerId, GachaBannerState>.unmodifiable(
+        nextBanners,
+      ),
+    );
+    return (state: updated, result: batch);
   }
 
   static double _liveAps(

@@ -204,7 +204,7 @@ void main() {
         await tester.tap(wardrobeTab);
         await tester.pumpAndSettle();
         expect(find.text('SIGNATURE BRUSH WARDROBE'), findsOneWidget);
-        expect(find.text('LAYER ORDER: 1/12'), findsOneWidget);
+        expect(find.text('LAYER ORDER: 1/16'), findsOneWidget);
 
         // Settings gear icon on top right -> Dark polarity & GitHub Releases check
         await tester.tap(find.byTooltip('Settings'));

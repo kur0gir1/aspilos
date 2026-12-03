@@ -62,6 +62,10 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     PathId.puppeteer: Color(0xFF7D2258), // Mulberry Ink
     PathId.merchant: Color(0xFF6E520A), // Gilded Bronze
     PathId.astronomer: Color(0xFF34495E), // Night Slate
+    PathId.musashi: Color(0xFF9A2317), // Vermilion Gold
+    PathId.arthur: Color(0xFF1A3D8F), // Royal Azure
+    PathId.sunWukong: Color(0xFF9C5A00), // Imperial Saffron
+    PathId.joan: Color(0xFF4A4E69), // Argent Slate
   };
 
   static const Map<PathId, Color> darkPathColors = <PathId, Color>{
@@ -77,6 +81,10 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     PathId.puppeteer: Color(0xFFE87EC0), // Mulberry Ink Dark
     PathId.merchant: Color(0xFFE6C25C), // Gilded Bronze Dark
     PathId.astronomer: Color(0xFF8EB2D6), // Night Slate Dark
+    PathId.musashi: Color(0xFFFF8474), // Vermilion Gold Dark
+    PathId.arthur: Color(0xFF7DA6FF), // Royal Azure Dark
+    PathId.sunWukong: Color(0xFFFFC247), // Imperial Saffron Dark
+    PathId.joan: Color(0xFFD6DCFF), // Argent Slate Dark
   };
 
   final Color canvasBg;

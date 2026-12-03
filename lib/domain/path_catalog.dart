@@ -491,4 +491,152 @@ const Map<PathId, PathSpec> kPathCatalog = <PathId, PathSpec>{
       ),
     ],
   ),
+  PathId.musashi: PathSpec(
+    pathId: PathId.musashi,
+    statName: 'Niten Dual-Cleave',
+    basicAttackName: 'Twin Ink Cut',
+    ultimateName: 'Book of Five Rings',
+    ultimateDescription:
+        'Every 5th strike unleashes a 5-slash ink chain dealing 5.0x Strike '
+        'that ignores Boss Armor.',
+    brushDescription: 'Crossed katana & wakizashi ink strokes',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Void Stance',
+        description: '+20% Attack Speed and +15% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Water Cut',
+        description: 'Every 4th hit cleaves twice for 2.5x Strike.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Fire Timing',
+        description: '+35% Crit Multiplier on twin strikes.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Earth Grounding',
+        description: '+30% Boss Damage and +15% Armor Penetration.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Undefeated Duelist',
+        description: '+40% total Strike and +20% dual-strike chance.',
+      ),
+    ],
+  ),
+  PathId.arthur: PathSpec(
+    pathId: PathId.arthur,
+    statName: 'Sovereign Edge',
+    basicAttackName: 'Radiant Cleave',
+    ultimateName: 'Excalibur Dawn',
+    ultimateDescription:
+        'Every 12s fires a golden-ink beam for 12.0x Strike and boosts all '
+        'Ultimates by +25% vs Bosses.',
+    brushDescription: 'Radiant ink crown & upright greatsword halo',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Knights Oath',
+        description: '+25% total Strike against all foes.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Avalon Edge',
+        description: '+30% Boss Damage during 30s trials.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Pendragon Surge',
+        description: 'Every 8s unleashes a radiant wave for 5.0x Strike.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Crown Authority',
+        description: '+25% Crit Multiplier and +15% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Once & Future',
+        description: '+45% Boss Damage and +25% Global Resonance power.',
+      ),
+    ],
+  ),
+  PathId.sunWukong: PathSpec(
+    pathId: PathId.sunWukong,
+    statName: '72 Clones',
+    basicAttackName: 'Ruyi Vault',
+    ultimateName: 'Ruyi Jingu Bang',
+    ultimateDescription:
+        'Every 15s sweeps the arena with the extending ink staff, granting '
+        '3.0x Attack Speed for 6.0s.',
+    brushDescription: 'Twin pheasant plumes, golden headband & staff',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Somersault Cloud',
+        description: '+25% Attack Speed and +10% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Hair Clones',
+        description: 'Summons an autonomous ink clone striking at 45% Strike.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Golden Gaze',
+        description: '+30% Crit Multiplier and +20% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Havoc in Heaven',
+        description: 'Every 6s slams the staff for 6.0x Strike.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Great Sage',
+        description: '+35% total Strike and +1 extra autonomous clone.',
+      ),
+    ],
+  ),
+  PathId.joan: PathSpec(
+    pathId: PathId.joan,
+    statName: 'Unbroken Standard',
+    basicAttackName: 'Standard Thrust',
+    ultimateName: 'Orléans Rally',
+    ultimateDescription:
+        'Plants an ink war-banner at encounter start granting +40% Global DPS '
+        'and +20% Crit Chance.',
+    brushDescription: 'Flowing ink war-standard & haloed lance',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Steadfast Vow',
+        description: '+15% Crit Chance and +20% Strike.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Banner March',
+        description: '+20% Attack Speed while banner aura is active.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Sacred Charge',
+        description: 'Every 7s pierces the enemy for 5.5x Strike.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Maid of Orléans',
+        description: '+35% Crit Multiplier and +25% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Undying Flame',
+        description: '+40% Global DPS multiplier while active.',
+      ),
+    ],
+  ),
 };

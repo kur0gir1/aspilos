@@ -44,11 +44,17 @@ class PlayerProfiles extends Table {
   IntColumn get characterExpExponent =>
       integer().withDefault(const Constant(0))();
 
+  // v5.0 Gacha currencies & startup 1,000-pull milestone claim bitmask
+  IntColumn get oracleInk => integer().withDefault(const Constant(0))();
+  IntColumn get relicShards => integer().withDefault(const Constant(0))();
+  IntColumn get claimedPullMilestonesMask =>
+      integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
 
-/// Mastered and in-progress Paths (seeded with all 6 launch Paths).
+/// Mastered and in-progress Paths (12 Standard + 4 Myth Classes).
 class PathMasteries extends Table {
   TextColumn get pathId => text()();
   IntColumn get currentLevel => integer().withDefault(const Constant(1))();
@@ -57,6 +63,10 @@ class PathMasteries extends Table {
   IntColumn get statLevel => integer().withDefault(const Constant(0))();
   BoolColumn get isMastered => boolean().withDefault(const Constant(false))();
   IntColumn get masteredAtEpochMs => integer().nullable()();
+  // v5.0 Myth Class unlock & Genshin-style Constellation rank (0..6)
+  BoolColumn get isUnlocked => boolean().withDefault(const Constant(true))();
+  IntColumn get constellationLevel =>
+      integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {pathId};
@@ -128,4 +138,17 @@ class BossShrineUpgrades extends Table {
 
   @override
   Set<Column> get primaryKey => {shrineId};
+}
+
+/// Persisted pity & 50/50 guarantee state per gacha banner (`v5.0`).
+@DataClassName('GachaBannerRecord')
+class GachaBannerStates extends Table {
+  TextColumn get bannerId => text()();
+  IntColumn get pityCount => integer().withDefault(const Constant(0))();
+  IntColumn get totalPulls => integer().withDefault(const Constant(0))();
+  BoolColumn get guaranteedFeatured =>
+      boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {bannerId};
 }

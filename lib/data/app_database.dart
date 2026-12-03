@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../domain/currencies.dart';
+import '../domain/gacha.dart';
 import '../domain/path_id.dart';
 import 'tables.dart';
 
@@ -21,6 +22,7 @@ part 'app_database.g.dart';
     ArtifactItems,
     BaseStatUpgrades,
     BossShrineUpgrades,
+    GachaBannerStates,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -37,7 +39,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -70,7 +72,18 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(playerProfiles, playerProfiles.characterExpExponent);
         await _backfillCharacterLevel();
       }
-      if (from < 4) {
+      if (from < 5) {
+        await m.addColumn(playerProfiles, playerProfiles.oracleInk);
+        await m.addColumn(playerProfiles, playerProfiles.relicShards);
+        await m.addColumn(
+          playerProfiles,
+          playerProfiles.claimedPullMilestonesMask,
+        );
+        await m.addColumn(pathMasteries, pathMasteries.isUnlocked);
+        await m.addColumn(pathMasteries, pathMasteries.constellationLevel);
+        await m.createTable(gachaBannerStates);
+      }
+      if (from < 5) {
         await seedInitialData();
       }
     },
@@ -79,8 +92,14 @@ class AppDatabase extends _$AppDatabase {
   /// Backfills Global Character Level from legacy Path levels (`1 + sum(level - 1)`)
   /// so upgrading from v1/v2/v3 preserves earned level-up base stats.
   Future<void> _backfillCharacterLevel() async {
-    final rows = await select(pathMasteries).get();
-    final totalUps = rows.fold<int>(0, (sum, r) => sum + (r.currentLevel - 1));
+    // Raw SQL avoids referencing columns added in later migrations (e.g. v5)
+    // when upgrading directly from v1..v3 to v5+.
+    final rows = await customSelect('SELECT current_level FROM path_masteries')
+        .get();
+    final totalUps = rows.fold<int>(
+      0,
+      (sum, r) => sum + ((r.read<int>('current_level')) - 1),
+    );
     final level = 1 + (totalUps > 0 ? totalUps : 0);
     await (update(playerProfiles)..where((t) => t.id.equals(1))).write(
       PlayerProfilesCompanion(characterLevel: Value(level)),
@@ -119,7 +138,10 @@ class AppDatabase extends _$AppDatabase {
 
       for (final path in PathId.values) {
         await into(pathMasteries).insert(
-          PathMasteriesCompanion.insert(pathId: path.id),
+          PathMasteriesCompanion.insert(
+            pathId: path.id,
+            isUnlocked: Value(!path.isMythic),
+          ),
           mode: InsertMode.insertOrIgnore,
         );
         await into(inventoryMaterials).insert(
@@ -153,6 +175,13 @@ class AppDatabase extends _$AppDatabase {
       for (final shrine in ShrineType.values) {
         await into(bossShrineUpgrades).insert(
           BossShrineUpgradesCompanion.insert(shrineId: shrine.id),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+
+      for (final banner in GachaBannerId.values) {
+        await into(gachaBannerStates).insert(
+          GachaBannerStatesCompanion.insert(bannerId: banner.id),
           mode: InsertMode.insertOrIgnore,
         );
       }
@@ -203,5 +232,11 @@ class AppDatabase extends _$AppDatabase {
     return (select(
       bossShrineUpgrades,
     )..orderBy([(t) => OrderingTerm.asc(t.shrineId)])).get();
+  }
+
+  Future<List<GachaBannerRecord>> getAllGachaBanners() {
+    return (select(
+      gachaBannerStates,
+    )..orderBy([(t) => OrderingTerm.asc(t.bannerId)])).get();
   }
 }

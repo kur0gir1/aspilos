@@ -95,6 +95,43 @@ enum PathId {
     materialName: 'Bronze Shards',
     strokeId: 'stroke_astronomer_ring',
     defaultDrawOrder: 11,
+  ),
+  // Myth Classes (summonable via Mythic Altar; locked until pulled).
+  musashi(
+    id: 'musashi',
+    displayName: 'Musashi',
+    materialId: 'driftwood_shavings',
+    materialName: 'Driftwood Shavings',
+    strokeId: 'stroke_musashi_twin_blades',
+    defaultDrawOrder: 12,
+    isMythic: true,
+  ),
+  arthur(
+    id: 'arthur',
+    displayName: 'Arthur',
+    materialId: 'crown_filings',
+    materialName: 'Meteoric Filings',
+    strokeId: 'stroke_arthur_excalibur_crown',
+    defaultDrawOrder: 13,
+    isMythic: true,
+  ),
+  sunWukong(
+    id: 'sun_wukong',
+    displayName: 'Sun Wukong',
+    materialId: 'cloud_silk',
+    materialName: 'Cloud Silk',
+    strokeId: 'stroke_wukong_ruyi_plumes',
+    defaultDrawOrder: 14,
+    isMythic: true,
+  ),
+  joan(
+    id: 'joan',
+    displayName: 'Joan',
+    materialId: 'banner_ash',
+    materialName: 'Banner Ash',
+    strokeId: 'stroke_joan_war_standard',
+    defaultDrawOrder: 15,
+    isMythic: true,
   );
 
   const PathId({
@@ -104,6 +141,7 @@ enum PathId {
     required this.materialName,
     required this.strokeId,
     required this.defaultDrawOrder,
+    this.isMythic = false,
   });
 
   final String id;
@@ -112,6 +150,15 @@ enum PathId {
   final String materialName;
   final String strokeId;
   final int defaultDrawOrder;
+  final bool isMythic;
+
+  /// The 12 always-unlocked Standard Paths (also the 50/50 standard banner pool).
+  static List<PathId> get standardPaths =>
+      values.where((p) => !p.isMythic).toList(growable: false);
+
+  /// The Myth Classes unlocked through the Mythic Altar banner.
+  static List<PathId> get mythicPaths =>
+      values.where((p) => p.isMythic).toList(growable: false);
 }
 
 /// Floor milestones unlocking each of the 5 Discipline Sockets (indices 0..4).

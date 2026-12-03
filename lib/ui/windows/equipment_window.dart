@@ -494,7 +494,8 @@ class _BagArtifactTile extends StatelessWidget {
                   ),
                   for (final sub in item.substats)
                     Text(
-                      '• ${_formatArtifactRoll(sub)}',
+                      '• ${_formatArtifactRoll(sub)}'
+                      '${sub.upgradeCount > 0 ? ' (+${sub.upgradeCount})' : ''}',
                       style: TextStyle(fontSize: 11, color: bodyTextColor),
                     ),
                   if (item.uniqueEffect != null &&
@@ -716,7 +717,8 @@ class _ArtifactDetailDialog extends ConsumerWidget {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 2),
                           child: Text(
-                            '• ${_formatArtifactRoll(sub)}',
+                            '• ${_formatArtifactRoll(sub)}'
+                            '${sub.upgradeCount > 0 ? ' (+${sub.upgradeCount})' : ''}',
                             style: TextStyle(fontSize: 12, color: bodyColor),
                           ),
                         ),

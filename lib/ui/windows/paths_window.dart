@@ -29,6 +29,10 @@ class PathsWindow extends ConsumerWidget {
       PathId.puppeteer => BrushIconType.scroll,
       PathId.merchant => BrushIconType.gold,
       PathId.astronomer => BrushIconType.socket,
+      PathId.musashi => BrushIconType.sword,
+      PathId.arthur => BrushIconType.boss,
+      PathId.sunWukong => BrushIconType.flame,
+      PathId.joan => BrushIconType.scroll,
     };
   }
 
@@ -104,17 +108,21 @@ class _PathCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
     final pathColor = colors.pathColorFor(pathId);
-    final statusText = isActive
-        ? 'ACTIVE'
-        : (progress.isMastered
-              ? 'MASTERED'
-              : (progress.level > 1 || progress.statLevel > 0
-                    ? 'IN PROGRESS'
-                    : 'UNTOUCHED'));
+    final bool isUnlocked = progress.isUnlocked as bool;
+    final int cLevel = progress.constellationLevel as int;
+    final statusText = !isUnlocked
+        ? 'MYTH · SUMMON TO UNLOCK'
+        : (isActive
+              ? 'ACTIVE'
+              : (progress.isMastered
+                    ? 'MASTERED'
+                    : (progress.level > 1 || progress.statLevel > 0
+                          ? 'IN PROGRESS'
+                          : 'UNTOUCHED')));
 
     return MergeSemantics(
       child: InkWell(
-        onTap: onSelect,
+        onTap: isUnlocked ? onSelect : null,
         child: DryBrushFrame(
           isSelected: isActive,
           borderColor: isActive ? pathColor : null,
@@ -123,7 +131,11 @@ class _PathCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              BrushIcon(type: iconType, size: 22, color: pathColor),
+              BrushIcon(
+                type: isUnlocked ? iconType : BrushIconType.lock,
+                size: 22,
+                color: isUnlocked ? pathColor : colors.inkMuted,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -139,9 +151,25 @@ class _PathCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: pathColor,
+                            color: isUnlocked ? pathColor : colors.inkMuted,
                           ),
                         ),
+                        if (isUnlocked)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            color: colors.surfaceRecessed,
+                            child: Text(
+                              'C$cLevel',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: pathColor,
+                              ),
+                            ),
+                          ),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,

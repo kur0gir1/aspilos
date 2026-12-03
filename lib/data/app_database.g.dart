@@ -357,6 +357,42 @@ class $PlayerProfilesTable extends PlayerProfiles
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _oracleInkMeta = const VerificationMeta(
+    'oracleInk',
+  );
+  @override
+  late final GeneratedColumn<int> oracleInk = GeneratedColumn<int>(
+    'oracle_ink',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _relicShardsMeta = const VerificationMeta(
+    'relicShards',
+  );
+  @override
+  late final GeneratedColumn<int> relicShards = GeneratedColumn<int>(
+    'relic_shards',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _claimedPullMilestonesMaskMeta =
+      const VerificationMeta('claimedPullMilestonesMask');
+  @override
+  late final GeneratedColumn<int> claimedPullMilestonesMask =
+      GeneratedColumn<int>(
+        'claimed_pull_milestones_mask',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0),
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -387,6 +423,9 @@ class $PlayerProfilesTable extends PlayerProfiles
     characterLevel,
     characterExpMantissa,
     characterExpExponent,
+    oracleInk,
+    relicShards,
+    claimedPullMilestonesMask,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -639,6 +678,30 @@ class $PlayerProfilesTable extends PlayerProfiles
         ),
       );
     }
+    if (data.containsKey('oracle_ink')) {
+      context.handle(
+        _oracleInkMeta,
+        oracleInk.isAcceptableOrUnknown(data['oracle_ink']!, _oracleInkMeta),
+      );
+    }
+    if (data.containsKey('relic_shards')) {
+      context.handle(
+        _relicShardsMeta,
+        relicShards.isAcceptableOrUnknown(
+          data['relic_shards']!,
+          _relicShardsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('claimed_pull_milestones_mask')) {
+      context.handle(
+        _claimedPullMilestonesMaskMeta,
+        claimedPullMilestonesMask.isAcceptableOrUnknown(
+          data['claimed_pull_milestones_mask']!,
+          _claimedPullMilestonesMaskMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -760,6 +823,18 @@ class $PlayerProfilesTable extends PlayerProfiles
         DriftSqlType.int,
         data['${effectivePrefix}character_exp_exponent'],
       )!,
+      oracleInk: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}oracle_ink'],
+      )!,
+      relicShards: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}relic_shards'],
+      )!,
+      claimedPullMilestonesMask: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}claimed_pull_milestones_mask'],
+      )!,
     );
   }
 
@@ -798,6 +873,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
   final int characterLevel;
   final double characterExpMantissa;
   final int characterExpExponent;
+  final int oracleInk;
+  final int relicShards;
+  final int claimedPullMilestonesMask;
   const PlayerProfile({
     required this.id,
     required this.currentFloor,
@@ -827,6 +905,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     required this.characterLevel,
     required this.characterExpMantissa,
     required this.characterExpExponent,
+    required this.oracleInk,
+    required this.relicShards,
+    required this.claimedPullMilestonesMask,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -859,6 +940,11 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     map['character_level'] = Variable<int>(characterLevel);
     map['character_exp_mantissa'] = Variable<double>(characterExpMantissa);
     map['character_exp_exponent'] = Variable<int>(characterExpExponent);
+    map['oracle_ink'] = Variable<int>(oracleInk);
+    map['relic_shards'] = Variable<int>(relicShards);
+    map['claimed_pull_milestones_mask'] = Variable<int>(
+      claimedPullMilestonesMask,
+    );
     return map;
   }
 
@@ -892,6 +978,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       characterLevel: Value(characterLevel),
       characterExpMantissa: Value(characterExpMantissa),
       characterExpExponent: Value(characterExpExponent),
+      oracleInk: Value(oracleInk),
+      relicShards: Value(relicShards),
+      claimedPullMilestonesMask: Value(claimedPullMilestonesMask),
     );
   }
 
@@ -935,6 +1024,11 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       characterExpExponent: serializer.fromJson<int>(
         json['characterExpExponent'],
       ),
+      oracleInk: serializer.fromJson<int>(json['oracleInk']),
+      relicShards: serializer.fromJson<int>(json['relicShards']),
+      claimedPullMilestonesMask: serializer.fromJson<int>(
+        json['claimedPullMilestonesMask'],
+      ),
     );
   }
   @override
@@ -969,6 +1063,11 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       'characterLevel': serializer.toJson<int>(characterLevel),
       'characterExpMantissa': serializer.toJson<double>(characterExpMantissa),
       'characterExpExponent': serializer.toJson<int>(characterExpExponent),
+      'oracleInk': serializer.toJson<int>(oracleInk),
+      'relicShards': serializer.toJson<int>(relicShards),
+      'claimedPullMilestonesMask': serializer.toJson<int>(
+        claimedPullMilestonesMask,
+      ),
     };
   }
 
@@ -1001,6 +1100,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     int? characterLevel,
     double? characterExpMantissa,
     int? characterExpExponent,
+    int? oracleInk,
+    int? relicShards,
+    int? claimedPullMilestonesMask,
   }) => PlayerProfile(
     id: id ?? this.id,
     currentFloor: currentFloor ?? this.currentFloor,
@@ -1030,6 +1132,10 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     characterLevel: characterLevel ?? this.characterLevel,
     characterExpMantissa: characterExpMantissa ?? this.characterExpMantissa,
     characterExpExponent: characterExpExponent ?? this.characterExpExponent,
+    oracleInk: oracleInk ?? this.oracleInk,
+    relicShards: relicShards ?? this.relicShards,
+    claimedPullMilestonesMask:
+        claimedPullMilestonesMask ?? this.claimedPullMilestonesMask,
   );
   PlayerProfile copyWithCompanion(PlayerProfilesCompanion data) {
     return PlayerProfile(
@@ -1111,6 +1217,13 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
       characterExpExponent: data.characterExpExponent.present
           ? data.characterExpExponent.value
           : this.characterExpExponent,
+      oracleInk: data.oracleInk.present ? data.oracleInk.value : this.oracleInk,
+      relicShards: data.relicShards.present
+          ? data.relicShards.value
+          : this.relicShards,
+      claimedPullMilestonesMask: data.claimedPullMilestonesMask.present
+          ? data.claimedPullMilestonesMask.value
+          : this.claimedPullMilestonesMask,
     );
   }
 
@@ -1144,7 +1257,10 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
           ..write('autoUpgradeArtifacts: $autoUpgradeArtifacts, ')
           ..write('characterLevel: $characterLevel, ')
           ..write('characterExpMantissa: $characterExpMantissa, ')
-          ..write('characterExpExponent: $characterExpExponent')
+          ..write('characterExpExponent: $characterExpExponent, ')
+          ..write('oracleInk: $oracleInk, ')
+          ..write('relicShards: $relicShards, ')
+          ..write('claimedPullMilestonesMask: $claimedPullMilestonesMask')
           ..write(')'))
         .toString();
   }
@@ -1179,6 +1295,9 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
     characterLevel,
     characterExpMantissa,
     characterExpExponent,
+    oracleInk,
+    relicShards,
+    claimedPullMilestonesMask,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1211,7 +1330,10 @@ class PlayerProfile extends DataClass implements Insertable<PlayerProfile> {
           other.autoUpgradeArtifacts == this.autoUpgradeArtifacts &&
           other.characterLevel == this.characterLevel &&
           other.characterExpMantissa == this.characterExpMantissa &&
-          other.characterExpExponent == this.characterExpExponent);
+          other.characterExpExponent == this.characterExpExponent &&
+          other.oracleInk == this.oracleInk &&
+          other.relicShards == this.relicShards &&
+          other.claimedPullMilestonesMask == this.claimedPullMilestonesMask);
 }
 
 class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
@@ -1243,6 +1365,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
   final Value<int> characterLevel;
   final Value<double> characterExpMantissa;
   final Value<int> characterExpExponent;
+  final Value<int> oracleInk;
+  final Value<int> relicShards;
+  final Value<int> claimedPullMilestonesMask;
   const PlayerProfilesCompanion({
     this.id = const Value.absent(),
     this.currentFloor = const Value.absent(),
@@ -1272,6 +1397,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     this.characterLevel = const Value.absent(),
     this.characterExpMantissa = const Value.absent(),
     this.characterExpExponent = const Value.absent(),
+    this.oracleInk = const Value.absent(),
+    this.relicShards = const Value.absent(),
+    this.claimedPullMilestonesMask = const Value.absent(),
   });
   PlayerProfilesCompanion.insert({
     this.id = const Value.absent(),
@@ -1302,6 +1430,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     this.characterLevel = const Value.absent(),
     this.characterExpMantissa = const Value.absent(),
     this.characterExpExponent = const Value.absent(),
+    this.oracleInk = const Value.absent(),
+    this.relicShards = const Value.absent(),
+    this.claimedPullMilestonesMask = const Value.absent(),
   }) : lastEpochMs = Value(lastEpochMs);
   static Insertable<PlayerProfile> custom({
     Expression<int>? id,
@@ -1332,6 +1463,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     Expression<int>? characterLevel,
     Expression<double>? characterExpMantissa,
     Expression<int>? characterExpExponent,
+    Expression<int>? oracleInk,
+    Expression<int>? relicShards,
+    Expression<int>? claimedPullMilestonesMask,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1365,6 +1499,10 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
         'character_exp_mantissa': characterExpMantissa,
       if (characterExpExponent != null)
         'character_exp_exponent': characterExpExponent,
+      if (oracleInk != null) 'oracle_ink': oracleInk,
+      if (relicShards != null) 'relic_shards': relicShards,
+      if (claimedPullMilestonesMask != null)
+        'claimed_pull_milestones_mask': claimedPullMilestonesMask,
     });
   }
 
@@ -1397,6 +1535,9 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     Value<int>? characterLevel,
     Value<double>? characterExpMantissa,
     Value<int>? characterExpExponent,
+    Value<int>? oracleInk,
+    Value<int>? relicShards,
+    Value<int>? claimedPullMilestonesMask,
   }) {
     return PlayerProfilesCompanion(
       id: id ?? this.id,
@@ -1427,6 +1568,10 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
       characterLevel: characterLevel ?? this.characterLevel,
       characterExpMantissa: characterExpMantissa ?? this.characterExpMantissa,
       characterExpExponent: characterExpExponent ?? this.characterExpExponent,
+      oracleInk: oracleInk ?? this.oracleInk,
+      relicShards: relicShards ?? this.relicShards,
+      claimedPullMilestonesMask:
+          claimedPullMilestonesMask ?? this.claimedPullMilestonesMask,
     );
   }
 
@@ -1521,6 +1666,17 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
     if (characterExpExponent.present) {
       map['character_exp_exponent'] = Variable<int>(characterExpExponent.value);
     }
+    if (oracleInk.present) {
+      map['oracle_ink'] = Variable<int>(oracleInk.value);
+    }
+    if (relicShards.present) {
+      map['relic_shards'] = Variable<int>(relicShards.value);
+    }
+    if (claimedPullMilestonesMask.present) {
+      map['claimed_pull_milestones_mask'] = Variable<int>(
+        claimedPullMilestonesMask.value,
+      );
+    }
     return map;
   }
 
@@ -1554,7 +1710,10 @@ class PlayerProfilesCompanion extends UpdateCompanion<PlayerProfile> {
           ..write('autoUpgradeArtifacts: $autoUpgradeArtifacts, ')
           ..write('characterLevel: $characterLevel, ')
           ..write('characterExpMantissa: $characterExpMantissa, ')
-          ..write('characterExpExponent: $characterExpExponent')
+          ..write('characterExpExponent: $characterExpExponent, ')
+          ..write('oracleInk: $oracleInk, ')
+          ..write('relicShards: $relicShards, ')
+          ..write('claimedPullMilestonesMask: $claimedPullMilestonesMask')
           ..write(')'))
         .toString();
   }
@@ -1649,6 +1808,32 @@ class $PathMasteriesTable extends PathMasteries
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isUnlockedMeta = const VerificationMeta(
+    'isUnlocked',
+  );
+  @override
+  late final GeneratedColumn<bool> isUnlocked = GeneratedColumn<bool>(
+    'is_unlocked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_unlocked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _constellationLevelMeta =
+      const VerificationMeta('constellationLevel');
+  @override
+  late final GeneratedColumn<int> constellationLevel = GeneratedColumn<int>(
+    'constellation_level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     pathId,
@@ -1658,6 +1843,8 @@ class $PathMasteriesTable extends PathMasteries
     statLevel,
     isMastered,
     masteredAtEpochMs,
+    isUnlocked,
+    constellationLevel,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1727,6 +1914,21 @@ class $PathMasteriesTable extends PathMasteries
         ),
       );
     }
+    if (data.containsKey('is_unlocked')) {
+      context.handle(
+        _isUnlockedMeta,
+        isUnlocked.isAcceptableOrUnknown(data['is_unlocked']!, _isUnlockedMeta),
+      );
+    }
+    if (data.containsKey('constellation_level')) {
+      context.handle(
+        _constellationLevelMeta,
+        constellationLevel.isAcceptableOrUnknown(
+          data['constellation_level']!,
+          _constellationLevelMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1764,6 +1966,14 @@ class $PathMasteriesTable extends PathMasteries
         DriftSqlType.int,
         data['${effectivePrefix}mastered_at_epoch_ms'],
       ),
+      isUnlocked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_unlocked'],
+      )!,
+      constellationLevel: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}constellation_level'],
+      )!,
     );
   }
 
@@ -1781,6 +1991,8 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
   final int statLevel;
   final bool isMastered;
   final int? masteredAtEpochMs;
+  final bool isUnlocked;
+  final int constellationLevel;
   const PathMastery({
     required this.pathId,
     required this.currentLevel,
@@ -1789,6 +2001,8 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
     required this.statLevel,
     required this.isMastered,
     this.masteredAtEpochMs,
+    required this.isUnlocked,
+    required this.constellationLevel,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1802,6 +2016,8 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
     if (!nullToAbsent || masteredAtEpochMs != null) {
       map['mastered_at_epoch_ms'] = Variable<int>(masteredAtEpochMs);
     }
+    map['is_unlocked'] = Variable<bool>(isUnlocked);
+    map['constellation_level'] = Variable<int>(constellationLevel);
     return map;
   }
 
@@ -1816,6 +2032,8 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
       masteredAtEpochMs: masteredAtEpochMs == null && nullToAbsent
           ? const Value.absent()
           : Value(masteredAtEpochMs),
+      isUnlocked: Value(isUnlocked),
+      constellationLevel: Value(constellationLevel),
     );
   }
 
@@ -1832,6 +2050,8 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
       statLevel: serializer.fromJson<int>(json['statLevel']),
       isMastered: serializer.fromJson<bool>(json['isMastered']),
       masteredAtEpochMs: serializer.fromJson<int?>(json['masteredAtEpochMs']),
+      isUnlocked: serializer.fromJson<bool>(json['isUnlocked']),
+      constellationLevel: serializer.fromJson<int>(json['constellationLevel']),
     );
   }
   @override
@@ -1845,6 +2065,8 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
       'statLevel': serializer.toJson<int>(statLevel),
       'isMastered': serializer.toJson<bool>(isMastered),
       'masteredAtEpochMs': serializer.toJson<int?>(masteredAtEpochMs),
+      'isUnlocked': serializer.toJson<bool>(isUnlocked),
+      'constellationLevel': serializer.toJson<int>(constellationLevel),
     };
   }
 
@@ -1856,6 +2078,8 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
     int? statLevel,
     bool? isMastered,
     Value<int?> masteredAtEpochMs = const Value.absent(),
+    bool? isUnlocked,
+    int? constellationLevel,
   }) => PathMastery(
     pathId: pathId ?? this.pathId,
     currentLevel: currentLevel ?? this.currentLevel,
@@ -1866,6 +2090,8 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
     masteredAtEpochMs: masteredAtEpochMs.present
         ? masteredAtEpochMs.value
         : this.masteredAtEpochMs,
+    isUnlocked: isUnlocked ?? this.isUnlocked,
+    constellationLevel: constellationLevel ?? this.constellationLevel,
   );
   PathMastery copyWithCompanion(PathMasteriesCompanion data) {
     return PathMastery(
@@ -1886,6 +2112,12 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
       masteredAtEpochMs: data.masteredAtEpochMs.present
           ? data.masteredAtEpochMs.value
           : this.masteredAtEpochMs,
+      isUnlocked: data.isUnlocked.present
+          ? data.isUnlocked.value
+          : this.isUnlocked,
+      constellationLevel: data.constellationLevel.present
+          ? data.constellationLevel.value
+          : this.constellationLevel,
     );
   }
 
@@ -1898,7 +2130,9 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
           ..write('expExponent: $expExponent, ')
           ..write('statLevel: $statLevel, ')
           ..write('isMastered: $isMastered, ')
-          ..write('masteredAtEpochMs: $masteredAtEpochMs')
+          ..write('masteredAtEpochMs: $masteredAtEpochMs, ')
+          ..write('isUnlocked: $isUnlocked, ')
+          ..write('constellationLevel: $constellationLevel')
           ..write(')'))
         .toString();
   }
@@ -1912,6 +2146,8 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
     statLevel,
     isMastered,
     masteredAtEpochMs,
+    isUnlocked,
+    constellationLevel,
   );
   @override
   bool operator ==(Object other) =>
@@ -1923,7 +2159,9 @@ class PathMastery extends DataClass implements Insertable<PathMastery> {
           other.expExponent == this.expExponent &&
           other.statLevel == this.statLevel &&
           other.isMastered == this.isMastered &&
-          other.masteredAtEpochMs == this.masteredAtEpochMs);
+          other.masteredAtEpochMs == this.masteredAtEpochMs &&
+          other.isUnlocked == this.isUnlocked &&
+          other.constellationLevel == this.constellationLevel);
 }
 
 class PathMasteriesCompanion extends UpdateCompanion<PathMastery> {
@@ -1934,6 +2172,8 @@ class PathMasteriesCompanion extends UpdateCompanion<PathMastery> {
   final Value<int> statLevel;
   final Value<bool> isMastered;
   final Value<int?> masteredAtEpochMs;
+  final Value<bool> isUnlocked;
+  final Value<int> constellationLevel;
   final Value<int> rowid;
   const PathMasteriesCompanion({
     this.pathId = const Value.absent(),
@@ -1943,6 +2183,8 @@ class PathMasteriesCompanion extends UpdateCompanion<PathMastery> {
     this.statLevel = const Value.absent(),
     this.isMastered = const Value.absent(),
     this.masteredAtEpochMs = const Value.absent(),
+    this.isUnlocked = const Value.absent(),
+    this.constellationLevel = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PathMasteriesCompanion.insert({
@@ -1953,6 +2195,8 @@ class PathMasteriesCompanion extends UpdateCompanion<PathMastery> {
     this.statLevel = const Value.absent(),
     this.isMastered = const Value.absent(),
     this.masteredAtEpochMs = const Value.absent(),
+    this.isUnlocked = const Value.absent(),
+    this.constellationLevel = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : pathId = Value(pathId);
   static Insertable<PathMastery> custom({
@@ -1963,6 +2207,8 @@ class PathMasteriesCompanion extends UpdateCompanion<PathMastery> {
     Expression<int>? statLevel,
     Expression<bool>? isMastered,
     Expression<int>? masteredAtEpochMs,
+    Expression<bool>? isUnlocked,
+    Expression<int>? constellationLevel,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1973,6 +2219,8 @@ class PathMasteriesCompanion extends UpdateCompanion<PathMastery> {
       if (statLevel != null) 'stat_level': statLevel,
       if (isMastered != null) 'is_mastered': isMastered,
       if (masteredAtEpochMs != null) 'mastered_at_epoch_ms': masteredAtEpochMs,
+      if (isUnlocked != null) 'is_unlocked': isUnlocked,
+      if (constellationLevel != null) 'constellation_level': constellationLevel,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1985,6 +2233,8 @@ class PathMasteriesCompanion extends UpdateCompanion<PathMastery> {
     Value<int>? statLevel,
     Value<bool>? isMastered,
     Value<int?>? masteredAtEpochMs,
+    Value<bool>? isUnlocked,
+    Value<int>? constellationLevel,
     Value<int>? rowid,
   }) {
     return PathMasteriesCompanion(
@@ -1995,6 +2245,8 @@ class PathMasteriesCompanion extends UpdateCompanion<PathMastery> {
       statLevel: statLevel ?? this.statLevel,
       isMastered: isMastered ?? this.isMastered,
       masteredAtEpochMs: masteredAtEpochMs ?? this.masteredAtEpochMs,
+      isUnlocked: isUnlocked ?? this.isUnlocked,
+      constellationLevel: constellationLevel ?? this.constellationLevel,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2023,6 +2275,12 @@ class PathMasteriesCompanion extends UpdateCompanion<PathMastery> {
     if (masteredAtEpochMs.present) {
       map['mastered_at_epoch_ms'] = Variable<int>(masteredAtEpochMs.value);
     }
+    if (isUnlocked.present) {
+      map['is_unlocked'] = Variable<bool>(isUnlocked.value);
+    }
+    if (constellationLevel.present) {
+      map['constellation_level'] = Variable<int>(constellationLevel.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2039,6 +2297,8 @@ class PathMasteriesCompanion extends UpdateCompanion<PathMastery> {
           ..write('statLevel: $statLevel, ')
           ..write('isMastered: $isMastered, ')
           ..write('masteredAtEpochMs: $masteredAtEpochMs, ')
+          ..write('isUnlocked: $isUnlocked, ')
+          ..write('constellationLevel: $constellationLevel, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4045,6 +4305,331 @@ class BossShrineUpgradesCompanion extends UpdateCompanion<BossShrineUpgrade> {
   }
 }
 
+class $GachaBannerStatesTable extends GachaBannerStates
+    with TableInfo<$GachaBannerStatesTable, GachaBannerRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GachaBannerStatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _bannerIdMeta = const VerificationMeta(
+    'bannerId',
+  );
+  @override
+  late final GeneratedColumn<String> bannerId = GeneratedColumn<String>(
+    'banner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pityCountMeta = const VerificationMeta(
+    'pityCount',
+  );
+  @override
+  late final GeneratedColumn<int> pityCount = GeneratedColumn<int>(
+    'pity_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _totalPullsMeta = const VerificationMeta(
+    'totalPulls',
+  );
+  @override
+  late final GeneratedColumn<int> totalPulls = GeneratedColumn<int>(
+    'total_pulls',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _guaranteedFeaturedMeta =
+      const VerificationMeta('guaranteedFeatured');
+  @override
+  late final GeneratedColumn<bool> guaranteedFeatured = GeneratedColumn<bool>(
+    'guaranteed_featured',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("guaranteed_featured" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    bannerId,
+    pityCount,
+    totalPulls,
+    guaranteedFeatured,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'gacha_banner_states';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GachaBannerRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('banner_id')) {
+      context.handle(
+        _bannerIdMeta,
+        bannerId.isAcceptableOrUnknown(data['banner_id']!, _bannerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bannerIdMeta);
+    }
+    if (data.containsKey('pity_count')) {
+      context.handle(
+        _pityCountMeta,
+        pityCount.isAcceptableOrUnknown(data['pity_count']!, _pityCountMeta),
+      );
+    }
+    if (data.containsKey('total_pulls')) {
+      context.handle(
+        _totalPullsMeta,
+        totalPulls.isAcceptableOrUnknown(data['total_pulls']!, _totalPullsMeta),
+      );
+    }
+    if (data.containsKey('guaranteed_featured')) {
+      context.handle(
+        _guaranteedFeaturedMeta,
+        guaranteedFeatured.isAcceptableOrUnknown(
+          data['guaranteed_featured']!,
+          _guaranteedFeaturedMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {bannerId};
+  @override
+  GachaBannerRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GachaBannerRecord(
+      bannerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}banner_id'],
+      )!,
+      pityCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}pity_count'],
+      )!,
+      totalPulls: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_pulls'],
+      )!,
+      guaranteedFeatured: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}guaranteed_featured'],
+      )!,
+    );
+  }
+
+  @override
+  $GachaBannerStatesTable createAlias(String alias) {
+    return $GachaBannerStatesTable(attachedDatabase, alias);
+  }
+}
+
+class GachaBannerRecord extends DataClass
+    implements Insertable<GachaBannerRecord> {
+  final String bannerId;
+  final int pityCount;
+  final int totalPulls;
+  final bool guaranteedFeatured;
+  const GachaBannerRecord({
+    required this.bannerId,
+    required this.pityCount,
+    required this.totalPulls,
+    required this.guaranteedFeatured,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['banner_id'] = Variable<String>(bannerId);
+    map['pity_count'] = Variable<int>(pityCount);
+    map['total_pulls'] = Variable<int>(totalPulls);
+    map['guaranteed_featured'] = Variable<bool>(guaranteedFeatured);
+    return map;
+  }
+
+  GachaBannerStatesCompanion toCompanion(bool nullToAbsent) {
+    return GachaBannerStatesCompanion(
+      bannerId: Value(bannerId),
+      pityCount: Value(pityCount),
+      totalPulls: Value(totalPulls),
+      guaranteedFeatured: Value(guaranteedFeatured),
+    );
+  }
+
+  factory GachaBannerRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GachaBannerRecord(
+      bannerId: serializer.fromJson<String>(json['bannerId']),
+      pityCount: serializer.fromJson<int>(json['pityCount']),
+      totalPulls: serializer.fromJson<int>(json['totalPulls']),
+      guaranteedFeatured: serializer.fromJson<bool>(json['guaranteedFeatured']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'bannerId': serializer.toJson<String>(bannerId),
+      'pityCount': serializer.toJson<int>(pityCount),
+      'totalPulls': serializer.toJson<int>(totalPulls),
+      'guaranteedFeatured': serializer.toJson<bool>(guaranteedFeatured),
+    };
+  }
+
+  GachaBannerRecord copyWith({
+    String? bannerId,
+    int? pityCount,
+    int? totalPulls,
+    bool? guaranteedFeatured,
+  }) => GachaBannerRecord(
+    bannerId: bannerId ?? this.bannerId,
+    pityCount: pityCount ?? this.pityCount,
+    totalPulls: totalPulls ?? this.totalPulls,
+    guaranteedFeatured: guaranteedFeatured ?? this.guaranteedFeatured,
+  );
+  GachaBannerRecord copyWithCompanion(GachaBannerStatesCompanion data) {
+    return GachaBannerRecord(
+      bannerId: data.bannerId.present ? data.bannerId.value : this.bannerId,
+      pityCount: data.pityCount.present ? data.pityCount.value : this.pityCount,
+      totalPulls: data.totalPulls.present
+          ? data.totalPulls.value
+          : this.totalPulls,
+      guaranteedFeatured: data.guaranteedFeatured.present
+          ? data.guaranteedFeatured.value
+          : this.guaranteedFeatured,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GachaBannerRecord(')
+          ..write('bannerId: $bannerId, ')
+          ..write('pityCount: $pityCount, ')
+          ..write('totalPulls: $totalPulls, ')
+          ..write('guaranteedFeatured: $guaranteedFeatured')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(bannerId, pityCount, totalPulls, guaranteedFeatured);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GachaBannerRecord &&
+          other.bannerId == this.bannerId &&
+          other.pityCount == this.pityCount &&
+          other.totalPulls == this.totalPulls &&
+          other.guaranteedFeatured == this.guaranteedFeatured);
+}
+
+class GachaBannerStatesCompanion extends UpdateCompanion<GachaBannerRecord> {
+  final Value<String> bannerId;
+  final Value<int> pityCount;
+  final Value<int> totalPulls;
+  final Value<bool> guaranteedFeatured;
+  final Value<int> rowid;
+  const GachaBannerStatesCompanion({
+    this.bannerId = const Value.absent(),
+    this.pityCount = const Value.absent(),
+    this.totalPulls = const Value.absent(),
+    this.guaranteedFeatured = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GachaBannerStatesCompanion.insert({
+    required String bannerId,
+    this.pityCount = const Value.absent(),
+    this.totalPulls = const Value.absent(),
+    this.guaranteedFeatured = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : bannerId = Value(bannerId);
+  static Insertable<GachaBannerRecord> custom({
+    Expression<String>? bannerId,
+    Expression<int>? pityCount,
+    Expression<int>? totalPulls,
+    Expression<bool>? guaranteedFeatured,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (bannerId != null) 'banner_id': bannerId,
+      if (pityCount != null) 'pity_count': pityCount,
+      if (totalPulls != null) 'total_pulls': totalPulls,
+      if (guaranteedFeatured != null) 'guaranteed_featured': guaranteedFeatured,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GachaBannerStatesCompanion copyWith({
+    Value<String>? bannerId,
+    Value<int>? pityCount,
+    Value<int>? totalPulls,
+    Value<bool>? guaranteedFeatured,
+    Value<int>? rowid,
+  }) {
+    return GachaBannerStatesCompanion(
+      bannerId: bannerId ?? this.bannerId,
+      pityCount: pityCount ?? this.pityCount,
+      totalPulls: totalPulls ?? this.totalPulls,
+      guaranteedFeatured: guaranteedFeatured ?? this.guaranteedFeatured,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (bannerId.present) {
+      map['banner_id'] = Variable<String>(bannerId.value);
+    }
+    if (pityCount.present) {
+      map['pity_count'] = Variable<int>(pityCount.value);
+    }
+    if (totalPulls.present) {
+      map['total_pulls'] = Variable<int>(totalPulls.value);
+    }
+    if (guaranteedFeatured.present) {
+      map['guaranteed_featured'] = Variable<bool>(guaranteedFeatured.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GachaBannerStatesCompanion(')
+          ..write('bannerId: $bannerId, ')
+          ..write('pityCount: $pityCount, ')
+          ..write('totalPulls: $totalPulls, ')
+          ..write('guaranteedFeatured: $guaranteedFeatured, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4063,6 +4648,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $BossShrineUpgradesTable bossShrineUpgrades =
       $BossShrineUpgradesTable(this);
+  late final $GachaBannerStatesTable gachaBannerStates =
+      $GachaBannerStatesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4076,6 +4663,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     artifactItems,
     baseStatUpgrades,
     bossShrineUpgrades,
+    gachaBannerStates,
   ];
 }
 
@@ -4109,6 +4697,9 @@ typedef $$PlayerProfilesTableCreateCompanionBuilder =
       Value<int> characterLevel,
       Value<double> characterExpMantissa,
       Value<int> characterExpExponent,
+      Value<int> oracleInk,
+      Value<int> relicShards,
+      Value<int> claimedPullMilestonesMask,
     });
 typedef $$PlayerProfilesTableUpdateCompanionBuilder =
     PlayerProfilesCompanion Function({
@@ -4140,6 +4731,9 @@ typedef $$PlayerProfilesTableUpdateCompanionBuilder =
       Value<int> characterLevel,
       Value<double> characterExpMantissa,
       Value<int> characterExpExponent,
+      Value<int> oracleInk,
+      Value<int> relicShards,
+      Value<int> claimedPullMilestonesMask,
     });
 
 class $$PlayerProfilesTableFilterComposer
@@ -4288,6 +4882,21 @@ class $$PlayerProfilesTableFilterComposer
 
   ColumnFilters<int> get characterExpExponent => $composableBuilder(
     column: $table.characterExpExponent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get oracleInk => $composableBuilder(
+    column: $table.oracleInk,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get relicShards => $composableBuilder(
+    column: $table.relicShards,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get claimedPullMilestonesMask => $composableBuilder(
+    column: $table.claimedPullMilestonesMask,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4440,6 +5049,21 @@ class $$PlayerProfilesTableOrderingComposer
     column: $table.characterExpExponent,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get oracleInk => $composableBuilder(
+    column: $table.oracleInk,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get relicShards => $composableBuilder(
+    column: $table.relicShards,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get claimedPullMilestonesMask => $composableBuilder(
+    column: $table.claimedPullMilestonesMask,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PlayerProfilesTableAnnotationComposer
@@ -4584,6 +5208,19 @@ class $$PlayerProfilesTableAnnotationComposer
     column: $table.characterExpExponent,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get oracleInk =>
+      $composableBuilder(column: $table.oracleInk, builder: (column) => column);
+
+  GeneratedColumn<int> get relicShards => $composableBuilder(
+    column: $table.relicShards,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get claimedPullMilestonesMask => $composableBuilder(
+    column: $table.claimedPullMilestonesMask,
+    builder: (column) => column,
+  );
 }
 
 class $$PlayerProfilesTableTableManager
@@ -4647,6 +5284,9 @@ class $$PlayerProfilesTableTableManager
                 Value<int> characterLevel = const Value.absent(),
                 Value<double> characterExpMantissa = const Value.absent(),
                 Value<int> characterExpExponent = const Value.absent(),
+                Value<int> oracleInk = const Value.absent(),
+                Value<int> relicShards = const Value.absent(),
+                Value<int> claimedPullMilestonesMask = const Value.absent(),
               }) => PlayerProfilesCompanion(
                 id: id,
                 currentFloor: currentFloor,
@@ -4676,6 +5316,9 @@ class $$PlayerProfilesTableTableManager
                 characterLevel: characterLevel,
                 characterExpMantissa: characterExpMantissa,
                 characterExpExponent: characterExpExponent,
+                oracleInk: oracleInk,
+                relicShards: relicShards,
+                claimedPullMilestonesMask: claimedPullMilestonesMask,
               ),
           createCompanionCallback:
               ({
@@ -4707,6 +5350,9 @@ class $$PlayerProfilesTableTableManager
                 Value<int> characterLevel = const Value.absent(),
                 Value<double> characterExpMantissa = const Value.absent(),
                 Value<int> characterExpExponent = const Value.absent(),
+                Value<int> oracleInk = const Value.absent(),
+                Value<int> relicShards = const Value.absent(),
+                Value<int> claimedPullMilestonesMask = const Value.absent(),
               }) => PlayerProfilesCompanion.insert(
                 id: id,
                 currentFloor: currentFloor,
@@ -4736,6 +5382,9 @@ class $$PlayerProfilesTableTableManager
                 characterLevel: characterLevel,
                 characterExpMantissa: characterExpMantissa,
                 characterExpExponent: characterExpExponent,
+                oracleInk: oracleInk,
+                relicShards: relicShards,
+                claimedPullMilestonesMask: claimedPullMilestonesMask,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -4780,6 +5429,8 @@ typedef $$PathMasteriesTableCreateCompanionBuilder =
       Value<int> statLevel,
       Value<bool> isMastered,
       Value<int?> masteredAtEpochMs,
+      Value<bool> isUnlocked,
+      Value<int> constellationLevel,
       Value<int> rowid,
     });
 typedef $$PathMasteriesTableUpdateCompanionBuilder =
@@ -4791,6 +5442,8 @@ typedef $$PathMasteriesTableUpdateCompanionBuilder =
       Value<int> statLevel,
       Value<bool> isMastered,
       Value<int?> masteredAtEpochMs,
+      Value<bool> isUnlocked,
+      Value<int> constellationLevel,
       Value<int> rowid,
     });
 
@@ -4835,6 +5488,16 @@ class $$PathMasteriesTableFilterComposer
 
   ColumnFilters<int> get masteredAtEpochMs => $composableBuilder(
     column: $table.masteredAtEpochMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isUnlocked => $composableBuilder(
+    column: $table.isUnlocked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get constellationLevel => $composableBuilder(
+    column: $table.constellationLevel,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4882,6 +5545,16 @@ class $$PathMasteriesTableOrderingComposer
     column: $table.masteredAtEpochMs,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get isUnlocked => $composableBuilder(
+    column: $table.isUnlocked,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get constellationLevel => $composableBuilder(
+    column: $table.constellationLevel,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PathMasteriesTableAnnotationComposer
@@ -4921,6 +5594,16 @@ class $$PathMasteriesTableAnnotationComposer
 
   GeneratedColumn<int> get masteredAtEpochMs => $composableBuilder(
     column: $table.masteredAtEpochMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isUnlocked => $composableBuilder(
+    column: $table.isUnlocked,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get constellationLevel => $composableBuilder(
+    column: $table.constellationLevel,
     builder: (column) => column,
   );
 }
@@ -4963,6 +5646,8 @@ class $$PathMasteriesTableTableManager
                 Value<int> statLevel = const Value.absent(),
                 Value<bool> isMastered = const Value.absent(),
                 Value<int?> masteredAtEpochMs = const Value.absent(),
+                Value<bool> isUnlocked = const Value.absent(),
+                Value<int> constellationLevel = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PathMasteriesCompanion(
                 pathId: pathId,
@@ -4972,6 +5657,8 @@ class $$PathMasteriesTableTableManager
                 statLevel: statLevel,
                 isMastered: isMastered,
                 masteredAtEpochMs: masteredAtEpochMs,
+                isUnlocked: isUnlocked,
+                constellationLevel: constellationLevel,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4983,6 +5670,8 @@ class $$PathMasteriesTableTableManager
                 Value<int> statLevel = const Value.absent(),
                 Value<bool> isMastered = const Value.absent(),
                 Value<int?> masteredAtEpochMs = const Value.absent(),
+                Value<bool> isUnlocked = const Value.absent(),
+                Value<int> constellationLevel = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PathMasteriesCompanion.insert(
                 pathId: pathId,
@@ -4992,6 +5681,8 @@ class $$PathMasteriesTableTableManager
                 statLevel: statLevel,
                 isMastered: isMastered,
                 masteredAtEpochMs: masteredAtEpochMs,
+                isUnlocked: isUnlocked,
+                constellationLevel: constellationLevel,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -6260,6 +6951,215 @@ typedef $$BossShrineUpgradesTableProcessedTableManager =
       BossShrineUpgrade,
       PrefetchHooks Function()
     >;
+typedef $$GachaBannerStatesTableCreateCompanionBuilder =
+    GachaBannerStatesCompanion Function({
+      required String bannerId,
+      Value<int> pityCount,
+      Value<int> totalPulls,
+      Value<bool> guaranteedFeatured,
+      Value<int> rowid,
+    });
+typedef $$GachaBannerStatesTableUpdateCompanionBuilder =
+    GachaBannerStatesCompanion Function({
+      Value<String> bannerId,
+      Value<int> pityCount,
+      Value<int> totalPulls,
+      Value<bool> guaranteedFeatured,
+      Value<int> rowid,
+    });
+
+class $$GachaBannerStatesTableFilterComposer
+    extends Composer<_$AppDatabase, $GachaBannerStatesTable> {
+  $$GachaBannerStatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get bannerId => $composableBuilder(
+    column: $table.bannerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pityCount => $composableBuilder(
+    column: $table.pityCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalPulls => $composableBuilder(
+    column: $table.totalPulls,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get guaranteedFeatured => $composableBuilder(
+    column: $table.guaranteedFeatured,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GachaBannerStatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $GachaBannerStatesTable> {
+  $$GachaBannerStatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get bannerId => $composableBuilder(
+    column: $table.bannerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pityCount => $composableBuilder(
+    column: $table.pityCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalPulls => $composableBuilder(
+    column: $table.totalPulls,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get guaranteedFeatured => $composableBuilder(
+    column: $table.guaranteedFeatured,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GachaBannerStatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GachaBannerStatesTable> {
+  $$GachaBannerStatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get bannerId =>
+      $composableBuilder(column: $table.bannerId, builder: (column) => column);
+
+  GeneratedColumn<int> get pityCount =>
+      $composableBuilder(column: $table.pityCount, builder: (column) => column);
+
+  GeneratedColumn<int> get totalPulls => $composableBuilder(
+    column: $table.totalPulls,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get guaranteedFeatured => $composableBuilder(
+    column: $table.guaranteedFeatured,
+    builder: (column) => column,
+  );
+}
+
+class $$GachaBannerStatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GachaBannerStatesTable,
+          GachaBannerRecord,
+          $$GachaBannerStatesTableFilterComposer,
+          $$GachaBannerStatesTableOrderingComposer,
+          $$GachaBannerStatesTableAnnotationComposer,
+          $$GachaBannerStatesTableCreateCompanionBuilder,
+          $$GachaBannerStatesTableUpdateCompanionBuilder,
+          (
+            GachaBannerRecord,
+            BaseReferences<
+              _$AppDatabase,
+              $GachaBannerStatesTable,
+              GachaBannerRecord
+            >,
+          ),
+          GachaBannerRecord,
+          PrefetchHooks Function()
+        > {
+  $$GachaBannerStatesTableTableManager(
+    _$AppDatabase db,
+    $GachaBannerStatesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GachaBannerStatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GachaBannerStatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GachaBannerStatesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> bannerId = const Value.absent(),
+                Value<int> pityCount = const Value.absent(),
+                Value<int> totalPulls = const Value.absent(),
+                Value<bool> guaranteedFeatured = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GachaBannerStatesCompanion(
+                bannerId: bannerId,
+                pityCount: pityCount,
+                totalPulls: totalPulls,
+                guaranteedFeatured: guaranteedFeatured,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String bannerId,
+                Value<int> pityCount = const Value.absent(),
+                Value<int> totalPulls = const Value.absent(),
+                Value<bool> guaranteedFeatured = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GachaBannerStatesCompanion.insert(
+                bannerId: bannerId,
+                pityCount: pityCount,
+                totalPulls: totalPulls,
+                guaranteedFeatured: guaranteedFeatured,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GachaBannerStatesTable, GachaBannerRecord>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $GachaBannerStatesTable,
+                    GachaBannerRecord
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GachaBannerStatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GachaBannerStatesTable,
+      GachaBannerRecord,
+      $$GachaBannerStatesTableFilterComposer,
+      $$GachaBannerStatesTableOrderingComposer,
+      $$GachaBannerStatesTableAnnotationComposer,
+      $$GachaBannerStatesTableCreateCompanionBuilder,
+      $$GachaBannerStatesTableUpdateCompanionBuilder,
+      (
+        GachaBannerRecord,
+        BaseReferences<
+          _$AppDatabase,
+          $GachaBannerStatesTable,
+          GachaBannerRecord
+        >,
+      ),
+      GachaBannerRecord,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6280,4 +7180,6 @@ class $AppDatabaseManager {
       $$BaseStatUpgradesTableTableManager(_db, _db.baseStatUpgrades);
   $$BossShrineUpgradesTableTableManager get bossShrineUpgrades =>
       $$BossShrineUpgradesTableTableManager(_db, _db.bossShrineUpgrades);
+  $$GachaBannerStatesTableTableManager get gachaBannerStates =>
+      $$GachaBannerStatesTableTableManager(_db, _db.gachaBannerStates);
 }

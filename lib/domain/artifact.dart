@@ -278,14 +278,22 @@ List<ArtifactRarity> eligibleRaritiesForFloor(int floor) {
 
 /// Immutable main-stat or substat roll on an [ArtifactItem].
 class ArtifactStatRoll {
-  const ArtifactStatRoll({required this.type, required this.value});
+  const ArtifactStatRoll({
+    required this.type,
+    required this.value,
+    this.upgradeCount = 0,
+  });
 
   final ArtifactStatType type;
   final double value;
 
+  /// Number of `+5` enhance breakpoint upgrades rolled onto this substat.
+  final int upgradeCount;
+
   Map<String, dynamic> toJson() => <String, dynamic>{
     'type': type.id,
     'value': value,
+    if (upgradeCount > 0) 'rolls': upgradeCount,
   };
 
   factory ArtifactStatRoll.fromJson(Map<String, dynamic> json) {
@@ -294,7 +302,13 @@ class ArtifactStatRoll {
         ArtifactStatType.flatStrike;
     final rawVal = json['value'];
     final val = (rawVal is num && rawVal.isFinite) ? rawVal.toDouble() : 0.0;
-    return ArtifactStatRoll(type: parsedType, value: math.max(0.0, val));
+    final rawRolls = json['rolls'];
+    final rolls = rawRolls is num ? math.max(0, rawRolls.toInt()) : 0;
+    return ArtifactStatRoll(
+      type: parsedType,
+      value: math.max(0.0, val),
+      upgradeCount: rolls,
+    );
   }
 
   @override
@@ -302,11 +316,12 @@ class ArtifactStatRoll {
     return identical(this, other) ||
         (other is ArtifactStatRoll &&
             type == other.type &&
-            value == other.value);
+            value == other.value &&
+            upgradeCount == other.upgradeCount);
   }
 
   @override
-  int get hashCode => Object.hash(type, value);
+  int get hashCode => Object.hash(type, value, upgradeCount);
 }
 
 /// Evaluated numeric contribution of a [UniqueEffectId] for a given rarity.
@@ -702,6 +717,30 @@ const Map<PathId, SetBonusSpec> kSetCatalog = <PathId, SetBonusSpec>{
     twoPieceDesc: '+25% Strike Damage',
     fourPieceDesc: '+35% Boss Damage & +15% Attack Speed',
   ),
+  PathId.musashi: SetBonusSpec(
+    pathId: PathId.musashi,
+    setName: 'Five Rings Scrolls',
+    twoPieceDesc: '+20% Attack Speed',
+    fourPieceDesc: '+45% Crit Multiplier & +30% Strike Damage',
+  ),
+  PathId.arthur: SetBonusSpec(
+    pathId: PathId.arthur,
+    setName: 'Avalon Regalia',
+    twoPieceDesc: '+30% Boss Damage',
+    fourPieceDesc: '+40% Strike Damage & +35% Boss Damage',
+  ),
+  PathId.sunWukong: SetBonusSpec(
+    pathId: PathId.sunWukong,
+    setName: 'Cloud Sovereign',
+    twoPieceDesc: '+25% Attack Speed',
+    fourPieceDesc: '+35% Crit Multiplier & +25% Attack Speed',
+  ),
+  PathId.joan: SetBonusSpec(
+    pathId: PathId.joan,
+    setName: 'Orléans Standard',
+    twoPieceDesc: '+12% Crit Chance',
+    fourPieceDesc: '+40% Strike Damage & +30% Boss Damage',
+  ),
 };
 
 /// Active set threshold summary for an equipped loadout.
@@ -783,6 +822,24 @@ class ArtifactGenerator {
   }) {
     final safeFloor = math.max(1, floor);
     final rarity = _rollEligibleRarity(safeFloor, random);
+    return rollWithRarity(
+      floor: safeFloor,
+      rarity: rarity,
+      setPath: setPath,
+      random: random,
+      id: id,
+    );
+  }
+
+  /// Generates an [ArtifactItem] with an explicit [rarity] (used by gacha pity/guarantees).
+  static ArtifactItem rollWithRarity({
+    required int floor,
+    required ArtifactRarity rarity,
+    required PathId setPath,
+    required math.Random random,
+    required String id,
+  }) {
+    final safeFloor = math.max(1, floor);
     final slot =
         ArtifactSlot.values[random.nextInt(ArtifactSlot.values.length)];
 
@@ -934,12 +991,57 @@ class ArtifactEnhancer {
     return cost < BigNum.one ? BigNum.one : cost;
   }
 
+  /// Enhance level interval at which a random substat receives an upgrade roll.
+  static const int substatBreakpointInterval = 5;
+
   /// Returns a new [ArtifactItem] enhanced by `+1`, capped at [ArtifactItem.maxEnhanceLevel].
-  static ArtifactItem enhance(ArtifactItem item) {
+  ///
+  /// Whenever the new level hits a `+5` breakpoint (`+5, +10, ..., +50`), one
+  /// random existing substat is upgraded with a fresh substat roll.
+  static ArtifactItem enhance(ArtifactItem item, {math.Random? random}) {
     if (item.isMaxEnhanced) {
       return item;
     }
-    return item.copyWith(enhanceLevel: item.enhanceLevel + 1);
+    final nextLevel = item.enhanceLevel + 1;
+    var nextSubstats = item.substats;
+    if (nextLevel % substatBreakpointInterval == 0 &&
+        item.substats.isNotEmpty) {
+      final rng =
+          random ??
+          math.Random(item.id.hashCode ^ (nextLevel * 31) ^ item.itemFloor);
+      nextSubstats = _upgradeRandomSubstat(
+        substats: item.substats,
+        rarity: item.rarity,
+        floor: item.itemFloor,
+        random: rng,
+      );
+    }
+    return item.copyWith(enhanceLevel: nextLevel, substats: nextSubstats);
+  }
+
+  static List<ArtifactStatRoll> _upgradeRandomSubstat({
+    required List<ArtifactStatRoll> substats,
+    required ArtifactRarity rarity,
+    required int floor,
+    required math.Random random,
+  }) {
+    final targetIdx = random.nextInt(substats.length);
+    final target = substats[targetIdx];
+    final bonusRoll = ArtifactGenerator._rollStat(
+      type: target.type,
+      rarity: rarity,
+      floor: floor,
+      random: random,
+      isMainStat: false,
+    );
+    final combined = ((target.value + bonusRoll.value) * 100.0).round() / 100.0;
+    final updated = List<ArtifactStatRoll>.of(substats);
+    updated[targetIdx] = ArtifactStatRoll(
+      type: target.type,
+      value: combined,
+      upgradeCount: target.upgradeCount + 1,
+    );
+    return List<ArtifactStatRoll>.unmodifiable(updated);
   }
 
   /// Ink Dust and Reforge Stones yielded when salvaging [item].
@@ -967,13 +1069,23 @@ class ArtifactEnhancer {
       return item;
     }
 
-    final newSubstats = ArtifactGenerator._rollSubstats(
+    var newSubstats = ArtifactGenerator._rollSubstats(
       count: item.rarity.substatCount,
       excludedMain: item.mainStat.type,
       rarity: item.rarity,
       floor: item.itemFloor,
       random: random,
     );
+    // Preserve earned +5 breakpoint substat upgrades across reforges.
+    final breakpoints = item.enhanceLevel ~/ substatBreakpointInterval;
+    for (var i = 0; i < breakpoints && newSubstats.isNotEmpty; i++) {
+      newSubstats = _upgradeRandomSubstat(
+        substats: newSubstats,
+        rarity: item.rarity,
+        floor: item.itemFloor,
+        random: random,
+      );
+    }
     final newUnique =
         UniqueEffectId.values[random.nextInt(UniqueEffectId.values.length)];
 

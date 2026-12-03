@@ -3,6 +3,7 @@ import 'bignum.dart';
 import 'currencies.dart';
 import 'floating_damage_number.dart';
 import 'formulas.dart';
+import 'gacha.dart';
 import 'path_id.dart';
 
 const int kMaxCombatLogEntries = 40;
@@ -41,6 +42,10 @@ kEmptyEquippedArtifactsByPath = <PathId, Map<ArtifactSlot, ArtifactItem?>>{
   PathId.puppeteer: kEmptyArtifactLoadout,
   PathId.merchant: kEmptyArtifactLoadout,
   PathId.astronomer: kEmptyArtifactLoadout,
+  PathId.musashi: kEmptyArtifactLoadout,
+  PathId.arthur: kEmptyArtifactLoadout,
+  PathId.sunWukong: kEmptyArtifactLoadout,
+  PathId.joan: kEmptyArtifactLoadout,
 };
 
 enum LogTag { hit, crit, dot, exec, kill, boss, mastery, warning }
@@ -65,7 +70,10 @@ class PathProgressState {
     required this.statLevel,
     required this.isMastered,
     this.masteredAtEpochMs,
-  });
+    bool? isUnlocked,
+    this.constellationLevel = 0,
+    // ignore: prefer_initializing_formals
+  }) : _isUnlocked = isUnlocked;
 
   final PathId pathId;
   final int level;
@@ -73,6 +81,10 @@ class PathProgressState {
   final int statLevel;
   final bool isMastered;
   final int? masteredAtEpochMs;
+  final bool? _isUnlocked;
+  final int constellationLevel;
+
+  bool get isUnlocked => _isUnlocked ?? !pathId.isMythic;
 
   PathProgressState copyWith({
     int? level,
@@ -81,6 +93,8 @@ class PathProgressState {
     bool? isMastered,
     int? masteredAtEpochMs,
     bool clearMasteredAt = false,
+    bool? isUnlocked,
+    int? constellationLevel,
   }) {
     return PathProgressState(
       pathId: pathId,
@@ -91,6 +105,8 @@ class PathProgressState {
       masteredAtEpochMs: clearMasteredAt
           ? null
           : (masteredAtEpochMs ?? this.masteredAtEpochMs),
+      isUnlocked: isUnlocked ?? this.isUnlocked,
+      constellationLevel: constellationLevel ?? this.constellationLevel,
     );
   }
 }
@@ -153,6 +169,10 @@ class CombatState {
     this.inkDust = BigNum.zero,
     this.bossSeals = 0,
     this.reforgeStones = 0,
+    this.oracleInk = 0,
+    this.relicShards = 0,
+    this.claimedPullMilestonesMask = 0,
+    this.gachaBanners = kDefaultGachaBanners,
     this.autoSalvageRarity = -1,
     this.autoUpgradeArtifacts = false,
     this.specialtyBuyMode = StatBuyMode.x1,
@@ -262,6 +282,10 @@ class CombatState {
   final BigNum inkDust;
   final int bossSeals;
   final int reforgeStones;
+  final int oracleInk;
+  final int relicShards;
+  final int claimedPullMilestonesMask;
+  final Map<GachaBannerId, GachaBannerState> gachaBanners;
   final int autoSalvageRarity;
   final bool autoUpgradeArtifacts;
   final StatBuyMode specialtyBuyMode;
@@ -363,7 +387,21 @@ class CombatState {
         masteredStatLevels: masteredStatLevels,
         equippedUltimates: equippedUltimates,
         gold: gold,
+        activeConstellationLevel: activePathProgress.constellationLevel,
       );
+
+  /// True when startup 1,000-pull milestone [index] (0..4 → Floors 10..50) has been claimed.
+  bool isPullMilestoneClaimed(int index) {
+    if (index < 0 || index >= kStartupPullMilestoneFloors.length) return false;
+    return (claimedPullMilestonesMask & (1 << index)) != 0;
+  }
+
+  /// True when startup 1,000-pull milestone [index] is unlocked and unclaimed.
+  bool canClaimPullMilestone(int index) {
+    if (index < 0 || index >= kStartupPullMilestoneFloors.length) return false;
+    return highestFloor >= kStartupPullMilestoneFloors[index] &&
+        !isPullMilestoneClaimed(index);
+  }
 
   /// Blacksmith Masterwork Alloy cuts upgrade costs by 20% across all Paths.
   double get costMultiplier =>
@@ -427,6 +465,10 @@ class CombatState {
     BigNum? inkDust,
     int? bossSeals,
     int? reforgeStones,
+    int? oracleInk,
+    int? relicShards,
+    int? claimedPullMilestonesMask,
+    Map<GachaBannerId, GachaBannerState>? gachaBanners,
     int? autoSalvageRarity,
     bool? autoUpgradeArtifacts,
     StatBuyMode? specialtyBuyMode,
@@ -489,6 +531,11 @@ class CombatState {
       inkDust: inkDust ?? this.inkDust,
       bossSeals: bossSeals ?? this.bossSeals,
       reforgeStones: reforgeStones ?? this.reforgeStones,
+      oracleInk: oracleInk ?? this.oracleInk,
+      relicShards: relicShards ?? this.relicShards,
+      claimedPullMilestonesMask:
+          claimedPullMilestonesMask ?? this.claimedPullMilestonesMask,
+      gachaBanners: gachaBanners ?? this.gachaBanners,
       autoSalvageRarity: autoSalvageRarity ?? this.autoSalvageRarity,
       autoUpgradeArtifacts: autoUpgradeArtifacts ?? this.autoUpgradeArtifacts,
       specialtyBuyMode: specialtyBuyMode ?? this.specialtyBuyMode,

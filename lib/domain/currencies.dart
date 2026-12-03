@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'artifact.dart';
 import 'bignum.dart';
 import 'formulas.dart' as formulas;
+import 'gacha.dart';
 import 'path_id.dart';
 
 const double kBaseArtifactDropChance = 0.12;
@@ -257,17 +258,22 @@ class PlayerStatSummary {
     Map<PathId, int> masteredStatLevels = const <PathId, int>{},
     Set<PathId> equippedUltimates = const <PathId>{},
     BigNum gold = BigNum.zero,
+    int activeConstellationLevel = 0,
   }) {
     final safeM = masteredCount.clamp(0, PathId.values.length);
     final safePathStatLevel = math.max(0, activePathStatLevel);
     final safeLevelUps = characterLevel > 1
         ? characterLevel - 1
         : math.max(0, totalPathLevelUps);
+    final constSpecMult = constellationSpecialtyMultiplier(
+      activeConstellationLevel,
+    );
+    final constDpsMult = constellationDpsMultiplier(activeConstellationLevel);
 
     int effectiveSpecialty(PathId path) {
       final mastered = math.max(0, masteredStatLevels[path] ?? 0);
       if (activePath == path) {
-        return math.max(safePathStatLevel, mastered);
+        return (math.max(safePathStatLevel, mastered) * constSpecMult).round();
       }
       return mastered;
     }
@@ -411,6 +417,74 @@ class PlayerStatSummary {
         if (activePathLevel >= 80) {
           skillCdReduction = (skillCdReduction + 0.15).clamp(0.0, 0.65);
         }
+      case PathId.musashi:
+        if (activePathLevel >= 20) {
+          apsBonus += 0.20;
+          critChanceRaw += 0.15;
+        }
+        if (activePathLevel >= 60) critMultiplierRaw += 0.35;
+        if (activePathLevel >= 80) bossDamageBonus += 0.30;
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.40;
+          echoStrikeChance = (echoStrikeChance + 0.20).clamp(0.0, 0.95);
+        }
+      case PathId.arthur:
+        if (activePathLevel >= 20) strikePercentBonus += 0.25;
+        if (activePathLevel >= 40) bossDamageBonus += 0.30;
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.25;
+          apsBonus += 0.15;
+        }
+        if (activePathLevel >= 100) {
+          bossDamageBonus += 0.45;
+          strikePercentBonus += 0.25;
+        }
+      case PathId.sunWukong:
+        if (activePathLevel >= 20) {
+          apsBonus += 0.25;
+          critChanceRaw += 0.10;
+        }
+        if (activePathLevel >= 60) {
+          critMultiplierRaw += 0.30;
+          bossDamageBonus += 0.20;
+        }
+        if (activePathLevel >= 100) strikePercentBonus += 0.35;
+      case PathId.joan:
+        if (activePathLevel >= 20) {
+          critChanceRaw += 0.15;
+          strikePercentBonus += 0.20;
+        }
+        if (activePathLevel >= 40) apsBonus += 0.20;
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.35;
+          bossDamageBonus += 0.25;
+        }
+        if (activePathLevel >= 100) strikePercentBonus += 0.40;
+    }
+
+    // Myth Class global Specialty scaling (active or Lv. 100 Mastered).
+    final musashiN = effectiveSpecialty(PathId.musashi);
+    if (musashiN > 0) {
+      echoStrikeChance = (echoStrikeChance + 0.02 * musashiN).clamp(0.0, 0.95);
+    }
+    final arthurN = effectiveSpecialty(PathId.arthur);
+    if (arthurN > 0) {
+      bossDamageBonus += 0.03 * arthurN;
+      strikePercentBonus += 0.02 * arthurN;
+    }
+    final joanN = effectiveSpecialty(PathId.joan);
+    if (joanN > 0) {
+      strikePercentBonus += (0.015 * joanN).clamp(0.0, 2.50);
+    }
+
+    // Joan Ultimate: Orléans Rally (+40% Global DPS & +20% Crit Chance)
+    if (equippedUltimates.contains(PathId.joan)) {
+      strikePercentBonus += 0.40;
+      critChanceRaw += 0.20;
+    }
+    // Arthur Ultimate: Excalibur Dawn (+25% Boss Damage passive aura)
+    if (equippedUltimates.contains(PathId.arthur)) {
+      bossDamageBonus += 0.25;
     }
 
     // Merchant Ultimate: Compound Ledger (+15% DPS per log10 of stockpiled Gold)
@@ -571,6 +645,30 @@ class PlayerStatSummary {
             bossDamageBonus += 0.35;
             apsBonus += 0.15;
           }
+        case PathId.musashi:
+          if (setBonus.hasTwoPiece) apsBonus += 0.20;
+          if (setBonus.hasFourPiece) {
+            critMultiplierRaw += 0.45;
+            strikePercentBonus += 0.30;
+          }
+        case PathId.arthur:
+          if (setBonus.hasTwoPiece) bossDamageBonus += 0.30;
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.40;
+            bossDamageBonus += 0.35;
+          }
+        case PathId.sunWukong:
+          if (setBonus.hasTwoPiece) apsBonus += 0.25;
+          if (setBonus.hasFourPiece) {
+            critMultiplierRaw += 0.35;
+            apsBonus += 0.25;
+          }
+        case PathId.joan:
+          if (setBonus.hasTwoPiece) critChanceRaw += 0.12;
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.40;
+            bossDamageBonus += 0.30;
+          }
       }
     }
 
@@ -614,7 +712,9 @@ class PlayerStatSummary {
     final salvageYieldMultiplier = 1.0 + salvageBonus;
 
     final resonance = formulas.globalResonance(safeM);
-    final scaledStrike = flatStrike.scale(1.0 + strikePercentBonus);
+    final scaledStrike = flatStrike.scale(
+      (1.0 + strikePercentBonus) * constDpsMult,
+    );
 
     final superCritMult = equippedUltimates.contains(PathId.archer)
         ? critMultiplier * 2.0

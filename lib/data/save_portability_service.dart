@@ -7,6 +7,7 @@ import '../domain/artifact.dart';
 import '../domain/bignum.dart';
 import '../domain/currencies.dart';
 import '../domain/formulas.dart';
+import '../domain/gacha.dart';
 import '../domain/path_id.dart';
 import 'app_database.dart';
 
@@ -26,7 +27,7 @@ class SaveImportException implements Exception {
 class SavePortabilityService {
   const SavePortabilityService._();
 
-  static const int currentSchemaVersion = 4;
+  static const int currentSchemaVersion = 5;
   static const int maxImportBytes = 262144; // 256 KB
   static const Set<String> _allowedThemeModes = <String>{
     'light',
@@ -53,6 +54,7 @@ class SavePortabilityService {
       final artifacts = await db.getAllArtifactRows();
       final baseStats = await db.getAllBaseStats();
       final shrines = await db.getAllShrines();
+      final gachaBanners = await db.getAllGachaBanners();
 
       return <String, Object?>{
         'profile': <String, Object?>{
@@ -84,6 +86,9 @@ class SavePortabilityService {
           'characterLevel': profile.characterLevel,
           'characterExpMantissa': profile.characterExpMantissa,
           'characterExpExponent': profile.characterExpExponent,
+          'oracleInk': profile.oracleInk,
+          'relicShards': profile.relicShards,
+          'claimedPullMilestonesMask': profile.claimedPullMilestonesMask,
         },
         'paths': paths
             .map(
@@ -95,6 +100,8 @@ class SavePortabilityService {
                 'statLevel': p.statLevel,
                 'isMastered': p.isMastered,
                 'masteredAtEpochMs': p.masteredAtEpochMs,
+                'isUnlocked': p.isUnlocked,
+                'constellationLevel': p.constellationLevel,
               },
             )
             .toList(growable: false),
@@ -151,6 +158,16 @@ class SavePortabilityService {
               (sh) => <String, Object?>{
                 'shrineId': sh.shrineId,
                 'level': sh.level,
+              },
+            )
+            .toList(growable: false),
+        'gachaBanners': gachaBanners
+            .map(
+              (g) => <String, Object?>{
+                'bannerId': g.bannerId,
+                'pityCount': g.pityCount,
+                'totalPulls': g.totalPulls,
+                'guaranteedFeatured': g.guaranteedFeatured,
               },
             )
             .toList(growable: false),
@@ -268,6 +285,12 @@ class SavePortabilityService {
             for (final shrine in ShrineType.values)
               BossShrineUpgradesCompanion.insert(shrineId: shrine.id),
           ];
+    final gachaCompanions = schemaVersion >= 5
+        ? _validateGachaBanners(_requireList(payload, 'gachaBanners'))
+        : <GachaBannerStatesCompanion>[
+            for (final banner in GachaBannerId.values)
+              GachaBannerStatesCompanion.insert(bannerId: banner.id),
+          ];
 
     await db.transaction(() async {
       await db.delete(db.disciplineSockets).go();
@@ -277,6 +300,7 @@ class SavePortabilityService {
       await db.delete(db.artifactItems).go();
       await db.delete(db.baseStatUpgrades).go();
       await db.delete(db.bossShrineUpgrades).go();
+      await db.delete(db.gachaBannerStates).go();
       await db.delete(db.playerProfiles).go();
 
       await db.into(db.playerProfiles).insert(profileCompanion);
@@ -300,6 +324,9 @@ class SavePortabilityService {
       }
       for (final sh in shrineCompanions) {
         await db.into(db.bossShrineUpgrades).insert(sh);
+      }
+      for (final g in gachaCompanions) {
+        await db.into(db.gachaBannerStates).insert(g);
       }
     });
   }
@@ -419,11 +446,22 @@ class SavePortabilityService {
     final characterExp = isV4 || map.containsKey('characterExpMantissa')
         ? _requireBigNum(map, 'characterExpMantissa', 'characterExpExponent')
         : BigNum.zero;
+    final oracleInk = schemaVersion >= 5 ? _requireInt(map, 'oracleInk') : 0;
+    final relicShards = schemaVersion >= 5
+        ? _requireInt(map, 'relicShards')
+        : 0;
+    final claimedPullMilestonesMask = schemaVersion >= 5
+        ? _requireInt(map, 'claimedPullMilestonesMask')
+        : 0;
 
-    if (bossSeals < 0 || reforgeStones < 0) {
+    if (bossSeals < 0 ||
+        reforgeStones < 0 ||
+        oracleInk < 0 ||
+        relicShards < 0 ||
+        claimedPullMilestonesMask < 0) {
       throw const SaveImportException(
         'invalid_currency',
-        'bossSeals and reforgeStones must be >= 0.',
+        'Currencies and milestone masks must be >= 0.',
       );
     }
     if (autoSalvageRarity < -1 || autoSalvageRarity > 9) {
@@ -462,6 +500,9 @@ class SavePortabilityService {
       characterLevel: Value(characterLevel),
       characterExpMantissa: Value(characterExp.mantissa),
       characterExpExponent: Value(characterExp.exponent),
+      oracleInk: Value(oracleInk),
+      relicShards: Value(relicShards),
+      claimedPullMilestonesMask: Value(claimedPullMilestonesMask),
     );
   }
 
@@ -471,7 +512,9 @@ class SavePortabilityService {
     int totalLegacyLevelUps,
   })
   _validatePaths(List<dynamic> list, {required int schemaVersion}) {
-    final expectedCount = schemaVersion >= 4 ? PathId.values.length : 6;
+    final expectedCount = schemaVersion >= 5
+        ? PathId.values.length
+        : (schemaVersion == 4 ? 12 : 6);
     if (list.length != expectedCount) {
       throw SaveImportException(
         'invalid_paths_count',
@@ -530,6 +573,21 @@ class SavePortabilityService {
         );
       }
 
+      final parsedPath = pathIdFromString(pathId)!;
+      final isUnlocked = schemaVersion >= 5
+          ? _requireBool(item, 'isUnlocked')
+          : !parsedPath.isMythic;
+      final constellationLevel = schemaVersion >= 5
+          ? _requireInt(item, 'constellationLevel')
+          : 0;
+      if (constellationLevel < 0 ||
+          constellationLevel > kMaxConstellationLevel) {
+        throw SaveImportException(
+          'invalid_constellation',
+          'constellationLevel out of bounds: $constellationLevel',
+        );
+      }
+
       if (isMastered) mastered.add(pathId);
 
       companions.add(
@@ -541,13 +599,20 @@ class SavePortabilityService {
           statLevel: Value(statLevel),
           isMastered: Value(isMastered),
           masteredAtEpochMs: Value(masteredAtRaw as int?),
+          isUnlocked: Value(isUnlocked),
+          constellationLevel: Value(constellationLevel),
         ),
       );
     }
 
     for (final path in PathId.values) {
       if (!seen.contains(path.id)) {
-        companions.add(PathMasteriesCompanion.insert(pathId: path.id));
+        companions.add(
+          PathMasteriesCompanion.insert(
+            pathId: path.id,
+            isUnlocked: Value(!path.isMythic),
+          ),
+        );
       }
     }
 
@@ -562,7 +627,9 @@ class SavePortabilityService {
     List<dynamic> list, {
     required int schemaVersion,
   }) {
-    final expectedCount = schemaVersion >= 4 ? PathId.values.length : 6;
+    final expectedCount = schemaVersion >= 5
+        ? PathId.values.length
+        : (schemaVersion == 4 ? 12 : 6);
     if (list.length != expectedCount) {
       throw SaveImportException(
         'invalid_materials_count',
@@ -683,7 +750,9 @@ class SavePortabilityService {
     List<dynamic> list, {
     required int schemaVersion,
   }) {
-    final expectedCount = schemaVersion >= 4 ? PathId.values.length : 6;
+    final expectedCount = schemaVersion >= 5
+        ? PathId.values.length
+        : (schemaVersion == 4 ? 12 : 6);
     if (list.length != expectedCount) {
       throw SaveImportException(
         'invalid_strokes_count',
@@ -943,6 +1012,52 @@ class SavePortabilityService {
           level: Value(level),
         ),
       );
+    }
+    return companions;
+  }
+
+  static List<GachaBannerStatesCompanion> _validateGachaBanners(
+    List<dynamic> list,
+  ) {
+    final seen = <String>{};
+    final companions = <GachaBannerStatesCompanion>[];
+    for (final item in list) {
+      if (item is! Map<String, dynamic>) {
+        throw const SaveImportException(
+          'invalid_gacha_entry',
+          'Each gachaBanner entry must be an object.',
+        );
+      }
+      final bannerId = _requireString(item, 'bannerId');
+      final parsed = gachaBannerIdFromString(bannerId);
+      if (parsed == null || !seen.add(bannerId)) {
+        throw SaveImportException(
+          'invalid_gacha_banner',
+          'Invalid or duplicate bannerId: $bannerId',
+        );
+      }
+      final pityCount = _requireInt(item, 'pityCount');
+      final totalPulls = _requireInt(item, 'totalPulls');
+      final guaranteedFeatured = _requireBool(item, 'guaranteedFeatured');
+      if (pityCount < 0 || pityCount > kGachaHardPity || totalPulls < 0) {
+        throw SaveImportException(
+          'invalid_gacha_pity',
+          'Gacha banner $bannerId pity/pulls out of bounds.',
+        );
+      }
+      companions.add(
+        GachaBannerStatesCompanion.insert(
+          bannerId: bannerId,
+          pityCount: Value(pityCount),
+          totalPulls: Value(totalPulls),
+          guaranteedFeatured: Value(guaranteedFeatured),
+        ),
+      );
+    }
+    for (final banner in GachaBannerId.values) {
+      if (!seen.contains(banner.id)) {
+        companions.add(GachaBannerStatesCompanion.insert(bannerId: banner.id));
+      }
     }
     return companions;
   }

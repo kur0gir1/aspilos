@@ -203,6 +203,14 @@ class StickmanPainter extends CustomPainter {
           _drawMerchantAbacus(canvas, rig, heroPaint, accentStrokePaint, j);
         case PathId.astronomer:
           _drawAstronomerRing(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.musashi:
+          _drawMusashiTwinBlades(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.arthur:
+          _drawArthurCrown(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.sunWukong:
+          _drawWukongPlumes(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.joan:
+          _drawJoanStandard(canvas, rig, heroPaint, accentStrokePaint, j);
       }
     }
 
@@ -1083,6 +1091,50 @@ class StickmanPainter extends CustomPainter {
           primaryPaint,
         );
         canvas.drawCircle(j(impactCenter), unit * 0.10, accentPaint);
+      case PathId.musashi:
+        // Twin crossed Niten katana ink slashes.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.26, -unit * 0.22)),
+          j(impactCenter + Offset(unit * 0.26, unit * 0.22)),
+          primaryPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.22, unit * 0.24)),
+          j(impactCenter + Offset(unit * 0.24, -unit * 0.20)),
+          accentPaint,
+        );
+      case PathId.arthur:
+        // Horizontal radiant Excalibur ink arc.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.34, 0)),
+          j(impactCenter + Offset(unit * 0.34, 0)),
+          primaryPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(0, -unit * 0.22)),
+          j(impactCenter + Offset(0, unit * 0.22)),
+          accentPaint,
+        );
+      case PathId.sunWukong:
+        // Sweeping Ruyi staff strike + ink dust ring.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.36, -unit * 0.14)),
+          j(impactCenter + Offset(unit * 0.36, unit * 0.14)),
+          primaryPaint,
+        );
+        canvas.drawCircle(j(impactCenter), unit * 0.14, accentPaint);
+      case PathId.joan:
+        // Piercing lance thrust + fluttering standard crest.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.32, unit * 0.08)),
+          j(impactCenter + Offset(unit * 0.30, -unit * 0.08)),
+          primaryPaint,
+        );
+        canvas.drawCircle(
+          j(impactCenter + Offset(unit * 0.20, -unit * 0.06)),
+          unit * 0.09,
+          accentPaint,
+        );
     }
   }
 
@@ -1396,6 +1448,43 @@ class StickmanPainter extends CustomPainter {
           );
         }
         canvas.drawCircle(j(impactCenter), unit * 0.20, accentPaint);
+      case PathId.musashi:
+        // Five Rings twin-blade X-burst.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.38, -unit * 0.34)),
+          j(impactCenter + Offset(unit * 0.38, unit * 0.34)),
+          boldPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.34, unit * 0.38)),
+          j(impactCenter + Offset(unit * 0.34, -unit * 0.38)),
+          boldPaint,
+        );
+        canvas.drawCircle(j(impactCenter), unit * 0.22, accentPaint);
+      case PathId.arthur:
+        // Excalibur cross-beam flash.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.46, 0)),
+          j(impactCenter + Offset(unit * 0.46, 0)),
+          boldPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(0, -unit * 0.38)),
+          j(impactCenter + Offset(0, unit * 0.38)),
+          corePaint,
+        );
+      case PathId.sunWukong:
+        // Expanding golden headband shockwave.
+        canvas.drawCircle(j(impactCenter), unit * 0.32, boldPaint);
+        canvas.drawCircle(j(impactCenter), unit * 0.18, corePaint);
+      case PathId.joan:
+        // Radiant war-banner starburst.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.40, 0)),
+          j(impactCenter + Offset(unit * 0.40, 0)),
+          boldPaint,
+        );
+        canvas.drawCircle(j(impactCenter), unit * 0.24, accentPaint);
     }
   }
 
@@ -1587,6 +1676,43 @@ class StickmanPainter extends CustomPainter {
           j(center + Offset(0, unit * 0.40)),
           bold,
         );
+      case PathId.musashi:
+        // Book of Five Rings: 5 cascading ink rings & twin cross-slash.
+        for (var i = 0; i < 5; i++) {
+          final r = unit * (0.12 + i * 0.07);
+          canvas.drawCircle(j(center), r, i.isEven ? bold : thin);
+        }
+      case PathId.arthur:
+        // Excalibur Dawn: sweeping golden-ink pillar beam.
+        canvas.drawLine(
+          j(center + Offset(-unit * 0.60, 0)),
+          j(center + Offset(unit * 0.60, 0)),
+          bold,
+        );
+        canvas.drawLine(
+          j(center + Offset(0, -unit * 0.55)),
+          j(center + Offset(0, unit * 0.45)),
+          thin,
+        );
+      case PathId.sunWukong:
+        // Ruyi Jingu Bang: colossal sweeping ink staff arc.
+        canvas.drawLine(
+          j(center + Offset(-unit * 0.65, -unit * 0.25 + unit * 0.50 * t)),
+          j(center + Offset(unit * 0.65, unit * 0.25 - unit * 0.50 * t)),
+          bold,
+        );
+      case PathId.joan:
+        // Orléans Rally: planted radiant war-banner behind enemy.
+        canvas.drawLine(
+          j(center + Offset(0, -unit * 0.55)),
+          j(center + Offset(0, unit * 0.45)),
+          bold,
+        );
+        canvas.drawCircle(
+          j(center + Offset(0, -unit * 0.30)),
+          unit * 0.22,
+          thin,
+        );
     }
   }
 
@@ -1700,6 +1826,102 @@ class StickmanPainter extends CustomPainter {
     canvas.drawCircle(
       j(rig.headCenter + Offset(rig.unit * 0.26, 0)),
       math.max(2.4, rig.unit * 0.036),
+      accentPaint,
+    );
+  }
+
+  void _drawMusashiTwinBlades(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    canvas.drawLine(
+      j(rig.shoulder + Offset(-rig.unit * 0.26, -rig.unit * 0.20)),
+      j(rig.hip + Offset(rig.unit * 0.22, rig.unit * 0.14)),
+      strokePaint,
+    );
+    canvas.drawLine(
+      j(rig.shoulder + Offset(rig.unit * 0.24, -rig.unit * 0.18)),
+      j(rig.hip + Offset(-rig.unit * 0.20, rig.unit * 0.16)),
+      accentPaint,
+    );
+  }
+
+  void _drawArthurCrown(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    final top = rig.headCenter + Offset(0, -rig.unit * 0.18);
+    canvas.drawLine(
+      j(top + Offset(-rig.unit * 0.14, 0)),
+      j(top + Offset(rig.unit * 0.14, 0)),
+      accentPaint,
+    );
+    canvas.drawLine(
+      j(top + Offset(-rig.unit * 0.12, 0)),
+      j(top + Offset(-rig.unit * 0.06, -rig.unit * 0.10)),
+      strokePaint,
+    );
+    canvas.drawLine(
+      j(top + Offset(0, 0)),
+      j(top + Offset(0, -rig.unit * 0.12)),
+      accentPaint,
+    );
+    canvas.drawLine(
+      j(top + Offset(rig.unit * 0.12, 0)),
+      j(top + Offset(rig.unit * 0.06, -rig.unit * 0.10)),
+      strokePaint,
+    );
+  }
+
+  void _drawWukongPlumes(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    final brow = rig.headCenter + Offset(0, -rig.unit * 0.10);
+    canvas.drawLine(
+      j(brow + Offset(-rig.unit * 0.12, 0)),
+      j(brow + Offset(rig.unit * 0.12, 0)),
+      accentPaint,
+    );
+    canvas.drawLine(
+      j(brow),
+      j(brow + Offset(-rig.unit * 0.28, -rig.unit * 0.22)),
+      strokePaint,
+    );
+    canvas.drawLine(
+      j(brow),
+      j(brow + Offset(-rig.unit * 0.20, -rig.unit * 0.28)),
+      accentPaint,
+    );
+  }
+
+  void _drawJoanStandard(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    final base = rig.hip + Offset(-rig.unit * 0.22, rig.unit * 0.22);
+    final tip = rig.headCenter + Offset(-rig.unit * 0.22, -rig.unit * 0.34);
+    canvas.drawLine(j(base), j(tip), strokePaint);
+    canvas.drawLine(
+      j(tip),
+      j(tip + Offset(-rig.unit * 0.22, rig.unit * 0.10)),
+      accentPaint,
+    );
+    canvas.drawLine(
+      j(tip + Offset(0, rig.unit * 0.16)),
+      j(tip + Offset(-rig.unit * 0.22, rig.unit * 0.10)),
       accentPaint,
     );
   }

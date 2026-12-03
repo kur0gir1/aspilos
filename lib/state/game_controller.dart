@@ -14,6 +14,7 @@ import '../domain/combat_engine.dart';
 import '../domain/combat_state.dart';
 import '../domain/currencies.dart';
 import '../domain/formulas.dart';
+import '../domain/gacha.dart';
 import '../domain/offline_projection.dart';
 import '../domain/path_id.dart';
 
@@ -239,6 +240,9 @@ class GameController extends Notifier<GameUiState> {
           characterLevel: Value(combat.characterLevel),
           characterExpMantissa: Value(combat.characterExp.mantissa),
           characterExpExponent: Value(combat.characterExp.exponent),
+          oracleInk: Value(combat.oracleInk),
+          relicShards: Value(combat.relicShards),
+          claimedPullMilestonesMask: Value(combat.claimedPullMilestonesMask),
         ),
       );
 
@@ -254,6 +258,8 @@ class GameController extends Notifier<GameUiState> {
                 statLevel: Value(p.statLevel),
                 isMastered: Value(p.isMastered),
                 masteredAtEpochMs: Value(p.masteredAtEpochMs),
+                isUnlocked: Value(p.isUnlocked),
+                constellationLevel: Value(p.constellationLevel),
               ),
             );
       }
@@ -312,6 +318,19 @@ class GameController extends Notifier<GameUiState> {
               BossShrineUpgradesCompanion.insert(
                 shrineId: entry.key.id,
                 level: Value(entry.value),
+              ),
+            );
+      }
+
+      for (final banner in combat.gachaBanners.values) {
+        await db
+            .into(db.gachaBannerStates)
+            .insertOnConflictUpdate(
+              GachaBannerStatesCompanion.insert(
+                bannerId: banner.bannerId.id,
+                pityCount: Value(banner.pityCount),
+                totalPulls: Value(banner.totalPulls),
+                guaranteedFeatured: Value(banner.guaranteedFeatured),
               ),
             );
       }
@@ -553,6 +572,26 @@ class GameController extends Notifier<GameUiState> {
     _commitPlayerAction(state.combat.copyWith(themeMode: mode));
   }
 
+  GachaPullBatchResult? pullMythBanner(int count) {
+    final outcome = CombatEngine.pullMythBanner(state.combat, count);
+    if (outcome.result == null) return null;
+    _commitPlayerAction(outcome.state);
+    return outcome.result;
+  }
+
+  GachaPullBatchResult? pullArtifactBanner(int count) {
+    final outcome = CombatEngine.pullArtifactBanner(state.combat, count);
+    if (outcome.result == null) return null;
+    _commitPlayerAction(outcome.state);
+    return outcome.result;
+  }
+
+  void claimPullMilestone(int milestoneIndex) {
+    final next = CombatEngine.claimPullMilestone(state.combat, milestoneIndex);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
   void dismissOfflineSummary() {
     if (state.pendingOfflineSummary == null) return;
     state = state.copyWith(clearOfflineSummary: true);
@@ -679,6 +718,7 @@ class GameController extends Notifier<GameUiState> {
     final baseStatRows = await db.getAllBaseStats();
     final shrineRows = await db.getAllShrines();
     final artifactRows = await db.getAllArtifactRows();
+    final gachaRows = await db.getAllGachaBanners();
 
     final paths = <PathId, PathProgressState>{
       for (final p in PathId.values)
@@ -702,6 +742,25 @@ class GameController extends Notifier<GameUiState> {
         statLevel: math.max(0, row.statLevel),
         isMastered: row.isMastered,
         masteredAtEpochMs: row.masteredAtEpochMs,
+        isUnlocked: row.isUnlocked,
+        constellationLevel: row.constellationLevel.clamp(
+          0,
+          kMaxConstellationLevel,
+        ),
+      );
+    }
+
+    final gachaBanners = <GachaBannerId, GachaBannerState>{
+      for (final b in GachaBannerId.values) b: GachaBannerState(bannerId: b),
+    };
+    for (final row in gachaRows) {
+      final banner = gachaBannerIdFromString(row.bannerId);
+      if (banner == null) continue;
+      gachaBanners[banner] = GachaBannerState(
+        bannerId: banner,
+        pityCount: row.pityCount.clamp(0, kGachaHardPity),
+        totalPulls: math.max(0, row.totalPulls),
+        guaranteedFeatured: row.guaranteedFeatured,
       );
     }
 
@@ -844,6 +903,15 @@ class GameController extends Notifier<GameUiState> {
           inkDust: inkDust,
           bossSeals: math.max(0, profile.bossSeals),
           reforgeStones: math.max(0, profile.reforgeStones),
+          oracleInk: math.max(0, profile.oracleInk),
+          relicShards: math.max(0, profile.relicShards),
+          claimedPullMilestonesMask: math.max(
+            0,
+            profile.claimedPullMilestonesMask,
+          ),
+          gachaBanners: Map<GachaBannerId, GachaBannerState>.unmodifiable(
+            gachaBanners,
+          ),
           autoSalvageRarity: profile.autoSalvageRarity.clamp(-1, 9),
           autoUpgradeArtifacts: profile.autoUpgradeArtifacts,
           specialtyBuyMode:
