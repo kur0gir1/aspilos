@@ -135,14 +135,18 @@ class UpgradesWindow extends ConsumerWidget {
                 const SizedBox(height: 8),
                 BrushButton(
                   label: canAffordSpecialty
-                      ? 'UPGRADE ${spec.statName.toUpperCase()} (+${bulk.levels}) '
-                            '— ${displayCost.formatCompact()} ${activePath.materialName}'
-                      : 'NEED ${displayCost.formatCompact()} '
-                            '${activePath.materialName.toUpperCase()} '
-                            '(${spec.statName} Lv.${progress.statLevel})',
+                      ? 'UPGRADE ${spec.statName.toUpperCase()} (+${bulk.levels})\n'
+                            '${displayCost.formatCompact()} ${activePath.materialName}'
+                      : 'NEED ${displayCost.formatCompact()} ${activePath.materialName.toUpperCase()}\n'
+                            '${spec.statName} Lv.${progress.statLevel}',
+                  semanticLabel: canAffordSpecialty
+                      ? 'Upgrade ${spec.statName} plus ${bulk.levels} for ${displayCost.formatCompact()} ${activePath.materialName}'
+                      : 'Need ${displayCost.formatCompact()} ${activePath.materialName} for ${spec.statName}',
                   icon: BrushIconType.upgrade,
                   isPrimary: canAffordSpecialty,
+                  accentColor: canAffordSpecialty ? pathColor : null,
                   enableHaptics: combat.hapticsEnabled,
+                  enableHoldRepeat: true,
                   onPressed: canAffordSpecialty
                       ? () => controller.upgradeActiveStat(buyMode)
                       : null,
@@ -263,6 +267,7 @@ class _BaseStatCard extends StatelessWidget {
             icon: BrushIconType.gold,
             isPrimary: canAfford,
             enableHaptics: hapticsEnabled,
+            enableHoldRepeat: true,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             onPressed: canAfford ? onUpgrade : null,
           ),
@@ -333,6 +338,7 @@ class _ShrineCard extends StatelessWidget {
             icon: BrushIconType.seal,
             isPrimary: canAfford,
             enableHaptics: hapticsEnabled,
+            enableHoldRepeat: true,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             onPressed: canAfford ? onUpgrade : null,
           ),

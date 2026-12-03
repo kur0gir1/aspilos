@@ -37,7 +37,12 @@ void paintFloatingDamages(
         : damage.horizontalJitter.clamp(-1.0, 1.0) * 18.0;
 
     final label = _formatDamageLabel(damage);
-    final fontSize = _fontSizeForDamage(damage);
+    final baseFontSize = _fontSizeForDamage(damage);
+    // Crisp entry pop (1.28x -> 1.0x over first 18% of lifetime) when motion is enabled.
+    final popScale = (!disableAnimations && lifeFraction < 0.18)
+        ? 1.0 + (1.0 - lifeFraction / 0.18) * (damage.isCrit ? 0.34 : 0.24)
+        : 1.0;
+    final fontSize = baseFontSize * popScale;
     final textColor = _textColorForDamage(damage, colors, alpha);
 
     final painter = TextPainter(
@@ -92,7 +97,7 @@ void paintFloatingDamages(
             letterSpacing: damage.isCrit || damage.isExecute ? 0.4 : 0.0,
             foreground: Paint()
               ..style = PaintingStyle.stroke
-              ..strokeWidth = 2.6
+              ..strokeWidth = 3.4
               ..strokeJoin = StrokeJoin.round
               ..color = colors.canvasBg.withValues(alpha: alpha),
           ),
@@ -124,10 +129,10 @@ String _formatDamageLabel(FloatingDamageNumber damage) {
 }
 
 double _fontSizeForDamage(FloatingDamageNumber damage) {
-  if (damage.isExecute) return 15.0;
-  if (damage.isCrit) return 15.5;
-  if (damage.isDot) return 11.5;
-  return 13.0;
+  if (damage.isExecute) return 16.0;
+  if (damage.isCrit) return 16.5;
+  if (damage.isDot) return 12.5;
+  return 14.5;
 }
 
 Color _textColorForDamage(

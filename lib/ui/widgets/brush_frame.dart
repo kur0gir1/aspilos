@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -380,6 +380,8 @@ class BrushButton extends StatefulWidget {
     this.icon,
     this.isPrimary = false,
     this.enableHaptics = true,
+    this.enableHoldRepeat = false,
+    this.accentColor,
     this.rarityIndex,
     this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
     this.iconSize = 18,
@@ -393,6 +395,8 @@ class BrushButton extends StatefulWidget {
   final BrushIconType? icon;
   final bool isPrimary;
   final bool enableHaptics;
+  final bool enableHoldRepeat;
+  final Color? accentColor;
   final int? rarityIndex;
   final EdgeInsetsGeometry padding;
   final double iconSize;
@@ -403,22 +407,81 @@ class BrushButton extends StatefulWidget {
   State<BrushButton> createState() => _BrushButtonState();
 }
 
-class _BrushButtonState extends State<BrushButton> {
+class _BrushButtonState extends State<BrushButton>
+    with SingleTickerProviderStateMixin {
   bool _isPressed = false;
+  late final AnimationController _pulseController;
+  Timer? _repeatTimer;
 
   bool get _isEnabled => widget.onPressed != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant BrushButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_isEnabled) {
+      _stopRepeat();
+      _isPressed = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopRepeat();
+    _pulseController.dispose();
+    super.dispose();
+  }
 
   void _setPressed(bool value) {
     if (_isPressed == value) return;
     setState(() => _isPressed = value);
   }
 
+  void _triggerFeedback({bool isRepeat = false}) {
+    if (widget.enableHaptics) {
+      if (isRepeat) {
+        unawaited(HapticFeedback.selectionClick());
+      } else if (widget.isPrimary) {
+        unawaited(HapticFeedback.mediumImpact());
+      } else {
+        unawaited(HapticFeedback.lightImpact());
+      }
+    }
+    if (mounted && !MediaQuery.disableAnimationsOf(context)) {
+      _pulseController.forward(from: 0.0);
+    }
+  }
+
   void _handleTap() {
     if (!_isEnabled) return;
-    if (widget.enableHaptics) {
-      unawaited(HapticFeedback.lightImpact());
-    }
+    _triggerFeedback();
     widget.onPressed?.call();
+  }
+
+  void _startRepeat() {
+    if (!_isEnabled || !widget.enableHoldRepeat) return;
+    _stopRepeat();
+    _repeatTimer = Timer.periodic(const Duration(milliseconds: 85), (_) {
+      if (!mounted || !_isEnabled) {
+        _stopRepeat();
+        return;
+      }
+      _triggerFeedback(isRepeat: true);
+      widget.onPressed?.call();
+    });
+  }
+
+  void _stopRepeat() {
+    _repeatTimer?.cancel();
+    _repeatTimer = null;
   }
 
   @override
@@ -441,12 +504,16 @@ class _BrushButtonState extends State<BrushButton> {
     } else if (widget.isPrimary) {
       bgColor = colors.inkPrimary;
       fgColor = colors.onInkPrimary;
-      borderColor = colors.inkPrimary;
+      borderColor = widget.accentColor ?? colors.inkPrimary;
     } else {
       bgColor = colors.canvasBg;
       fgColor = colors.inkPrimary;
-      borderColor = colors.inkPrimary;
+      borderColor = widget.accentColor ?? colors.inkPrimary;
     }
+
+    final pulseColor =
+        widget.accentColor ??
+        (widget.isPrimary ? colors.onInkPrimary : colors.inkPrimary);
 
     final resolvedStyle =
         (widget.textStyle ??
@@ -471,14 +538,46 @@ class _BrushButtonState extends State<BrushButton> {
             behavior: HitTestBehavior.opaque,
             onTapDown: _isEnabled ? (_) => _setPressed(true) : null,
             onTapUp: _isEnabled ? (_) => _setPressed(false) : null,
-            onTapCancel: _isEnabled ? () => _setPressed(false) : null,
+            onTapCancel: _isEnabled
+                ? () {
+                    _stopRepeat();
+                    _setPressed(false);
+                  }
+                : null,
             onTap: _isEnabled ? _handleTap : null,
-            child: AnimatedScale(
-              scale: (_isPressed && _isEnabled) ? 0.96 : 1.0,
-              duration: disableAnimations
-                  ? Duration.zero
-                  : const Duration(milliseconds: 90),
-              curve: Curves.easeOut,
+            onLongPressStart: (_isEnabled && widget.enableHoldRepeat)
+                ? (_) => _startRepeat()
+                : null,
+            onLongPressEnd: (_isEnabled && widget.enableHoldRepeat)
+                ? (_) {
+                    _stopRepeat();
+                    _setPressed(false);
+                  }
+                : null,
+            child: AnimatedBuilder(
+              animation: _pulseController,
+              builder: (context, child) {
+                final p = _pulseController.value;
+                // Snappy overshoot pop (1.0 -> 1.045 -> 1.0) on activation!
+                final popBonus = (!disableAnimations && p > 0.0 && p < 1.0)
+                    ? math.sin(p * math.pi) * 0.045
+                    : 0.0;
+                final pressScale = (_isPressed && _isEnabled) ? 0.94 : 1.0;
+                final effectiveScale = disableAnimations
+                    ? 1.0
+                    : (pressScale + popBonus);
+
+                return Transform.scale(
+                  scale: effectiveScale,
+                  child: CustomPaint(
+                    foregroundPainter:
+                        (!disableAnimations && p > 0.0 && p < 1.0)
+                        ? _ButtonInkPulsePainter(progress: p, color: pulseColor)
+                        : null,
+                    child: child,
+                  ),
+                );
+              },
               child: DryBrushFrame(
                 backgroundColor: bgColor,
                 borderColor: borderColor,
@@ -499,15 +598,18 @@ class _BrushButtonState extends State<BrushButton> {
                           size: widget.iconSize,
                           color: fgColor,
                         ),
-                        const SizedBox(width: 8),
+                        if (widget.label.isNotEmpty) const SizedBox(width: 8),
                       ],
-                      Flexible(
-                        child: Text(
-                          widget.label,
-                          style: resolvedStyle,
-                          overflow: TextOverflow.ellipsis,
+                      if (widget.label.isNotEmpty)
+                        Flexible(
+                          child: Text(
+                            widget.label,
+                            style: resolvedStyle,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -518,4 +620,47 @@ class _BrushButtonState extends State<BrushButton> {
       ),
     );
   }
+}
+
+/// Paints a crisp sumi-e expanding seal ring + subtle ink wash on button tap.
+class _ButtonInkPulsePainter extends CustomPainter {
+  const _ButtonInkPulsePainter({required this.progress, required this.color});
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final fade = (1.0 - progress).clamp(0.0, 1.0);
+    // Quick inner ink wash flash.
+    final washAlpha = (fade * fade * 0.22).clamp(0.0, 0.25);
+    if (washAlpha > 0.01) {
+      canvas.drawRect(
+        const Offset(2, 2) & Size(size.width - 4, size.height - 4),
+        Paint()
+          ..color = color.withValues(alpha: washAlpha)
+          ..style = PaintingStyle.fill,
+      );
+    }
+    // Expanding sumi-e seal ring around the button frame.
+    final expand = progress * 4.5;
+    final rect = Rect.fromLTWH(
+      -expand,
+      -expand,
+      size.width + expand * 2,
+      size.height + expand * 2,
+    );
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..color = color.withValues(alpha: fade * 0.65)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0 * fade + 0.6,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _ButtonInkPulsePainter oldDelegate) =>
+      oldDelegate.progress != progress || oldDelegate.color != color;
 }

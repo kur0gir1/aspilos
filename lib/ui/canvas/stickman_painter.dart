@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/path_id.dart';
 import '../../theme/aspilos_colors.dart';
+import 'combat_animation_state.dart';
 import 'floating_damage.dart';
 
 /// Procedural sumi-e vector combat canvas painter.
@@ -28,10 +29,15 @@ class StickmanPainter extends CustomPainter {
     this.hitShakeIntensity = 0.0,
     this.lastTriggeredUltimate,
     this.lastUltimateTick = -1,
-  });
+    this.enemyVariant = 0,
+    this.animationState,
+  }) : super(repaint: animationState);
 
   /// Maximum procedural brush jitter per control point when motion is enabled.
   static const double maxJitterDp = 1.2;
+
+  /// Subtle hand-drawn ink boil amplitude (~7fps) to avoid violent jitter.
+  static const double _activeBoilJitterDp = 0.45;
 
   final AspilosColors colors;
   final int activePathLevel;
@@ -48,6 +54,8 @@ class StickmanPainter extends CustomPainter {
   final double hitShakeIntensity;
   final PathId? lastTriggeredUltimate;
   final int lastUltimateTick;
+  final int enemyVariant;
+  final CombatAnimationState? animationState;
 
   /// Linearly scales core stickman stroke weight from `1.5 dp` (Lv. 1) to
   /// `4.0 dp` (Lv. 100) per `docs/PALETTE.md` §6.
@@ -81,28 +89,56 @@ class StickmanPainter extends CustomPainter {
     final unit = math.min(w * 0.28, h * 0.42);
     final groundY = h * 0.80;
 
-    final jitterIntensity = disableAnimations ? 0.0 : maxJitterDp;
-    final random = math.Random(tickCount);
+    final anim = animationState;
+    final jitterIntensity = disableAnimations ? 0.0 : _activeBoilJitterDp;
+    // Step jitter to ~7 fps ("boiling on 3s") instead of 20Hz static noise.
+    final boilSeed = anim != null ? anim.boilFrame : (tickCount ~/ 3);
+    final random = math.Random(boilSeed);
     Offset j(Offset p) => applyJitter(p, jitterIntensity, random);
 
-    // 1. Parchment / Dark Sumi canvas fill.
+    // 1. Parchment / Dark Sumi canvas fill + subtle horizon ink wash.
     canvas.drawRect(
       Offset.zero & size,
       Paint()
         ..color = colors.canvasBg
         ..style = PaintingStyle.fill,
     );
+    final horizonBand = Rect.fromLTWH(
+      0,
+      groundY - unit * 0.22,
+      w,
+      h - (groundY - unit * 0.22),
+    );
+    canvas.drawRect(
+      horizonBand,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            colors.inkPrimary.withValues(alpha: 0.0),
+            colors.inkPrimary.withValues(alpha: 0.045),
+            colors.inkPrimary.withValues(alpha: 0.015),
+          ],
+          stops: const [0.0, 0.35, 1.0],
+        ).createShader(horizonBand),
+    );
 
-    // Deterministic micro hit-shake (suppressed when disableAnimations is true).
-    final clampedShake = disableAnimations
-        ? 0.0
-        : hitShakeIntensity.clamp(0.0, 1.0);
-    final shakeOffset = clampedShake <= 0.0
-        ? Offset.zero
-        : Offset(
-            math.sin(tickCount * 2.3) * 3.5 * clampedShake,
-            math.cos(tickCount * 3.1) * 2.0 * clampedShake,
-          );
+    // Directional impact camera kick (suppressed when disableAnimations is true).
+    final Offset shakeOffset;
+    if (disableAnimations) {
+      shakeOffset = Offset.zero;
+    } else if (anim != null) {
+      shakeOffset = Offset(anim.cameraKickX, anim.cameraKickY);
+    } else {
+      final clampedShake = hitShakeIntensity.clamp(0.0, 1.0);
+      shakeOffset = clampedShake <= 0.0
+          ? Offset.zero
+          : Offset(
+              math.sin(tickCount * 2.3) * 2.5 * clampedShake,
+              math.cos(tickCount * 3.1) * 1.4 * clampedShake,
+            );
+    }
     if (shakeOffset != Offset.zero) {
       canvas.save();
       canvas.translate(shakeOffset.dx, shakeOffset.dy);
@@ -117,18 +153,65 @@ class StickmanPainter extends CustomPainter {
       ..quadraticBezierTo(gMid.dx, gMid.dy, gEnd.dx, gEnd.dy);
     canvas.drawPath(groundPath, _strokePaint(colors.borderControl, 1.5));
 
-    // 3. Stickman kinematics (lunge suppressed under disableAnimations).
+    // 3. Stickman kinematics (4-phase keyframed attack + idle breathing).
     final clampedPhase = attackPhase.clamp(0.0, 1.0);
-    final lunge = disableAnimations ? 0.0 : math.sin(clampedPhase * math.pi);
-    final heroX = w * 0.28 + lunge * w * 0.08;
+    final elapsedSeconds = math.max(
+      anim?.elapsedSeconds ?? 0.0,
+      tickCount * 0.05,
+    );
+    final idleBreath = disableAnimations ? 0.0 : math.sin(elapsedSeconds * 3.2);
+    final visualSwingProgress = disableAnimations
+        ? 1.0
+        : (anim != null
+              ? anim.attackProgress
+              : (clampedPhase > 0.01 ? clampedPhase : 1.0));
+    final comboStep = anim?.comboStep ?? 0;
     final heroStroke = strokeWidthForLevel(activePathLevel);
 
-    final rig = _StickmanRig(
+    final rig = _StickmanRig.fromPose(
       unit: unit,
       groundY: groundY,
-      heroX: heroX,
-      lunge: lunge,
+      baseHeroX: w * 0.28,
+      dashSpan: w * 0.13,
+      swingProgress: visualSwingProgress,
+      idleBreath: idleBreath,
+      comboStep: comboStep,
+      activePath: activePath,
+      disableAnimations: disableAnimations,
     );
+    final heroX = rig.hip.dx;
+
+    // Ground contact shadows under hero and enemy for stage depth.
+    final shadowPaint = Paint()
+      ..color = colors.inkPrimary.withValues(alpha: 0.14)
+      ..style = PaintingStyle.fill;
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(heroX, groundY + 1.5),
+        width: unit * 0.52,
+        height: math.max(4.0, unit * 0.075),
+      ),
+      shadowPaint,
+    );
+
+    final enemyRecoil = disableAnimations ? 0.0 : (anim?.enemyRecoil ?? 0.0);
+    final enemyX = w * 0.72 + enemyRecoil * unit * 0.14;
+    final deathAlpha = (1.0 - enemyDeathProgress.clamp(0.0, 1.0)).clamp(
+      0.0,
+      1.0,
+    );
+    if (deathAlpha > 0.0) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(enemyX, groundY + 1.5),
+          width: unit * (isBossEncounter ? 0.88 : 0.56),
+          height: math.max(4.0, unit * (isBossEncounter ? 0.095 : 0.075)),
+        ),
+        Paint()
+          ..color = colors.inkPrimary.withValues(alpha: 0.16 * deathAlpha)
+          ..style = PaintingStyle.fill,
+      );
+    }
 
     final heroPaint = _strokePaint(colors.inkPrimary, heroStroke);
     final accentStrokePaint = _strokePaint(
@@ -146,8 +229,29 @@ class StickmanPainter extends CustomPainter {
       math.max(1.2, heroStroke * 0.65),
     );
 
-    // 4. Core stickman warrior figure.
+    // 4. Core stickman warrior figure + active held class weapon.
     _drawStickman(canvas, rig, heroPaint, j);
+    _drawHeldClassWeapon(
+      canvas: canvas,
+      rig: rig,
+      heroPaint: heroPaint,
+      heroStroke: heroStroke,
+      j: j,
+    );
+
+    // 4b. Tapered sumi-e weapon smear arc anchored to the weapon tip sweep.
+    if (!disableAnimations &&
+        visualSwingProgress >= 0.18 &&
+        visualSwingProgress <= 0.56) {
+      _drawWeaponSmearArc(
+        canvas: canvas,
+        rig: rig,
+        swingProgress: visualSwingProgress,
+        comboStep: comboStep,
+        heroStroke: heroStroke,
+        j: j,
+      );
+    }
 
     // 5. Mastered Signature Brush layers rendered back-to-front in draw order.
     for (final pathId in visibleMasteredStrokes) {
@@ -215,26 +319,65 @@ class StickmanPainter extends CustomPainter {
     }
 
     // 6. Enemy or Boss silhouette + vector HP bar on the right.
-    final enemyX = w * 0.72;
     final enemyTopY = _drawEnemyAndHpBar(
       canvas: canvas,
       size: size,
       enemyX: enemyX,
       groundY: groundY,
       unit: unit,
+      elapsedSeconds: elapsedSeconds,
+      recoil: enemyRecoil,
+      trailingHpFraction: anim?.trailingHpFraction,
       j: j,
     );
 
     // 7. Per-class sumi-e attack impact VFX near enemy (tinted in class ink).
-    if (clampedPhase > 0.35) {
+    final double? vfxProgress;
+    if (anim != null && !disableAnimations) {
+      vfxProgress = (visualSwingProgress >= 0.22 && visualSwingProgress <= 0.78)
+          ? ((visualSwingProgress - 0.22) / 0.56).clamp(0.0, 1.0)
+          : null;
+    } else if (clampedPhase > 0.35) {
+      vfxProgress = ((clampedPhase - 0.35) / 0.65).clamp(0.0, 1.0);
+    } else {
+      vfxProgress = null;
+    }
+    if (vfxProgress != null) {
       _drawPathAttackVfx(
         canvas: canvas,
         enemyX: enemyX,
         groundY: groundY,
         unit: unit,
         heroStroke: heroStroke,
-        attackProgress: ((clampedPhase - 0.35) / 0.65).clamp(0.0, 1.0),
+        attackProgress: vfxProgress,
         j: j,
+      );
+    }
+
+    // 7b. Dynamic ink splatter droplets bursting from enemy impact.
+    if (!disableAnimations && anim != null && anim.particles.isNotEmpty) {
+      _drawInkParticles(
+        canvas: canvas,
+        particles: anim.particles,
+        impactOrigin: Offset(
+          enemyX - unit * 0.04,
+          groundY - unit * (isBossEncounter ? 0.56 : 0.42),
+        ),
+        unit: unit,
+      );
+    }
+
+    // 7c. Manual tap/strike sumi-e seal ripple feedback.
+    if (!disableAnimations &&
+        anim != null &&
+        anim.tapRippleProgress < 1.0 &&
+        anim.tapNormalizedX != null &&
+        anim.tapNormalizedY != null) {
+      _drawTapRipple(
+        canvas: canvas,
+        center: Offset(w * anim.tapNormalizedX!, h * anim.tapNormalizedY!),
+        unit: unit,
+        progress: anim.tapRippleProgress,
       );
     }
 
@@ -349,6 +492,242 @@ class StickmanPainter extends CustomPainter {
       _buildPolyline([rig.shoulder, rig.frontElbow, rig.frontHand], j),
       paint,
     );
+  }
+
+  /// Draws the active Path's weapon directly in `rig.frontHand` from Lv. 1.
+  void _drawHeldClassWeapon({
+    required Canvas canvas,
+    required _StickmanRig rig,
+    required Paint heroPaint,
+    required double heroStroke,
+    required Offset Function(Offset) j,
+  }) {
+    final u = rig.unit;
+    final grip = rig.frontHand;
+    final tip = rig.weaponTip;
+    final dirVec = tip - grip;
+    final len = dirVec.distance;
+    if (len < 1e-3) return;
+    final dir = dirVec / len;
+    final perp = Offset(-dir.dy, dir.dx);
+    final classColor = colors.pathColorFor(activePath);
+
+    final classStroke = _strokePaint(
+      classColor,
+      math.max(1.8, heroStroke * 0.92),
+    );
+    final bladePaint = _strokePaint(
+      colors.inkPrimary,
+      math.max(2.0, heroStroke * 1.08),
+    );
+
+    switch (activePath) {
+      case PathId.warrior:
+      case PathId.arthur:
+      case PathId.joan:
+        // Sumi-e katana / broadsword with crossguard + class-ink fuller.
+        final pommel = grip - dir * (u * 0.08);
+        final guardL = grip + dir * (u * 0.04) + perp * (u * 0.09);
+        final guardR = grip + dir * (u * 0.04) - perp * (u * 0.09);
+        canvas.drawLine(j(pommel), j(tip), bladePaint);
+        canvas.drawLine(
+          j(grip + dir * (u * 0.07) + perp * (u * 0.018)),
+          j(tip - dir * (u * 0.05)),
+          classStroke,
+        );
+        canvas.drawLine(j(guardL), j(guardR), classStroke);
+      case PathId.rogue:
+      case PathId.musashi:
+        // Twin blades: forward wakizashi + off-hand reverse tanto.
+        canvas.drawLine(j(grip - dir * (u * 0.05)), j(tip), bladePaint);
+        canvas.drawLine(
+          j(grip + perp * (u * 0.06)),
+          j(grip - perp * (u * 0.06)),
+          classStroke,
+        );
+        final backTip = rig.backHand + Offset(-dir.dx * u * 0.24, u * 0.14);
+        canvas.drawLine(j(rig.backHand), j(backTip), classStroke);
+      case PathId.cook:
+        // Heavy rectangular butcher cleaver.
+        final c1 = grip + dir * (u * 0.06);
+        final c2 = grip + dir * (u * 0.30);
+        final cleaver = _buildPolyline(
+          [c1, c2, c2 + perp * (u * 0.13), c1 + perp * (u * 0.11)],
+          j,
+          close: true,
+        );
+        canvas.drawPath(
+          cleaver,
+          Paint()
+            ..color = colors.inkBody
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawPath(cleaver, classStroke);
+        canvas.drawLine(j(grip - dir * (u * 0.06)), j(c1), bladePaint);
+      case PathId.blacksmith:
+        // Heavy forge warhammer.
+        final shaftTop = grip + dir * (u * 0.32);
+        canvas.drawLine(j(grip - dir * (u * 0.08)), j(shaftTop), bladePaint);
+        final headRect = _buildPolyline(
+          [
+            shaftTop - dir * (u * 0.05) + perp * (u * 0.12),
+            shaftTop + dir * (u * 0.06) + perp * (u * 0.12),
+            shaftTop + dir * (u * 0.06) - perp * (u * 0.12),
+            shaftTop - dir * (u * 0.05) - perp * (u * 0.12),
+          ],
+          j,
+          close: true,
+        );
+        canvas.drawPath(
+          headRect,
+          Paint()
+            ..color = colors.inkPrimary
+            ..style = PaintingStyle.fill,
+        );
+        canvas.drawPath(headRect, classStroke);
+      case PathId.archer:
+        // Curved sumi-e yumi bow + taut bowstring.
+        final topLimb = grip + perp * (u * 0.28) - dir * (u * 0.05);
+        final botLimb = grip - perp * (u * 0.26) - dir * (u * 0.05);
+        final bowMid = grip + dir * (u * 0.14);
+        final bowPath = Path()
+          ..moveTo(j(topLimb).dx, j(topLimb).dy)
+          ..quadraticBezierTo(
+            j(bowMid).dx,
+            j(bowMid).dy,
+            j(botLimb).dx,
+            j(botLimb).dy,
+          );
+        canvas.drawPath(bowPath, bladePaint);
+        canvas.drawLine(j(topLimb), j(botLimb), classStroke);
+      case PathId.monk:
+        // Glowing palm chi seal around striking hand.
+        canvas.drawCircle(j(grip + dir * (u * 0.05)), u * 0.075, classStroke);
+      case PathId.sunWukong:
+        // Long Ruyi Jingu Bang iron staff with gilded end-caps.
+        final backEnd = grip - dir * (u * 0.26);
+        final frontEnd = tip + dir * (u * 0.08);
+        canvas.drawLine(j(backEnd), j(frontEnd), bladePaint);
+        canvas.drawLine(
+          j(frontEnd - dir * (u * 0.08)),
+          j(frontEnd),
+          classStroke,
+        );
+        canvas.drawLine(j(backEnd), j(backEnd + dir * (u * 0.08)), classStroke);
+      case PathId.mage:
+      case PathId.scribe:
+      case PathId.alchemist:
+      case PathId.puppeteer:
+      case PathId.merchant:
+      case PathId.astronomer:
+        // Calligraphy brush / mystic catalyst staff with glowing tip orb.
+        final staffEnd = grip + dir * (u * 0.30);
+        canvas.drawLine(j(grip - dir * (u * 0.10)), j(staffEnd), bladePaint);
+        canvas.drawCircle(
+          j(staffEnd + dir * (u * 0.05)),
+          u * 0.048,
+          classStroke,
+        );
+    }
+  }
+
+  /// Draws a tapered sumi-e motion smear arc anchored to the weapon tip.
+  void _drawWeaponSmearArc({
+    required Canvas canvas,
+    required _StickmanRig rig,
+    required double swingProgress,
+    required int comboStep,
+    required double heroStroke,
+    required Offset Function(Offset) j,
+  }) {
+    final t = ((swingProgress - 0.18) / 0.38).clamp(0.0, 1.0);
+    final alpha = t < 0.25 ? (t / 0.25) : (1.0 - (t - 0.25) / 0.75);
+    final smearAlpha = (alpha * 0.76).clamp(0.0, 0.80);
+    if (smearAlpha <= 0.02) return;
+
+    final classColor = colors.pathColorFor(activePath);
+    final pivot = rig.shoulder;
+    final tipVec = rig.weaponTip - pivot;
+    final radius = math.max(rig.unit * 0.38, tipVec.distance);
+    final tipAngle = math.atan2(tipVec.dy, tipVec.dx);
+
+    // Trail behind the live weapon tip in the opposite direction of the swing.
+    final trailSpan = (0.85 - 0.30 * t) * (comboStep == 0 ? -1.0 : 1.0);
+    final rect = Rect.fromCircle(center: j(pivot), radius: radius);
+
+    canvas.drawArc(
+      rect,
+      tipAngle,
+      trailSpan,
+      false,
+      _strokePaint(
+        classColor.withValues(alpha: smearAlpha),
+        math.max(2.8, heroStroke * (1.95 - 0.95 * t)),
+      ),
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: j(pivot), radius: radius * 0.86),
+      tipAngle + trailSpan * 0.12,
+      trailSpan * 0.72,
+      false,
+      _strokePaint(
+        colors.inkPrimary.withValues(alpha: smearAlpha * 0.55),
+        math.max(1.2, heroStroke * (0.90 - 0.40 * t)),
+      ),
+    );
+  }
+
+  /// Renders a sumi-e brush seal ripple where the player tapped the arena.
+  void _drawTapRipple({
+    required Canvas canvas,
+    required Offset center,
+    required double unit,
+    required double progress,
+  }) {
+    final fade = (1.0 - progress).clamp(0.0, 1.0);
+    if (fade <= 0.02) return;
+    final classColor = colors.pathColorFor(activePath);
+    final radius = unit * (0.10 + 0.36 * progress);
+    canvas.drawCircle(
+      center,
+      radius,
+      _strokePaint(
+        classColor.withValues(alpha: fade * 0.75),
+        math.max(1.4, 3.2 * fade),
+      ),
+    );
+    canvas.drawCircle(
+      center,
+      radius * 0.58,
+      _strokePaint(
+        colors.inkPrimary.withValues(alpha: fade * 0.45),
+        math.max(1.0, 1.8 * fade),
+      ),
+    );
+  }
+
+  /// Renders dynamic ink splatter droplets emitted on hit.
+  void _drawInkParticles({
+    required Canvas canvas,
+    required List<InkParticle> particles,
+    required Offset impactOrigin,
+    required double unit,
+  }) {
+    final classColor = colors.pathColorFor(activePath);
+    for (final p in particles) {
+      final fade = (1.0 - p.progress).clamp(0.0, 1.0);
+      if (fade <= 0.02) continue;
+      final pos = impactOrigin + Offset(p.x * unit, p.y * unit);
+      final r = math.max(1.1, p.radius * unit * (0.45 + 0.55 * fade));
+      final color = p.isCrit ? classColor : colors.inkPrimary;
+      canvas.drawCircle(
+        pos,
+        r,
+        Paint()
+          ..color = color.withValues(alpha: fade * (p.isCrit ? 0.90 : 0.78))
+          ..style = PaintingStyle.fill,
+      );
+    }
   }
 
   void _drawWarriorGreatsword(
@@ -618,9 +997,14 @@ class StickmanPainter extends CustomPainter {
     required double enemyX,
     required double groundY,
     required double unit,
+    required double elapsedSeconds,
+    required double recoil,
+    required double? trailingHpFraction,
     required Offset Function(Offset) j,
   }) {
-    final bob = disableAnimations ? 0.0 : math.sin(tickCount * 0.12) * 2.0;
+    final bob = disableAnimations
+        ? 0.0
+        : math.sin(elapsedSeconds * 2.6 + 1.1) * 2.2;
     final deathClamped = enemyDeathProgress.clamp(0.0, 1.0);
     final enemyAlpha = (1.0 - deathClamped).clamp(0.0, 1.0);
     final isDying = deathClamped > 0.0;
@@ -643,6 +1027,16 @@ class StickmanPainter extends CustomPainter {
       colors.onInkPrimary.withValues(alpha: enemyAlpha),
       isBossEncounter ? 2.4 : 1.8,
     );
+
+    // Apply brief knockback tilt + horizontal squash around enemy base on hit.
+    final hasRecoilTransform = !disableAnimations && recoil > 0.005;
+    if (hasRecoilTransform) {
+      canvas.save();
+      canvas.translate(enemyX, groundY);
+      canvas.rotate(recoil * 0.11);
+      canvas.scale(1.0 - recoil * 0.07, 1.0 + recoil * 0.04);
+      canvas.translate(-enemyX, -groundY);
+    }
 
     late final double silhouetteTopY;
 
@@ -688,40 +1082,29 @@ class StickmanPainter extends CustomPainter {
         );
       }
     } else {
-      final height = unit * 0.82;
+      final height = unit * 0.84;
       final topY = groundY - height + bob;
-      silhouetteTopY = topY;
+      silhouetteTopY = topY - unit * 0.06;
 
       if (enemyAlpha > 0.0) {
-        final shade = _buildPolyline(
-          [
-            Offset(enemyX - unit * 0.20, groundY - unit * 0.04),
-            Offset(enemyX - unit * 0.24, groundY - height * 0.54 + bob),
-            Offset(enemyX - unit * 0.14, topY + unit * 0.10),
-            Offset(enemyX, topY),
-            Offset(enemyX + unit * 0.14, topY + unit * 0.10),
-            Offset(enemyX + unit * 0.24, groundY - height * 0.54 + bob),
-            Offset(enemyX + unit * 0.20, groundY - unit * 0.04),
-            Offset(enemyX, groundY - unit * 0.10),
-          ],
-          j,
-          close: true,
-        );
-        canvas.drawPath(shade, enemyFill);
-        canvas.drawPath(shade, enemyStroke);
-
-        final eyeY = topY + height * 0.28;
-        canvas.drawLine(
-          j(Offset(enemyX - unit * 0.10, eyeY)),
-          j(Offset(enemyX - unit * 0.03, eyeY + unit * 0.01)),
-          eyePaint,
-        );
-        canvas.drawLine(
-          j(Offset(enemyX + unit * 0.03, eyeY + unit * 0.01)),
-          j(Offset(enemyX + unit * 0.10, eyeY)),
-          eyePaint,
+        _drawRegularEnemyArchetype(
+          canvas: canvas,
+          enemyX: enemyX,
+          groundY: groundY,
+          topY: topY,
+          height: height,
+          unit: unit,
+          bob: bob,
+          enemyFill: enemyFill,
+          enemyStroke: enemyStroke,
+          eyePaint: eyePaint,
+          j: j,
         );
       }
+    }
+
+    if (hasRecoilTransform) {
+      canvas.restore();
     }
 
     if (isDying && enemyAlpha > 0.0) {
@@ -753,6 +1136,18 @@ class StickmanPainter extends CustomPainter {
       final trackRect = Rect.fromLTWH(barLeft, barTop, barWidth, barHeight);
 
       final hpClamped = enemyHpFraction.clamp(0.0, 1.0);
+
+      // Delayed damage ghost bar so heavy hits visibly chunk enemy health.
+      final trailClamped = (trailingHpFraction ?? hpClamped).clamp(0.0, 1.0);
+      if (!disableAnimations && trailClamped > hpClamped + 0.005) {
+        canvas.drawRect(
+          Rect.fromLTWH(barLeft, barTop, barWidth * trailClamped, barHeight),
+          Paint()
+            ..color = colors.statusDanger.withValues(alpha: hpBarAlpha * 0.52)
+            ..style = PaintingStyle.fill,
+        );
+      }
+
       if (hpClamped > 0.0) {
         canvas.drawRect(
           Rect.fromLTWH(barLeft, barTop, barWidth * hpClamped, barHeight),
@@ -769,6 +1164,160 @@ class StickmanPainter extends CustomPainter {
     }
 
     return silhouetteTopY;
+  }
+
+  /// Renders 4 rotating sumi-e regular enemy archetypes so floors feel distinct:
+  /// 0 = Horned Oni + Kanabo club, 1 = Kasa Straw-Hat Ronin + Katana,
+  /// 2 = Tattered Lantern Wraith, 3 = Armored Ink Golem.
+  void _drawRegularEnemyArchetype({
+    required Canvas canvas,
+    required double enemyX,
+    required double groundY,
+    required double topY,
+    required double height,
+    required double unit,
+    required double bob,
+    required Paint enemyFill,
+    required Paint enemyStroke,
+    required Paint eyePaint,
+    required Offset Function(Offset) j,
+  }) {
+    final kind = enemyVariant.abs() % 4;
+    switch (kind) {
+      case 0:
+        // Horned Oni with broad shoulders + spiked kanabo club facing left.
+        final oni = _buildPolyline(
+          [
+            Offset(enemyX - unit * 0.22, groundY - unit * 0.02),
+            Offset(enemyX - unit * 0.28, groundY - height * 0.56),
+            Offset(enemyX - unit * 0.17, topY + unit * 0.14),
+            Offset(enemyX - unit * 0.22, topY - unit * 0.05), // left horn
+            Offset(enemyX - unit * 0.08, topY + unit * 0.06),
+            Offset(enemyX + unit * 0.08, topY + unit * 0.06),
+            Offset(enemyX + unit * 0.22, topY - unit * 0.05), // right horn
+            Offset(enemyX + unit * 0.17, topY + unit * 0.14),
+            Offset(enemyX + unit * 0.28, groundY - height * 0.56),
+            Offset(enemyX + unit * 0.22, groundY - unit * 0.02),
+            Offset(enemyX + unit * 0.07, groundY - unit * 0.02),
+            Offset(enemyX, groundY - height * 0.26),
+            Offset(enemyX - unit * 0.07, groundY - unit * 0.02),
+          ],
+          j,
+          close: true,
+        );
+        canvas.drawPath(oni, enemyFill);
+        canvas.drawPath(oni, enemyStroke);
+        // Kanabo club held forward toward hero.
+        canvas.drawLine(
+          j(Offset(enemyX - unit * 0.20, groundY - height * 0.48)),
+          j(Offset(enemyX - unit * 0.42, groundY - height * 0.72)),
+          enemyStroke,
+        );
+        final eyeY = topY + height * 0.26;
+        canvas.drawLine(
+          j(Offset(enemyX - unit * 0.11, eyeY - unit * 0.02)),
+          j(Offset(enemyX - unit * 0.03, eyeY + unit * 0.015)),
+          eyePaint,
+        );
+        canvas.drawLine(
+          j(Offset(enemyX + unit * 0.03, eyeY + unit * 0.015)),
+          j(Offset(enemyX + unit * 0.11, eyeY - unit * 0.02)),
+          eyePaint,
+        );
+      case 1:
+        // Kasa Straw-Hat Ronin with forward katana guard.
+        final robe = _buildPolyline(
+          [
+            Offset(enemyX - unit * 0.22, groundY - unit * 0.02),
+            Offset(enemyX - unit * 0.16, topY + height * 0.22),
+            Offset(enemyX + unit * 0.16, topY + height * 0.22),
+            Offset(enemyX + unit * 0.24, groundY - unit * 0.02),
+            Offset(enemyX + unit * 0.05, groundY - unit * 0.06),
+            Offset(enemyX - unit * 0.05, groundY - unit * 0.02),
+          ],
+          j,
+          close: true,
+        );
+        canvas.drawPath(robe, enemyFill);
+        canvas.drawPath(robe, enemyStroke);
+        // Wide conical kasa straw hat.
+        final kasa = _buildPolyline(
+          [
+            Offset(enemyX - unit * 0.34, topY + height * 0.24),
+            Offset(enemyX, topY - unit * 0.02),
+            Offset(enemyX + unit * 0.34, topY + height * 0.24),
+          ],
+          j,
+          close: true,
+        );
+        canvas.drawPath(kasa, enemyFill);
+        canvas.drawPath(kasa, enemyStroke);
+        // Forward-drawn katana blade.
+        canvas.drawLine(
+          j(Offset(enemyX - unit * 0.10, groundY - height * 0.44)),
+          j(Offset(enemyX - unit * 0.44, groundY - height * 0.62)),
+          enemyStroke,
+        );
+        final eyeY = topY + height * 0.29;
+        canvas.drawLine(
+          j(Offset(enemyX - unit * 0.09, eyeY)),
+          j(Offset(enemyX - unit * 0.02, eyeY)),
+          eyePaint,
+        );
+      case 2:
+        // Tattered Lantern Wraith hovering above the ground with cyclops spirit eye.
+        final hoverTop = topY - unit * 0.04;
+        final wraith = _buildPolyline(
+          [
+            Offset(enemyX - unit * 0.18, groundY - unit * 0.10),
+            Offset(enemyX - unit * 0.26, groundY - height * 0.52 + bob),
+            Offset(enemyX - unit * 0.15, hoverTop + unit * 0.10),
+            Offset(enemyX, hoverTop),
+            Offset(enemyX + unit * 0.15, hoverTop + unit * 0.10),
+            Offset(enemyX + unit * 0.26, groundY - height * 0.52 + bob),
+            Offset(enemyX + unit * 0.18, groundY - unit * 0.10),
+            Offset(enemyX + unit * 0.07, groundY - unit * 0.22),
+            Offset(enemyX, groundY - unit * 0.08),
+            Offset(enemyX - unit * 0.07, groundY - unit * 0.22),
+          ],
+          j,
+          close: true,
+        );
+        canvas.drawPath(wraith, enemyFill);
+        canvas.drawPath(wraith, enemyStroke);
+        // Glowing central lantern eye.
+        final eyeCenter = j(
+          Offset(enemyX - unit * 0.02, hoverTop + height * 0.30),
+        );
+        canvas.drawCircle(eyeCenter, unit * 0.055, eyePaint);
+      default:
+        // Hulking Armored Ink Golem with angular shoulder plates.
+        final golem = _buildPolyline(
+          [
+            Offset(enemyX - unit * 0.26, groundY - unit * 0.02),
+            Offset(enemyX - unit * 0.32, groundY - height * 0.62),
+            Offset(enemyX - unit * 0.16, topY + unit * 0.06),
+            Offset(enemyX + unit * 0.16, topY + unit * 0.06),
+            Offset(enemyX + unit * 0.32, groundY - height * 0.62),
+            Offset(enemyX + unit * 0.26, groundY - unit * 0.02),
+            Offset(enemyX + unit * 0.08, groundY - unit * 0.02),
+            Offset(enemyX + unit * 0.05, groundY - height * 0.28),
+            Offset(enemyX - unit * 0.05, groundY - height * 0.28),
+            Offset(enemyX - unit * 0.08, groundY - unit * 0.02),
+          ],
+          j,
+          close: true,
+        );
+        canvas.drawPath(golem, enemyFill);
+        canvas.drawPath(golem, enemyStroke);
+        // Visor slit across chest/head plate.
+        final visorY = topY + height * 0.24;
+        canvas.drawLine(
+          j(Offset(enemyX - unit * 0.13, visorY)),
+          j(Offset(enemyX + unit * 0.09, visorY)),
+          eyePaint,
+        );
+    }
   }
 
   void _drawEnemyDeathFlecks({
@@ -1941,6 +2490,8 @@ class StickmanPainter extends CustomPainter {
         hitShakeIntensity != oldDelegate.hitShakeIntensity ||
         lastTriggeredUltimate != oldDelegate.lastTriggeredUltimate ||
         lastUltimateTick != oldDelegate.lastUltimateTick ||
+        enemyVariant != oldDelegate.enemyVariant ||
+        !identical(animationState, oldDelegate.animationState) ||
         !_strokesEqual(
           visibleMasteredStrokes,
           oldDelegate.visibleMasteredStrokes,
@@ -1989,44 +2540,241 @@ class StickmanPainter extends CustomPainter {
   }
 }
 
-/// Internal kinematic joint positions derived from canvas scale and lunge.
+/// Internal angle-based kinematic rig derived from 4-phase combat keyframes.
+///
+/// Uses fixed bone lengths and joint angles so limbs swing cleanly through
+/// anticipation -> explosive strike -> follow-through -> recovery without
+/// stretching or jittering.
 class _StickmanRig {
-  _StickmanRig({
+  _StickmanRig._({
     required this.unit,
+    required this.hip,
+    required this.shoulder,
+    required this.headRadius,
+    required this.headCenter,
+    required this.torsoMid,
+    required this.backKnee,
+    required this.backFoot,
+    required this.frontKnee,
+    required this.frontFoot,
+    required this.backElbow,
+    required this.backHand,
+    required this.frontElbow,
+    required this.frontHand,
+    required this.weaponTip,
+  });
+
+  factory _StickmanRig.fromPose({
+    required double unit,
     required double groundY,
-    required double heroX,
-    required double lunge,
-  }) : hip = Offset(heroX, groundY - unit * 0.38),
-       shoulder = Offset(heroX + lunge * unit * 0.06, groundY - unit * 0.72),
-       headRadius = unit * 0.115,
-       headCenter = Offset(
-         heroX + lunge * unit * 0.09,
-         groundY - unit * 0.72 - unit * 0.115 * 1.28,
-       ),
-       torsoMid = Offset(heroX + lunge * unit * 0.04, groundY - unit * 0.55),
-       backKnee = Offset(heroX - unit * 0.10, groundY - unit * 0.19),
-       backFoot = Offset(heroX - unit * 0.18, groundY),
-       frontKnee = Offset(
-         heroX + unit * (0.12 + 0.04 * lunge),
-         groundY - unit * 0.19,
-       ),
-       frontFoot = Offset(heroX + unit * (0.18 + 0.06 * lunge), groundY),
-       backElbow = Offset(
-         heroX + lunge * unit * 0.06 - unit * 0.14,
-         groundY - unit * 0.59,
-       ),
-       backHand = Offset(
-         heroX + lunge * unit * 0.06 - unit * 0.21,
-         groundY - unit * 0.67,
-       ),
-       frontElbow = Offset(
-         heroX + lunge * unit * 0.06 + unit * (0.15 + 0.08 * lunge),
-         groundY - unit * (0.64 + 0.06 * lunge),
-       ),
-       frontHand = Offset(
-         heroX + lunge * unit * 0.06 + unit * (0.29 + 0.16 * lunge),
-         groundY - unit * (0.71 + 0.10 * lunge),
-       );
+    required double baseHeroX,
+    required double dashSpan,
+    required double swingProgress,
+    required double idleBreath,
+    required int comboStep,
+    required PathId activePath,
+    required bool disableAnimations,
+  }) {
+    final isRangedOrCast =
+        activePath == PathId.archer ||
+        activePath == PathId.mage ||
+        activePath == PathId.astronomer ||
+        activePath == PathId.puppeteer;
+
+    // 4-phase keyframe weights:
+    //   0.00..0.22: Anticipation (coil back & crouch)
+    //   0.22..0.40: Strike (explosive easeOutExpo snap forward)
+    //   0.40..1.00: Follow-through & recovery (easeOutCubic back to stance)
+    // Angles are carefully kept outside the head cone [-1.75, -0.78] rad
+    // so arms never slice across `headCenter`.
+    double dashNorm = 0.0;
+    double crouchNorm = 0.0;
+    double torsoLean = 0.08;
+    double frontUpperArmAngle = -0.22;
+    double frontForearmBend = -0.45;
+    double backUpperArmAngle = 2.30;
+    double backForearmBend = 0.62;
+    double wristBladePitch =
+        -0.35; // angle offset of weapon relative to forearm
+
+    if (!disableAnimations && swingProgress < 1.0) {
+      final p = swingProgress.clamp(0.0, 1.0);
+      if (p < 0.22) {
+        // Phase 1: Anticipation (coil back, cock weapon without crossing head).
+        final t = _easeOutCubic(p / 0.22);
+        dashNorm = -0.18 * t;
+        crouchNorm = 0.55 * t;
+        torsoLean = _lerp(0.08, -0.18, t);
+        if (isRangedOrCast) {
+          frontUpperArmAngle = _lerp(-0.22, -0.48, t);
+          frontForearmBend = _lerp(-0.45, -0.65, t);
+          backUpperArmAngle = _lerp(2.30, 2.68, t);
+          wristBladePitch = _lerp(-0.35, -0.15, t);
+        } else if (comboStep == 0) {
+          // High forward-cocked guard (elbow forward, blade cocked back-up).
+          frontUpperArmAngle = _lerp(-0.22, -0.58, t);
+          frontForearmBend = _lerp(-0.45, -0.82, t);
+          backUpperArmAngle = _lerp(2.30, 1.95, t);
+          wristBladePitch = _lerp(-0.35, -0.78, t);
+        } else {
+          // Low hip-coiled guard for rising diagonal slash.
+          frontUpperArmAngle = _lerp(-0.22, 0.92, t);
+          frontForearmBend = _lerp(-0.45, 0.38, t);
+          backUpperArmAngle = _lerp(2.30, 2.55, t);
+          wristBladePitch = _lerp(-0.35, 0.35, t);
+        }
+      } else if (p < 0.40) {
+        // Phase 2: Fast explosive strike.
+        final t = _easeOutExpo((p - 0.22) / 0.18);
+        dashNorm = _lerp(-0.18, isRangedOrCast ? 0.35 : 1.0, t);
+        crouchNorm = _lerp(0.55, 0.82, t);
+        torsoLean = _lerp(-0.18, isRangedOrCast ? 0.16 : 0.34, t);
+        if (isRangedOrCast) {
+          frontUpperArmAngle = _lerp(-0.48, -0.04, t);
+          frontForearmBend = _lerp(-0.65, 0.04, t);
+          backUpperArmAngle = _lerp(2.68, 2.08, t);
+          wristBladePitch = _lerp(-0.15, 0.0, t);
+        } else if (comboStep == 0) {
+          // Explosive downward cleave cleanly in front of torso.
+          frontUpperArmAngle = _lerp(-0.58, 0.46, t);
+          frontForearmBend = _lerp(-0.82, -0.06, t);
+          backUpperArmAngle = _lerp(1.95, 2.65, t);
+          wristBladePitch = _lerp(-0.78, 0.18, t);
+        } else {
+          // Explosive rising slash (stays below chin at -0.34 rad; blade angles up!).
+          frontUpperArmAngle = _lerp(0.92, -0.34, t);
+          frontForearmBend = _lerp(0.38, -0.18, t);
+          backUpperArmAngle = _lerp(2.55, 2.02, t);
+          wristBladePitch = _lerp(0.35, -0.52, t);
+        }
+      } else {
+        // Phase 3: Follow-through & smooth recovery to combat stance.
+        final t = _easeOutCubic((p - 0.40) / 0.60);
+        dashNorm = _lerp(isRangedOrCast ? 0.35 : 1.0, 0.0, t);
+        crouchNorm = _lerp(0.82, 0.0, t);
+        torsoLean = _lerp(isRangedOrCast ? 0.16 : 0.34, 0.08, t);
+        if (isRangedOrCast) {
+          frontUpperArmAngle = _lerp(-0.04, -0.22, t);
+          frontForearmBend = _lerp(0.04, -0.45, t);
+          backUpperArmAngle = _lerp(2.08, 2.30, t);
+          wristBladePitch = _lerp(0.0, -0.35, t);
+        } else if (comboStep == 0) {
+          frontUpperArmAngle = _lerp(0.46, -0.22, t);
+          frontForearmBend = _lerp(-0.06, -0.45, t);
+          backUpperArmAngle = _lerp(2.65, 2.30, t);
+          wristBladePitch = _lerp(0.18, -0.35, t);
+        } else {
+          frontUpperArmAngle = _lerp(-0.34, -0.22, t);
+          frontForearmBend = _lerp(-0.18, -0.45, t);
+          backUpperArmAngle = _lerp(2.02, 2.30, t);
+          wristBladePitch = _lerp(-0.52, -0.35, t);
+        }
+      }
+    } else if (!disableAnimations) {
+      // Subtle idle combat breathing & ready weapon sway.
+      crouchNorm = (idleBreath * 0.5 + 0.5) * 0.12;
+      torsoLean = 0.08 + idleBreath * 0.03;
+      frontUpperArmAngle = -0.22 + idleBreath * 0.05;
+      frontForearmBend = -0.45 - idleBreath * 0.04;
+      backUpperArmAngle = 2.30 - idleBreath * 0.05;
+      wristBladePitch = -0.35 + idleBreath * 0.04;
+    }
+
+    // Core skeleton geometry with fixed bone lengths.
+    final heroX = baseHeroX + dashNorm * dashSpan;
+    final hipY = groundY - unit * (0.38 - 0.045 * crouchNorm);
+    final hip = Offset(heroX, hipY);
+
+    final torsoLen = unit * 0.34;
+    final shoulder = Offset(
+      hip.dx + math.sin(torsoLean) * torsoLen,
+      hip.dy - math.cos(torsoLean) * torsoLen,
+    );
+    final torsoMid = Offset(
+      (hip.dx + shoulder.dx) * 0.5 + math.sin(torsoLean) * unit * 0.02,
+      (hip.dy + shoulder.dy) * 0.5,
+    );
+
+    final headRadius = unit * 0.115;
+    final headCenter = Offset(
+      shoulder.dx + math.sin(torsoLean) * (headRadius * 1.32),
+      shoulder.dy - math.cos(torsoLean) * (headRadius * 1.32),
+    );
+
+    // Grounded combat stance legs (front foot steps out on strike).
+    final frontStep = math.max(0.0, dashNorm) * unit * 0.11;
+    final backAnchor = math.max(0.0, dashNorm) * unit * 0.04;
+    final backFoot = Offset(heroX - unit * 0.18 - backAnchor, groundY);
+    final frontFoot = Offset(heroX + unit * 0.18 + frontStep, groundY);
+
+    final backKnee = Offset(
+      (hip.dx + backFoot.dx) * 0.5 - unit * (0.02 + 0.03 * crouchNorm),
+      (hip.dy + backFoot.dy) * 0.5 - unit * 0.01,
+    );
+    final frontKnee = Offset(
+      (hip.dx + frontFoot.dx) * 0.5 + unit * (0.04 + 0.04 * crouchNorm),
+      (hip.dy + frontFoot.dy) * 0.5 - unit * 0.01,
+    );
+
+    // Fixed-length angle-driven arms + held weapon vector.
+    final upperArmLen = unit * 0.19;
+    final forearmLen = unit * 0.19;
+
+    final frontElbow = Offset(
+      shoulder.dx + math.cos(frontUpperArmAngle) * upperArmLen,
+      shoulder.dy + math.sin(frontUpperArmAngle) * upperArmLen,
+    );
+    final frontForearmAngle = frontUpperArmAngle + frontForearmBend;
+    final frontHand = Offset(
+      frontElbow.dx + math.cos(frontForearmAngle) * forearmLen,
+      frontElbow.dy + math.sin(frontForearmAngle) * forearmLen,
+    );
+    final weaponAngle = frontForearmAngle + wristBladePitch;
+    final weaponLen = unit * 0.36;
+    final weaponTip = Offset(
+      frontHand.dx + math.cos(weaponAngle) * weaponLen,
+      frontHand.dy + math.sin(weaponAngle) * weaponLen,
+    );
+
+    final backElbow = Offset(
+      shoulder.dx + math.cos(backUpperArmAngle) * (upperArmLen * 0.92),
+      shoulder.dy + math.sin(backUpperArmAngle) * (upperArmLen * 0.92),
+    );
+    final backForearmAngle = backUpperArmAngle + backForearmBend;
+    final backHand = Offset(
+      backElbow.dx + math.cos(backForearmAngle) * (forearmLen * 0.88),
+      backElbow.dy + math.sin(backForearmAngle) * (forearmLen * 0.88),
+    );
+
+    return _StickmanRig._(
+      unit: unit,
+      hip: hip,
+      shoulder: shoulder,
+      headRadius: headRadius,
+      headCenter: headCenter,
+      torsoMid: torsoMid,
+      backKnee: backKnee,
+      backFoot: backFoot,
+      frontKnee: frontKnee,
+      frontFoot: frontFoot,
+      backElbow: backElbow,
+      backHand: backHand,
+      frontElbow: frontElbow,
+      frontHand: frontHand,
+      weaponTip: weaponTip,
+    );
+  }
+
+  static double _lerp(double a, double b, double t) => a + (b - a) * t;
+  static double _easeOutCubic(double t) {
+    final inv = 1.0 - t.clamp(0.0, 1.0);
+    return 1.0 - inv * inv * inv;
+  }
+
+  static double _easeOutExpo(double t) {
+    final c = t.clamp(0.0, 1.0);
+    return c >= 1.0 ? 1.0 : 1.0 - math.pow(2.0, -10.0 * c).toDouble();
+  }
 
   final double unit;
   final Offset hip;
@@ -2042,4 +2790,5 @@ class _StickmanRig {
   final Offset backHand;
   final Offset frontElbow;
   final Offset frontHand;
+  final Offset weaponTip;
 }

@@ -103,11 +103,13 @@ class StatsWindow extends ConsumerWidget {
                 ),
                 _StatRow(
                   'Boss Armor Shred',
-                  '-${(combat.armorShred * 100).toStringAsFixed(1)}%',
+                  combat.armorShred <= 0
+                      ? '0.0%'
+                      : '-${(combat.armorShred * 100).toStringAsFixed(1)}%',
                   colors,
                 ),
                 _StatRow(
-                  'Global Resonance (M=${combat.masteredCount})',
+                  'Global Resonance (${combat.masteredCount}/16 Mastered)',
                   '${s.globalResonance.formatCompact()}x',
                   colors,
                 ),

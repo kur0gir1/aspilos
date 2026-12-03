@@ -44,13 +44,19 @@ class GameUiState {
     this.pendingOfflineSummary,
     this.anomalyLog = const <String>[],
     this.lastTickDurationMs = 0,
+    this.burstCharge = 0,
   });
+
+  static const int maxBurstCharge = 8;
 
   final bool isLoaded;
   final CombatState combat;
   final OfflineProjectionResult? pendingOfflineSummary;
   final List<String> anomalyLog;
   final int lastTickDurationMs;
+  final int burstCharge;
+
+  bool get isBurstReady => burstCharge >= maxBurstCharge;
 
   GameUiState copyWith({
     bool? isLoaded,
@@ -59,6 +65,7 @@ class GameUiState {
     bool clearOfflineSummary = false,
     List<String>? anomalyLog,
     int? lastTickDurationMs,
+    int? burstCharge,
   }) {
     return GameUiState(
       isLoaded: isLoaded ?? this.isLoaded,
@@ -68,6 +75,7 @@ class GameUiState {
           : (pendingOfflineSummary ?? this.pendingOfflineSummary),
       anomalyLog: anomalyLog ?? this.anomalyLog,
       lastTickDurationMs: lastTickDurationMs ?? this.lastTickDurationMs,
+      burstCharge: burstCharge ?? this.burstCharge,
     );
   }
 }
@@ -696,13 +704,40 @@ class GameController extends Notifier<GameUiState> {
       anomalies = _appendAnomaly(anomalies, 'tick_overrun:${tickMs}ms');
     }
 
+    var nextCombat = result.state;
+    var didMilestone = result.didMilestone;
+    final didHit = nextCombat.hitCounter != state.combat.hitCounter;
+    var nextBurst = didHit
+        ? state.burstCharge + (result.didCrit ? 2 : 1)
+        : state.burstCharge;
+
+    // Automatically unleash Ink Burst (bonus guaranteed-crit strike + Ultimate VFX)
+    // every 8 charge points!
+    if (nextBurst >= GameUiState.maxBurstCharge &&
+        nextCombat.enemyDeathProgress <= 0.0) {
+      final burstRes = CombatEngine.tick(
+        nextCombat.copyWith(attackAccumulator: 1.0),
+        dtSeconds: 0.001,
+        nowEpochMs: DateTime.now().toUtc().millisecondsSinceEpoch,
+        critRoll: (_) => true,
+      );
+      nextCombat = burstRes.state.copyWith(
+        lastTriggeredUltimate: burstRes.state.activePath,
+        lastUltimateTick: burstRes.state.tickCount,
+        hitShakeIntensity: 1.0,
+      );
+      didMilestone = didMilestone || burstRes.didMilestone;
+      nextBurst = 0;
+    }
+
     state = state.copyWith(
-      combat: result.state,
+      combat: nextCombat,
       anomalyLog: anomalies,
       lastTickDurationMs: tickMs,
+      burstCharge: nextBurst.clamp(0, GameUiState.maxBurstCharge),
     );
 
-    if (result.didMilestone) {
+    if (didMilestone) {
       unawaited(flushToDatabase());
     }
   }

@@ -1,15 +1,18 @@
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/ota_update_service.dart';
+import '../domain/artifact.dart';
 import '../domain/bignum.dart';
 import '../domain/combat_state.dart';
 import '../domain/formulas.dart';
 import '../domain/offline_projection.dart';
 import '../state/game_controller.dart';
 import '../theme/aspilos_colors.dart';
+import 'canvas/combat_animation_state.dart';
 import 'canvas/crit_flash_controller.dart';
 import 'canvas/stickman_painter.dart';
 import 'widgets/brush_frame.dart';
@@ -182,16 +185,97 @@ class _CombatArenaHost extends ConsumerStatefulWidget {
   ConsumerState<_CombatArenaHost> createState() => _CombatArenaHostState();
 }
 
-class _CombatArenaHostState extends ConsumerState<_CombatArenaHost> {
+class _CombatArenaHostState extends ConsumerState<_CombatArenaHost>
+    with SingleTickerProviderStateMixin {
   final CritFlashController _critFlash = CritFlashController();
+  final CombatAnimationState _animState = CombatAnimationState();
+  late final Ticker _ticker;
+  Duration _lastTickerElapsed = Duration.zero;
+  double _latestEnemyHpFraction = 1.0;
   int _lastObservedCritTick = -1;
   bool _critFlashActive = false;
   Timer? _critFlashClearTimer;
 
   @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_onVisualTick);
+  }
+
+  void _onVisualTick(Duration elapsed) {
+    final dt = _lastTickerElapsed == Duration.zero
+        ? 1.0 / 60.0
+        : (elapsed - _lastTickerElapsed).inMicroseconds / 1e6;
+    _lastTickerElapsed = elapsed;
+    _animState.step(dt, targetEnemyHpFraction: _latestEnemyHpFraction);
+    if (!_animState.hasActiveMotion(_latestEnemyHpFraction) &&
+        _ticker.isActive) {
+      _ticker.stop();
+      _lastTickerElapsed = Duration.zero;
+    }
+  }
+
+  void _syncTickerState(bool disableAnimations) {
+    if (disableAnimations) {
+      if (_ticker.isActive) {
+        _ticker.stop();
+        _lastTickerElapsed = Duration.zero;
+        _animState.reset();
+      }
+    } else if (_animState.hasActiveMotion(_latestEnemyHpFraction) &&
+        !_ticker.isActive) {
+      _lastTickerElapsed = Duration.zero;
+      _ticker.start();
+    }
+  }
+
+  @override
   void dispose() {
+    _ticker.dispose();
+    _animState.dispose();
     _critFlashClearTimer?.cancel();
     super.dispose();
+  }
+
+  void _handleCombatUpdate(
+    CombatState? previous,
+    CombatState next,
+    bool disableAnimations,
+  ) {
+    final nextHp = next.enemyMaxHp.isZero
+        ? 0.0
+        : next.enemyCurrentHp.ratioTo(next.enemyMaxHp).clamp(0.0, 1.0);
+    _latestEnemyHpFraction = nextHp;
+    _animState.syncEnemyHp(nextHp);
+
+    _handleCritFlash(next, disableAnimations);
+
+    if (disableAnimations || previous == null) return;
+
+    final isNewCrit =
+        next.lastCritTick > 0 && next.lastCritTick != previous.lastCritTick;
+    final accumulatorWrapped =
+        next.attackAccumulator < previous.attackAccumulator - 0.15;
+    final shakeSpiked =
+        next.hitShakeIntensity > previous.hitShakeIntensity + 0.05;
+    final damageAdded =
+        next.floatingDamages.isNotEmpty &&
+        (previous.floatingDamages.isEmpty ||
+            !identical(
+              next.floatingDamages.last,
+              previous.floatingDamages.last,
+            ));
+
+    if (isNewCrit || accumulatorWrapped || shakeSpiked || damageAdded) {
+      _animState.triggerAttack(
+        isCrit: isNewCrit,
+        currentEnemyHpFraction: nextHp,
+      );
+      if (!_ticker.isActive) {
+        _lastTickerElapsed = Duration.zero;
+        _ticker.start();
+      }
+    }
   }
 
   void _handleCritFlash(CombatState combat, bool disableAnimations) {
@@ -223,14 +307,18 @@ class _CombatArenaHostState extends ConsumerState<_CombatArenaHost> {
     final controller = ref.read(gameControllerProvider.notifier);
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
 
+    _syncTickerState(disableAnimations);
+
     ref.listen<CombatState>(
       gameControllerProvider.select((s) => s.combat),
-      (previous, next) => _handleCritFlash(next, disableAnimations),
+      (previous, next) =>
+          _handleCombatUpdate(previous, next, disableAnimations),
     );
 
     final hpFraction = combat.enemyMaxHp.isZero
         ? 0.0
         : combat.enemyCurrentHp.ratioTo(combat.enemyMaxHp).clamp(0.0, 1.0);
+    _latestEnemyHpFraction = hpFraction;
     final bossLimit = combat.statSummary.bossTimerSeconds;
     final showRetryBoss =
         !combat.autoAdvance &&
@@ -247,10 +335,12 @@ class _CombatArenaHostState extends ConsumerState<_CombatArenaHost> {
           bossLimit: bossLimit,
           disableAnimations: disableAnimations,
           critFlashActive: _critFlashActive,
+          animationState: _animState,
         ),
         Positioned(
           bottom: 6,
           left: 8,
+          right: 8,
           child: Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -321,56 +411,57 @@ class _TopCurrencyBar extends ConsumerWidget {
 
     return Container(
       color: colors.surfaceRecessed,
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _CurrencyChip(
-                    icon: BrushIconType.gold,
-                    value: gold.formatCompact(),
-                    semanticLabel: 'Gold ${gold.formatCompact()}',
-                    colors: colors,
-                  ),
-                  const SizedBox(width: 6),
-                  _CurrencyChip(
-                    icon: BrushIconType.material,
-                    value: activeMaterialAmount.formatCompact(),
-                    semanticLabel:
-                        '${activePath.materialName} ${activeMaterialAmount.formatCompact()}',
-                    colors: colors,
-                  ),
-                  const SizedBox(width: 6),
-                  _CurrencyChip(
-                    icon: BrushIconType.dust,
-                    value: inkDust.formatCompact(),
-                    semanticLabel: 'Ink Dust ${inkDust.formatCompact()}',
-                    colors: colors,
-                  ),
-                  const SizedBox(width: 6),
-                  _CurrencyChip(
-                    icon: BrushIconType.seal,
-                    value: BigNum.fromInt(bossSeals).formatCompact(),
-                    semanticLabel:
-                        'Boss Seals ${BigNum.fromInt(bossSeals).formatCompact()}',
-                    colors: colors,
-                  ),
-                  const SizedBox(width: 6),
-                  _CurrencyChip(
-                    icon: BrushIconType.reforge,
-                    value: BigNum.fromInt(reforgeStones).formatCompact(),
-                    semanticLabel:
-                        'Reforge Stones ${BigNum.fromInt(reforgeStones).formatCompact()}',
-                    colors: colors,
-                  ),
-                ],
-              ),
+            child: Wrap(
+              spacing: 5,
+              runSpacing: 4,
+              children: [
+                _CurrencyChip(
+                  icon: BrushIconType.gold,
+                  tag: 'G',
+                  value: gold.formatCompact(),
+                  semanticLabel: 'Gold ${gold.formatCompact()}',
+                  colors: colors,
+                ),
+                _CurrencyChip(
+                  icon: BrushIconType.material,
+                  tag: 'MAT',
+                  value: activeMaterialAmount.formatCompact(),
+                  semanticLabel:
+                      '${activePath.materialName} ${activeMaterialAmount.formatCompact()}',
+                  colors: colors,
+                ),
+                _CurrencyChip(
+                  icon: BrushIconType.dust,
+                  tag: 'DUST',
+                  value: inkDust.formatCompact(),
+                  semanticLabel: 'Ink Dust ${inkDust.formatCompact()}',
+                  colors: colors,
+                ),
+                _CurrencyChip(
+                  icon: BrushIconType.seal,
+                  tag: 'SEAL',
+                  value: BigNum.fromInt(bossSeals).formatCompact(),
+                  semanticLabel:
+                      'Boss Seals ${BigNum.fromInt(bossSeals).formatCompact()}',
+                  colors: colors,
+                ),
+                _CurrencyChip(
+                  icon: BrushIconType.reforge,
+                  tag: 'RFG',
+                  value: BigNum.fromInt(reforgeStones).formatCompact(),
+                  semanticLabel:
+                      'Reforge Stones ${BigNum.fromInt(reforgeStones).formatCompact()}',
+                  colors: colors,
+                ),
+              ],
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Semantics(
             button: true,
             label: 'Settings',
@@ -380,10 +471,7 @@ class _TopCurrencyBar extends ConsumerWidget {
                 label: '',
                 semanticLabel: 'Settings',
                 icon: BrushIconType.settings,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.all(10),
                 onPressed: onOpenSettings,
               ),
             ),
@@ -397,12 +485,14 @@ class _TopCurrencyBar extends ConsumerWidget {
 class _CurrencyChip extends StatelessWidget {
   const _CurrencyChip({
     required this.icon,
+    required this.tag,
     required this.value,
     required this.semanticLabel,
     required this.colors,
   });
 
   final BrushIconType icon;
+  final String tag;
   final String value;
   final String semanticLabel;
   final AspilosColors colors;
@@ -413,16 +503,16 @@ class _CurrencyChip extends StatelessWidget {
       label: semanticLabel,
       child: DryBrushFrame(
         backgroundColor: colors.canvasBg,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            BrushIcon(type: icon, size: 14, color: colors.inkPrimary),
-            const SizedBox(width: 4),
+            BrushIcon(type: icon, size: 13, color: colors.inkPrimary),
+            const SizedBox(width: 3),
             Text(
-              value,
+              '$tag $value',
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 10.5,
                 fontWeight: FontWeight.w700,
                 color: colors.inkPrimary,
               ),
@@ -442,6 +532,7 @@ class _CanvasSection extends StatelessWidget {
     required this.bossLimit,
     required this.disableAnimations,
     required this.critFlashActive,
+    required this.animationState,
   });
 
   final CombatState combat;
@@ -450,6 +541,7 @@ class _CanvasSection extends StatelessWidget {
   final double bossLimit;
   final bool disableAnimations;
   final bool critFlashActive;
+  final CombatAnimationState animationState;
 
   String _formatBossTimer(double seconds) {
     final clamped = seconds.clamp(0.0, bossLimit);
@@ -496,6 +588,8 @@ class _CanvasSection extends StatelessWidget {
                   hitShakeIntensity: combat.hitShakeIntensity,
                   lastTriggeredUltimate: combat.lastTriggeredUltimate,
                   lastUltimateTick: combat.lastUltimateTick,
+                  enemyVariant: combat.currentFloor * 3 + combat.floorKills,
+                  animationState: animationState,
                 ),
               ),
             ),
@@ -570,30 +664,49 @@ class _CanvasSection extends StatelessWidget {
               ],
             ),
           ),
-          if (critFlashActive)
-            Positioned(
-              bottom: 8,
-              right: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                color: colors.inkPrimary,
-                child: Text(
-                  '[CRIT]',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: colors.onInkPrimary,
-                  ),
+          Positioned(
+            top: 32,
+            right: 10,
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: ListenableBuilder(
+                  listenable: animationState,
+                  builder: (context, _) {
+                    final combo = animationState.comboCount;
+                    if (combo < 2) return const SizedBox.shrink();
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.inkPrimary,
+                        border: Border.all(
+                          color: colors.pathColorFor(combat.activePath),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Text(
+                        '${combo}x COMBO',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: colors.onInkPrimary,
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _BottomNavBar extends StatelessWidget {
+class _BottomNavBar extends ConsumerWidget {
   const _BottomNavBar({required this.selectedIndex, required this.onSelect});
 
   final int selectedIndex;
@@ -694,8 +807,20 @@ class _BottomNavBar extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
+    final hasUnequippedGear = ref.watch(
+      gameControllerProvider.select((s) {
+        final c = s.combat;
+        final equipped = c.equippedArtifacts;
+        if (equipped.length >= ArtifactSlot.values.length) return false;
+        return c.artifactBag.any(
+          (item) =>
+              item.setPath == c.activePath && !equipped.containsKey(item.slot),
+        );
+      }),
+    );
+
     return Container(
       color: colors.surfaceRecessed,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
@@ -708,6 +833,7 @@ class _BottomNavBar extends StatelessWidget {
                 label: _primaryTabs[i].$2,
                 icon: _primaryTabs[i].$3,
                 isSelected: selectedIndex == _primaryTabs[i].$1,
+                showBadge: _primaryTabs[i].$1 == 1 && hasUnequippedGear,
                 onTap: () => onSelect(_primaryTabs[i].$1),
               ),
             ),
@@ -733,12 +859,14 @@ class _CompactNavTab extends StatelessWidget {
     required this.icon,
     required this.isSelected,
     required this.onTap,
+    this.showBadge = false,
   });
 
   final String label;
   final BrushIconType icon;
   final bool isSelected;
   final VoidCallback onTap;
+  final bool showBadge;
 
   @override
   Widget build(BuildContext context) {
@@ -749,41 +877,62 @@ class _CompactNavTab extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      label: label,
+      label: showBadge ? '$label, new items available' : label,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
-            child: DryBrushFrame(
-              backgroundColor: bg,
-              borderColor: isSelected
-                  ? colors.inkPrimary
-                  : colors.borderControl,
-              isSelected: isSelected,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  BrushIcon(type: icon, size: 16, color: fg),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4,
-                        color: fg,
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                DryBrushFrame(
+                  backgroundColor: bg,
+                  borderColor: isSelected
+                      ? colors.inkPrimary
+                      : colors.borderControl,
+                  isSelected: isSelected,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 5,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      BrushIcon(type: icon, size: 16, color: fg),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.4,
+                            color: fg,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (showBadge)
+                  Positioned(
+                    top: 5,
+                    right: 6,
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: colors.statusDanger,
+                        shape: BoxShape.circle,
                       ),
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
           ),
         ),

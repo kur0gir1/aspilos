@@ -47,8 +47,8 @@ class _TutorialOverlayState extends ConsumerState<TutorialOverlay> {
     final (title, body, ctaLabel, ctaIcon, action) = switch (_step) {
       0 => (
         'STEP 1/4: FIRST BRUSH STROKE',
-        'Combat runs automatically at 20 Hz. Floating damage numbers appear '
-            'directly on enemies, and defeated foes flash red and fade.',
+        'Your warrior fights automatically, chaining combos and unleashing '
+            'empowered Ink Bursts as you clash through each floor.',
         'NEXT: BASE STATS',
         BrushIconType.sword,
         () => setState(() => _step = 1),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:aspilos/domain/path_id.dart';
 import 'package:aspilos/theme/aspilos_colors.dart';
 import 'package:aspilos/theme/aspilos_theme.dart';
+import 'package:aspilos/ui/canvas/combat_animation_state.dart';
 import 'package:aspilos/ui/canvas/floating_damage.dart';
 import 'package:aspilos/ui/canvas/stickman_painter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -556,5 +557,43 @@ void main() {
         }
       },
     );
+
+    test('CombatAnimationState drives swing, hitstop, recoil, particles, and HP trail', () {
+      final anim = CombatAnimationState(seed: 7);
+      expect(anim.isAttacking, isFalse);
+
+      // Normal strike starts swing, spawns particles, recoils enemy, holds HP trail.
+      anim.triggerAttack(isCrit: false, currentEnemyHpFraction: 0.6);
+      expect(anim.isAttacking, isTrue);
+      expect(anim.attackProgress, 0.0);
+      expect(anim.enemyRecoil, greaterThan(0.0));
+      expect(anim.particles, isNotEmpty);
+      expect(anim.trailingHpFraction, 1.0);
+
+      // Step past strike peak and verify combo chains cleanly on next hit.
+      for (var i = 0; i < 15; i++) {
+        anim.step(0.016, targetEnemyHpFraction: 0.6);
+      }
+      final prevCombo = anim.comboStep;
+      anim.triggerAttack(isCrit: true, currentEnemyHpFraction: 0.3);
+      expect(anim.comboStep, isNot(prevCombo));
+      expect(anim.isInHitstop, isTrue);
+
+      // During hitstop, attackProgress freezes while particles still advance.
+      final frozenProgress = anim.attackProgress;
+      anim.step(0.016, targetEnemyHpFraction: 0.3);
+      expect(anim.attackProgress, equals(frozenProgress));
+
+      // Step to completion: swing settles, recoil decays, particles expire, HP trail catches up.
+      for (var i = 0; i < 60; i++) {
+        anim.step(0.016, targetEnemyHpFraction: 0.3);
+      }
+      expect(anim.isAttacking, isFalse);
+      expect(anim.enemyRecoil, closeTo(0.0, 1e-3));
+      expect(anim.particles, isEmpty);
+      expect(anim.trailingHpFraction, closeTo(0.3, 1e-3));
+
+      anim.dispose();
+    });
   });
 }
