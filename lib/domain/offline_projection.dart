@@ -152,6 +152,7 @@ class OfflineProjectionService {
                 floor,
                 isBoss: true,
                 materialMultiplier: input.materialMultiplier,
+                activePathLevel: input.activePathLevel,
               ).scale(kOfflineMaterialFactor);
               gainedGold += goldDrop(
                 floor,
@@ -197,6 +198,7 @@ class OfflineProjectionService {
             gainedMaterial += floorMaterialDrop(
               floor,
               materialMultiplier: input.materialMultiplier,
+              activePathLevel: input.activePathLevel,
             ).scale(killsNeeded * kOfflineMaterialFactor);
             gainedGold += goldDrop(
               floor,
@@ -214,6 +216,7 @@ class OfflineProjectionService {
               gainedMaterial += floorMaterialDrop(
                 floor,
                 materialMultiplier: input.materialMultiplier,
+                activePathLevel: input.activePathLevel,
               ).scale(killsDone * kOfflineMaterialFactor);
               gainedGold += goldDrop(
                 floor,
@@ -239,6 +242,7 @@ class OfflineProjectionService {
           gainedMaterial += floorMaterialDrop(
             farmFloor,
             materialMultiplier: input.materialMultiplier,
+            activePathLevel: input.activePathLevel,
           ).scale(kills * kOfflineMaterialFactor);
           gainedGold += goldDrop(
             farmFloor,

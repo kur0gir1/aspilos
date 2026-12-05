@@ -112,13 +112,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('PATHS & MASTERY LEDGER'), findsOneWidget);
 
+        await tester.ensureVisible(find.text('MAGE'));
         await tester.tap(find.text('MAGE'));
         await tester.pumpAndSettle();
         expect(find.textContaining('MAGE Lv.1'), findsOneWidget);
 
-        // 3. Open Player Stats window via More sheet and verify breakdown sections
-        await tester.tap(find.text('MORE'));
-        await tester.pumpAndSettle();
+        // 3. Open Player Stats window directly from top nav and verify breakdown sections
         await tester.tap(find.text('STATS'));
         await tester.pumpAndSettle();
         expect(find.text('COMBAT TOTALS'), findsOneWidget);
@@ -186,9 +185,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Sockets window via More sheet
-        await tester.tap(find.text('MORE'));
-        await tester.pumpAndSettle();
+        // Sockets window directly from bottom nav
         await tester.tap(find.text('SOCKETS'));
         await tester.pumpAndSettle();
 
@@ -198,9 +195,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('EXECUTIONER'), findsOneWidget);
 
-        // Wardrobe window via More sheet
-        await tester.tap(find.text('MORE'));
-        await tester.pumpAndSettle();
+        // Wardrobe window directly from top nav
         await tester.tap(find.text('WARDROBE'));
         await tester.pumpAndSettle();
         expect(find.text('SIGNATURE BRUSH WARDROBE'), findsOneWidget);
@@ -277,9 +272,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('PATHS & MASTERY LEDGER'), findsOneWidget);
 
-        // Switch to Stats window via More sheet and verify Class Level Mat Bonus (Lv.11 -> 1.50x)
-        await tester.tap(find.text('MORE'));
-        await tester.pumpAndSettle();
+        // Switch to Stats window directly from top nav and verify Class Level Mat Bonus (Lv.11 -> 1.50x)
         await tester.tap(find.text('STATS'));
         await tester.pumpAndSettle();
         expect(find.text('Class Level Mat Bonus (Lv.11)'), findsOneWidget);

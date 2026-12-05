@@ -31,6 +31,9 @@ class StickmanPainter extends CustomPainter {
     this.lastUltimateTick = -1,
     this.enemyVariant = 0,
     this.animationState,
+    this.inkTension = 0.0,
+    this.isOverResonant = false,
+    this.socketedVocations = const <PathId>{},
   }) : super(repaint: animationState);
 
   /// Maximum procedural brush jitter per control point when motion is enabled.
@@ -56,6 +59,9 @@ class StickmanPainter extends CustomPainter {
   final int lastUltimateTick;
   final int enemyVariant;
   final CombatAnimationState? animationState;
+  final double inkTension;
+  final bool isOverResonant;
+  final Set<PathId> socketedVocations;
 
   /// Linearly scales core stickman stroke weight from `1.5 dp` (Lv. 1) to
   /// `4.0 dp` (Lv. 100) per `docs/PALETTE.md` §6.
@@ -96,11 +102,16 @@ class StickmanPainter extends CustomPainter {
     final random = math.Random(boilSeed);
     Offset j(Offset p) => applyJitter(p, jitterIntensity, random);
 
-    // 1. Parchment / Dark Sumi canvas fill + subtle horizon ink wash.
+    // 1. Parchment / Dark Sumi canvas fill (or Over-Resonance inverted stark contrast).
+    final invertContrast = isOverResonant && !disableAnimations;
+    final bgColor = invertContrast ? const Color(0xFF000000) : colors.canvasBg;
+    final accentStrokeColor = invertContrast
+        ? const Color(0xFFFFFFFF)
+        : colors.inkPrimary;
     canvas.drawRect(
       Offset.zero & size,
       Paint()
-        ..color = colors.canvasBg
+        ..color = bgColor
         ..style = PaintingStyle.fill,
     );
     final horizonBand = Rect.fromLTWH(
@@ -116,13 +127,59 @@ class StickmanPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            colors.inkPrimary.withValues(alpha: 0.0),
-            colors.inkPrimary.withValues(alpha: 0.045),
-            colors.inkPrimary.withValues(alpha: 0.015),
+            accentStrokeColor.withValues(alpha: 0.0),
+            accentStrokeColor.withValues(alpha: invertContrast ? 0.14 : 0.045),
+            accentStrokeColor.withValues(alpha: invertContrast ? 0.05 : 0.015),
           ],
           stops: const [0.0, 0.35, 1.0],
         ).createShader(horizonBand),
     );
+
+    // 1b. Dynamic Ink Bleed & Parchment Margin Tension splatters
+    if (!disableAnimations && (inkTension > 0.12 || invertContrast)) {
+      final effTension = invertContrast ? 1.0 : inkTension.clamp(0.0, 1.0);
+      final dropCount = (effTension * 18).round();
+      final spatterRng = math.Random(boilSeed ^ 0x5F3759DF);
+      final spatterPaint = Paint()
+        ..color = accentStrokeColor.withValues(alpha: 0.10 + 0.18 * effTension)
+        ..style = PaintingStyle.fill;
+      for (var i = 0; i < dropCount; i++) {
+        final edge = i % 4;
+        final double sx;
+        final double sy;
+        if (edge == 0) {
+          sx = spatterRng.nextDouble() * w * 0.10;
+          sy = spatterRng.nextDouble() * h;
+        } else if (edge == 1) {
+          sx = w - spatterRng.nextDouble() * w * 0.10;
+          sy = spatterRng.nextDouble() * h;
+        } else if (edge == 2) {
+          sx = spatterRng.nextDouble() * w;
+          sy = spatterRng.nextDouble() * h * 0.12;
+        } else {
+          sx = spatterRng.nextDouble() * w;
+          sy = h - spatterRng.nextDouble() * h * 0.12;
+        }
+        final radius = 1.2 + spatterRng.nextDouble() * (2.6 * effTension);
+        canvas.drawCircle(Offset(sx, sy), radius, spatterPaint);
+      }
+    }
+
+    // 1c. Over-Resonance stark-white speed slashes
+    if (invertContrast) {
+      final slashPaint = Paint()
+        ..color = const Color(0xFFFFFFFF).withValues(alpha: 0.24)
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke;
+      for (var i = 0; i < 6; i++) {
+        final y = h * (0.14 + i * 0.13);
+        canvas.drawLine(
+          Offset(w * 0.04, y + 6),
+          Offset(w * 0.96, y - 6),
+          slashPaint,
+        );
+      }
+    }
 
     // Directional impact camera kick (suppressed when disableAnimations is true).
     final Offset shakeOffset;
@@ -183,7 +240,7 @@ class StickmanPainter extends CustomPainter {
 
     // Ground contact shadows under hero and enemy for stage depth.
     final shadowPaint = Paint()
-      ..color = colors.inkPrimary.withValues(alpha: 0.14)
+      ..color = accentStrokeColor.withValues(alpha: 0.14)
       ..style = PaintingStyle.fill;
     canvas.drawOval(
       Rect.fromCenter(
@@ -193,6 +250,69 @@ class StickmanPainter extends CustomPainter {
       ),
       shadowPaint,
     );
+
+    // 3b. Stance Interpolation aura from equipped socketed vocations
+    if (socketedVocations.isNotEmpty) {
+      final hasMartial =
+          socketedVocations.contains(PathId.warrior) ||
+          socketedVocations.contains(PathId.rogue) ||
+          socketedVocations.contains(PathId.blacksmith);
+      final hasOccult =
+          socketedVocations.contains(PathId.mage) ||
+          socketedVocations.contains(PathId.scribe) ||
+          socketedVocations.contains(PathId.alchemist) ||
+          socketedVocations.any((p) => p.isMythic);
+      final hasCadence =
+          socketedVocations.contains(PathId.cook) ||
+          socketedVocations.contains(PathId.monk) ||
+          socketedVocations.contains(PathId.archer);
+
+      if (hasMartial) {
+        final stancePaint = Paint()
+          ..color = accentStrokeColor.withValues(alpha: 0.28)
+          ..strokeWidth = 2.0
+          ..style = PaintingStyle.stroke;
+        canvas.drawLine(
+          Offset(heroX - unit * 0.42, groundY - 2),
+          Offset(heroX + unit * 0.22, groundY - 2),
+          stancePaint,
+        );
+      }
+      if (hasOccult) {
+        final sigilPaint = Paint()
+          ..color = accentStrokeColor.withValues(alpha: 0.36)
+          ..strokeWidth = 1.4
+          ..style = PaintingStyle.stroke;
+        for (var i = 0; i < 3; i++) {
+          final theta =
+              (disableAnimations ? 0.0 : elapsedSeconds * 1.8) + i * 2.094;
+          final ox = heroX + math.cos(theta) * unit * 0.42;
+          final oy =
+              rig.torsoMid.dy + math.sin(theta) * unit * 0.18 - unit * 0.12;
+          final p = Path()
+            ..moveTo(ox, oy - 4)
+            ..lineTo(ox + 3.5, oy)
+            ..lineTo(ox, oy + 4)
+            ..lineTo(ox - 3.5, oy)
+            ..close();
+          canvas.drawPath(p, sigilPaint);
+        }
+      }
+      if (hasCadence) {
+        final windPaint = Paint()
+          ..color = accentStrokeColor.withValues(alpha: 0.24)
+          ..strokeWidth = 1.3
+          ..style = PaintingStyle.stroke;
+        for (var i = 0; i < 2; i++) {
+          final wy = rig.shoulder.dy + i * 9.0;
+          canvas.drawLine(
+            Offset(heroX - unit * 0.48, wy),
+            Offset(heroX - unit * 0.22, wy - 3),
+            windPaint,
+          );
+        }
+      }
+    }
 
     final enemyRecoil = disableAnimations ? 0.0 : (anim?.enemyRecoil ?? 0.0);
     final enemyX = w * 0.72 + enemyRecoil * unit * 0.14;

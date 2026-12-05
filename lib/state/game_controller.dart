@@ -15,8 +15,10 @@ import '../domain/combat_state.dart';
 import '../domain/currencies.dart';
 import '../domain/formulas.dart';
 import '../domain/gacha.dart';
+import '../domain/grand_trial.dart';
 import '../domain/offline_projection.dart';
 import '../domain/path_id.dart';
+import '../domain/scribe_profile.dart';
 
 /// Compile-time QA/Developer flag (`--dart-define=ASPILOS_DEV=true`).
 /// Tree-shaken out of release builds (`docs/SECURITY.md §1`).
@@ -343,6 +345,49 @@ class GameController extends Notifier<GameUiState> {
             );
       }
 
+      for (final trial in combat.grandTrials.values) {
+        await db
+            .into(db.grandTrials)
+            .insertOnConflictUpdate(
+              GrandTrialsCompanion.insert(
+                trialId: trial.trialId.id,
+                displayName: trial.trialId.displayName,
+                highestTierCleared: Value(trial.highestTierCleared),
+                bestDamageMantissa: Value(trial.bestDamage.mantissa),
+                bestDamageExponent: Value(trial.bestDamage.exponent),
+                fastestClearSeconds: Value(trial.fastestClearSeconds),
+                firstClearedAt: Value(trial.firstClearedAt),
+              ),
+            );
+      }
+
+      final scribe = combat.scribeProfile;
+      await db
+          .into(db.scribeProfiles)
+          .insertOnConflictUpdate(
+            ScribeProfilesCompanion(
+              id: const Value(1),
+              username: Value(scribe.username),
+              activeTitle: Value(scribe.activeTitle),
+              hankoRadical: Value(scribe.hankoRadical),
+              peakDpsMantissa: Value(scribe.peakDps.mantissa),
+              peakDpsExponent: Value(scribe.peakDps.exponent),
+            ),
+          );
+
+      for (final title in scribe.titles.values) {
+        await db
+            .into(db.scribeMilestoneTitles)
+            .insertOnConflictUpdate(
+              ScribeMilestoneTitlesCompanion.insert(
+                titleKey: title.titleKey,
+                displayTitle: title.displayTitle,
+                isUnlocked: Value(title.isUnlocked),
+                unlockedAt: Value(title.unlockedAt),
+              ),
+            );
+      }
+
       await db.delete(db.artifactItems).go();
       final allArtifacts = <ArtifactItem>[
         ...combat.allEquippedArtifacts,
@@ -605,6 +650,37 @@ class GameController extends Notifier<GameUiState> {
     state = state.copyWith(clearOfflineSummary: true);
   }
 
+  void startGrandTrial(GrandTrialId trialId) {
+    final next = CombatEngine.startGrandTrial(state.combat, trialId);
+    _commitPlayerAction(next);
+  }
+
+  void abandonGrandTrial() {
+    final next = CombatEngine.abandonGrandTrial(state.combat);
+    if (identical(next, state.combat)) return;
+    _commitPlayerAction(next);
+  }
+
+  void dismissGrandTrialResult() {
+    final next = CombatEngine.dismissGrandTrialResult(state.combat);
+    if (identical(next, state.combat)) return;
+    state = state.copyWith(combat: next);
+  }
+
+  void updateScribeProfile({
+    String? username,
+    String? activeTitle,
+    String? hankoRadical,
+  }) {
+    final next = CombatEngine.updateScribeProfile(
+      state.combat,
+      username: username,
+      activeTitle: activeTitle,
+      hankoRadical: hankoRadical,
+    );
+    _commitPlayerAction(next);
+  }
+
   // ---------------------------------------------------------------------------
   // Dev / QA helpers (stripped in release builds when ASPILOS_DEV=false)
   // ---------------------------------------------------------------------------
@@ -754,6 +830,9 @@ class GameController extends Notifier<GameUiState> {
     final shrineRows = await db.getAllShrines();
     final artifactRows = await db.getAllArtifactRows();
     final gachaRows = await db.getAllGachaBanners();
+    final grandTrialRows = await db.getAllGrandTrials();
+    final scribeProfileRow = await db.getScribeProfile();
+    final scribeTitleRows = await db.getAllScribeTitles();
 
     final paths = <PathId, PathProgressState>{
       for (final p in PathId.values)
@@ -917,6 +996,58 @@ class GameController extends Notifier<GameUiState> {
         BigNum.tryFromParts(profile.inkDustMantissa, profile.inkDustExponent) ??
         BigNum.zero;
 
+    final grandTrials = <GrandTrialId, GrandTrialRecordState>{
+      for (final t in GrandTrialId.values) t: GrandTrialRecordState(trialId: t),
+    };
+    for (final row in grandTrialRows) {
+      final id = grandTrialIdFromString(row.trialId);
+      if (id == null) continue;
+      grandTrials[id] = GrandTrialRecordState(
+        trialId: id,
+        highestTierCleared: math.max(0, row.highestTierCleared),
+        bestDamage:
+            BigNum.tryFromParts(
+              row.bestDamageMantissa,
+              row.bestDamageExponent,
+            ) ??
+            BigNum.zero,
+        fastestClearSeconds: row.fastestClearSeconds,
+        firstClearedAt: row.firstClearedAt,
+      );
+    }
+
+    final scribeTitles = <String, ScribeTitleState>{
+      for (final spec in kScribeTitleCatalog)
+        spec.titleKey: ScribeTitleState(
+          titleKey: spec.titleKey,
+          displayTitle: spec.displayTitle,
+          isUnlocked: spec.unlockedByDefault,
+        ),
+    };
+    for (final row in scribeTitleRows) {
+      scribeTitles[row.titleKey] = ScribeTitleState(
+        titleKey: row.titleKey,
+        displayTitle: row.displayTitle,
+        isUnlocked: row.isUnlocked,
+        unlockedAt: row.unlockedAt,
+      );
+    }
+
+    final scribeProfile = ScribeProfileState(
+      username: sanitizeScribeUsername(scribeProfileRow.username),
+      activeTitle: scribeProfileRow.activeTitle.isEmpty
+          ? 'The Spotless'
+          : scribeProfileRow.activeTitle,
+      hankoRadical: sanitizeHankoRadical(scribeProfileRow.hankoRadical),
+      peakDps:
+          BigNum.tryFromParts(
+            scribeProfileRow.peakDpsMantissa,
+            scribeProfileRow.peakDpsExponent,
+          ) ??
+          BigNum.zero,
+      titles: Map<String, ScribeTitleState>.unmodifiable(scribeTitles),
+    );
+
     final baseState = CombatState.initial(nowEpochMs: profile.lastEpochMs)
         .copyWith(
           currentFloor: currentFloor,
@@ -971,6 +1102,10 @@ class GameController extends Notifier<GameUiState> {
                 },
               ),
           artifactBag: List<ArtifactItem>.unmodifiable(bag),
+          grandTrials: Map<GrandTrialId, GrandTrialRecordState>.unmodifiable(
+            grandTrials,
+          ),
+          scribeProfile: scribeProfile,
         );
 
     final cachedDps = BigNum.tryFromParts(

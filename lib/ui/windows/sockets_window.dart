@@ -25,7 +25,10 @@ class SocketsWindow extends ConsumerWidget {
     );
     final combat = ref.read(gameControllerProvider).combat;
     final resonance = globalResonance(combat.masteredCount);
-    final unlockedCount = unlockedSocketCount(combat.masteredCount);
+    final unlockedCount = unlockedSocketCount(
+      combat.masteredCount,
+      bonusSockets: combat.bonusSocketCount,
+    );
     final visibleCount = unlockedCount < kDisciplineSocketCount
         ? unlockedCount + 1
         : kDisciplineSocketCount;
@@ -64,7 +67,11 @@ class SocketsWindow extends ConsumerWidget {
             _SocketRowCard(
               socketIndex: i,
               requiredMastered: i + 1,
-              unlocked: isSocketUnlocked(i, combat.masteredCount),
+              unlocked: isSocketUnlocked(
+                i,
+                combat.masteredCount,
+                bonusSockets: combat.bonusSocketCount,
+              ),
               equipped: combat.sockets[i],
               onTap: () => showSocketPickerSheet(context, i),
             ),

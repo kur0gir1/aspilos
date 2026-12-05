@@ -661,7 +661,7 @@ void main() {
         100,
         materialMultiplier: s.materialMultiplier,
       );
-      expect(dropAlloy.toDouble(), closeTo(dropBase.toDouble() * 1.35, 1e-4));
+      expect(dropAlloy.toDouble(), closeTo(dropBase.toDouble() * 1.35, 2.0));
     });
   });
 

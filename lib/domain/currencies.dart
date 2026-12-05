@@ -5,6 +5,7 @@ import 'bignum.dart';
 import 'formulas.dart' as formulas;
 import 'gacha.dart';
 import 'path_id.dart';
+import 'scribe_profile.dart';
 
 const double kBaseArtifactDropChance = 0.12;
 const double kPathLevelUpStrikeBonus = 3.0;
@@ -259,16 +260,37 @@ class PlayerStatSummary {
     Set<PathId> equippedUltimates = const <PathId>{},
     BigNum gold = BigNum.zero,
     int activeConstellationLevel = 0,
+    Map<PathId, int> constellations = const <PathId, int>{},
+    HankoDoctrine? hankoDoctrine,
   }) {
     final safeM = masteredCount.clamp(0, PathId.values.length);
     final safePathStatLevel = math.max(0, activePathStatLevel);
     final safeLevelUps = characterLevel > 1
         ? characterLevel - 1
         : math.max(0, totalPathLevelUps);
-    final constSpecMult = constellationSpecialtyMultiplier(
+    final activeC = math.max(
       activeConstellationLevel,
+      constellations[activePath] ?? 0,
     );
-    final constDpsMult = constellationDpsMultiplier(activeConstellationLevel);
+    final constSpecMult = constellationSpecialtyMultiplier(
+      activeC,
+      isMythic: activePath.isMythic,
+    );
+    final constDpsMult = constellationDpsMultiplier(
+      activeC,
+      isMythic: activePath.isMythic,
+    );
+    final constSkillMult = constellationSkillMultiplier(
+      activeC,
+      isMythic: activePath.isMythic,
+    );
+
+    double ultMult(PathId path) {
+      return constellationUltimateMultiplier(
+        constellations[path] ?? 0,
+        isMythic: path.isMythic,
+      );
+    }
 
     int effectiveSpecialty(PathId path) {
       final mastered = math.max(0, masteredStatLevels[path] ?? 0);
@@ -297,12 +319,13 @@ class PlayerStatSummary {
           (BigNum.powBase(1.04, warriorN) - BigNum.one).scale(200.0);
     }
 
-    var strikePercentBonus = 0.0;
+    var strikePercentBonus = hankoDoctrine?.strikePercentBonus ?? 0.0;
     var apsBonus =
         lvlUpAps +
         BaseStatType.attackSpeed.bonusAtLevel(
           baseStatLevels[BaseStatType.attackSpeed] ?? 0,
-        );
+        ) +
+        (hankoDoctrine?.apsBonus ?? 0.0);
     var critChanceRaw =
         formulas.kBaseCritChance +
         lvlUpCritChance +
@@ -310,16 +333,20 @@ class PlayerStatSummary {
           baseStatLevels[BaseStatType.critChance] ?? 0,
         ) +
         0.01 * effectiveSpecialty(PathId.archer) +
-        (equippedUltimates.contains(PathId.archer) ? 0.15 : 0.0);
+        (equippedUltimates.contains(PathId.archer)
+            ? 0.15 * ultMult(PathId.archer)
+            : 0.0) +
+        (hankoDoctrine?.critChanceBonus ?? 0.0);
     var critMultiplierRaw =
         formulas.kBaseCritMult +
         lvlUpCritMult +
         BaseStatType.critMultiplier.bonusAtLevel(
           baseStatLevels[BaseStatType.critMultiplier] ?? 0,
         ) +
-        0.15 * effectiveSpecialty(PathId.rogue);
+        0.15 * effectiveSpecialty(PathId.rogue) +
+        (hankoDoctrine?.critMultBonus ?? 0.0);
 
-    var bossDamageBonus = 0.0;
+    var bossDamageBonus = hankoDoctrine?.bossDamageBonus ?? 0.0;
     var goldBonus =
         BaseStatType.goldGain.bonusAtLevel(
           baseStatLevels[BaseStatType.goldGain] ?? 0,
@@ -327,16 +354,21 @@ class PlayerStatSummary {
         ShrineType.goldMultiplier.bonusAtLevel(
           shrineLevels[ShrineType.goldMultiplier] ?? 0,
         ) +
-        0.05 * effectiveSpecialty(PathId.merchant);
+        0.05 * effectiveSpecialty(PathId.merchant) +
+        (hankoDoctrine?.goldBonus ?? 0.0);
     var materialBonus =
         0.04 * effectiveSpecialty(PathId.blacksmith) +
-        (equippedUltimates.contains(PathId.blacksmith) ? 0.35 : 0.0);
+        (equippedUltimates.contains(PathId.blacksmith)
+            ? 0.35 * ultMult(PathId.blacksmith)
+            : 0.0) +
+        (hankoDoctrine?.materialDropBonus ?? 0.0);
     var artifactDropRaw =
         kBaseArtifactDropChance +
         ShrineType.artifactDrop.bonusAtLevel(
           shrineLevels[ShrineType.artifactDrop] ?? 0,
         ) +
-        0.003 * effectiveSpecialty(PathId.merchant);
+        0.003 * effectiveSpecialty(PathId.merchant) +
+        (hankoDoctrine?.artifactDropBonus ?? 0.0);
 
     var echoStrikeChance = (0.015 * effectiveSpecialty(PathId.monk)).clamp(
       0.0,
@@ -350,9 +382,25 @@ class PlayerStatSummary {
       0.0,
       0.50,
     );
-    var salvageBonus = ShrineType.salvageYield.bonusAtLevel(
-      shrineLevels[ShrineType.salvageYield] ?? 0,
-    );
+    var salvageBonus =
+        ShrineType.salvageYield.bonusAtLevel(
+          shrineLevels[ShrineType.salvageYield] ?? 0,
+        ) +
+        (hankoDoctrine?.salvageBonus ?? 0.0);
+
+    // Empowered C2/C6 active skill bonus & C4/C6 socketed ultimate overdrive
+    if (constSkillMult > 1.0) {
+      strikePercentBonus += (constSkillMult - 1.0) * 0.45;
+      apsBonus += (constSkillMult - 1.0) * 0.12;
+      critMultiplierRaw += (constSkillMult - 1.0) * 0.40;
+    }
+    var socketConstellationOverdrive = 1.0;
+    for (final ultPath in equippedUltimates) {
+      final m = ultMult(ultPath);
+      if (m > 1.0) {
+        socketConstellationOverdrive *= 1.0 + (m - 1.0) * 0.35;
+      }
+    }
 
     // Active class-bound passive Mastery Skills (Lv. 20 / 40 / 60 / 80 / 100)
     switch (activePath) {
@@ -713,7 +761,7 @@ class PlayerStatSummary {
 
     final resonance = formulas.globalResonance(safeM);
     final scaledStrike = flatStrike.scale(
-      (1.0 + strikePercentBonus) * constDpsMult,
+      (1.0 + strikePercentBonus) * constDpsMult * socketConstellationOverdrive,
     );
 
     final superCritMult = equippedUltimates.contains(PathId.archer)
@@ -731,7 +779,9 @@ class PlayerStatSummary {
         1.0 +
         echoStrikeChance *
             (activePath == PathId.monk && activePathLevel >= 100 ? 1.15 : 1.0) +
-        (equippedUltimates.contains(PathId.monk) ? 0.30 : 0.0);
+        (equippedUltimates.contains(PathId.monk)
+            ? 0.30 * ultMult(PathId.monk)
+            : 0.0);
     final directDps = (scaledStrike * resonance).scale(
       attackSpeed * critEv * echoMult * corrosionDamageMult,
     );
@@ -739,10 +789,10 @@ class PlayerStatSummary {
     final BigNum dotDps;
     final mageN = effectiveSpecialty(PathId.mage);
     if (activePath == PathId.mage) {
-      final dotRate = 1.0 + 0.15 * mageN;
+      final dotRate = (1.0 + 0.15 * mageN) * constSkillMult;
       dotDps = (scaledStrike * resonance).scale(dotRate * corrosionDamageMult);
     } else if (equippedUltimates.contains(PathId.mage)) {
-      final dotRate = 1.0 + 0.15 * mageN;
+      final dotRate = (1.0 + 0.15 * mageN) * ultMult(PathId.mage);
       dotDps = (scaledStrike * resonance).scale(
         0.10 * dotRate * corrosionDamageMult,
       );
@@ -755,10 +805,10 @@ class PlayerStatSummary {
     final craneRate = 1.0 + 0.20 * puppeteerN;
     var craneFactor = 0.0;
     if (activePath == PathId.puppeteer && activePathLevel >= 20) {
-      craneFactor += activePathLevel >= 100 ? 0.875 : 0.35;
+      craneFactor += (activePathLevel >= 100 ? 0.875 : 0.35) * constSkillMult;
     }
     if (equippedUltimates.contains(PathId.puppeteer)) {
-      craneFactor += 0.80;
+      craneFactor += 0.80 * ultMult(PathId.puppeteer);
     }
     summonDps = craneFactor > 0.0
         ? (scaledStrike * resonance).scale(

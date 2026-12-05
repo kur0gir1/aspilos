@@ -7,7 +7,9 @@ import 'package:path_provider/path_provider.dart';
 
 import '../domain/currencies.dart';
 import '../domain/gacha.dart';
+import '../domain/grand_trial.dart';
 import '../domain/path_id.dart';
+import '../domain/scribe_profile.dart';
 import 'tables.dart';
 
 part 'app_database.g.dart';
@@ -23,6 +25,9 @@ part 'app_database.g.dart';
     BaseStatUpgrades,
     BossShrineUpgrades,
     GachaBannerStates,
+    GrandTrials,
+    ScribeProfiles,
+    ScribeMilestoneTitles,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -39,7 +44,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -83,7 +88,12 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(pathMasteries, pathMasteries.constellationLevel);
         await m.createTable(gachaBannerStates);
       }
-      if (from < 5) {
+      if (from < 6) {
+        await m.createTable(grandTrials);
+        await m.createTable(scribeProfiles);
+        await m.createTable(scribeMilestoneTitles);
+      }
+      if (from < 6) {
         await seedInitialData();
       }
     },
@@ -185,6 +195,32 @@ class AppDatabase extends _$AppDatabase {
           mode: InsertMode.insertOrIgnore,
         );
       }
+
+      for (final trial in GrandTrialId.values) {
+        await into(grandTrials).insert(
+          GrandTrialsCompanion.insert(
+            trialId: trial.id,
+            displayName: trial.displayName,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+
+      await into(scribeProfiles).insert(
+        const ScribeProfilesCompanion(id: Value(1)),
+        mode: InsertMode.insertOrIgnore,
+      );
+
+      for (final spec in kScribeTitleCatalog) {
+        await into(scribeMilestoneTitles).insert(
+          ScribeMilestoneTitlesCompanion.insert(
+            titleKey: spec.titleKey,
+            displayTitle: spec.displayTitle,
+            isUnlocked: Value(spec.unlockedByDefault),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
     });
   }
 
@@ -238,5 +274,29 @@ class AppDatabase extends _$AppDatabase {
     return (select(
       gachaBannerStates,
     )..orderBy([(t) => OrderingTerm.asc(t.bannerId)])).get();
+  }
+
+  Future<List<GrandTrialRow>> getAllGrandTrials() {
+    return (select(
+      grandTrials,
+    )..orderBy([(t) => OrderingTerm.asc(t.trialId)])).get();
+  }
+
+  Future<ScribeProfileRow> getScribeProfile() async {
+    final existing = await (select(
+      scribeProfiles,
+    )..where((t) => t.id.equals(1))).getSingleOrNull();
+    if (existing != null) return existing;
+    await into(scribeProfiles).insert(
+      const ScribeProfilesCompanion(id: Value(1)),
+      mode: InsertMode.insertOrIgnore,
+    );
+    return (select(scribeProfiles)..where((t) => t.id.equals(1))).getSingle();
+  }
+
+  Future<List<ScribeMilestoneTitleRow>> getAllScribeTitles() {
+    return (select(
+      scribeMilestoneTitles,
+    )..orderBy([(t) => OrderingTerm.asc(t.titleKey)])).get();
   }
 }

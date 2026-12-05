@@ -7,8 +7,10 @@ import 'currencies.dart';
 import 'floating_damage_number.dart';
 import 'formulas.dart';
 import 'gacha.dart';
+import 'grand_trial.dart';
 import 'path_catalog.dart';
 import 'path_id.dart';
+import 'scribe_profile.dart';
 
 class TickResult {
   const TickResult({
@@ -183,13 +185,33 @@ class CombatEngine {
       return TickResult(state: state);
     }
 
+    if (state.activeGrandTrial != null) {
+      return _tickGrandTrial(state, dt: dt, nowEpochMs: nowEpochMs);
+    }
+
     final nextTick = state.tickCount + 1;
     final epochMs = nowEpochMs ?? state.lastEpochMs;
     final ultimates = state.equippedUltimates;
     final summary = state.statSummary;
 
+    final activeC = state.activePathProgress.constellationLevel;
+    final constDpsMult = constellationDpsMultiplier(
+      activeC,
+      isMythic: state.activePath.isMythic,
+    );
+    var socketOverdrive = 1.0;
+    for (final ultPath in ultimates) {
+      final um = constellationUltimateMultiplier(
+        state.paths[ultPath]?.constellationLevel ?? 0,
+        isMythic: ultPath.isMythic,
+      );
+      if (um > 1.0) {
+        socketOverdrive *= 1.0 + (um - 1.0) * 0.35;
+      }
+    }
+
     final scaledStrike = summary.totalFlatStrike.scale(
-      1.0 + summary.strikePercentBonus,
+      (1.0 + summary.strikePercentBonus) * constDpsMult * socketOverdrive,
     );
     final resonance = summary.globalResonance;
     final bossBonusFactor = state.isBossEncounter
@@ -673,6 +695,7 @@ class CombatEngine {
         killedFloor,
         isBoss: wasBoss,
         materialMultiplier: summary.materialMultiplier,
+        activePathLevel: activeLevel,
       );
       final updatedMaterials = Map<String, BigNum>.of(state.materials);
       updatedMaterials[activePath.materialId] =
@@ -691,13 +714,17 @@ class CombatEngine {
       var updatedRelicShards = state.relicShards;
 
       if (wasBoss) {
-        updatedSeals += 1;
+        updatedSeals += bossSealDrop(killedFloor);
         if (killedFloor >= 100 || killedFloor % 20 == 0) {
-          updatedReforge += 1;
+          updatedReforge +=
+              1 +
+              (killedFloor >= kExponentialScalingFloor
+                  ? (killedFloor - 50) ~/ 30
+                  : 0);
         }
       }
 
-      // Deterministic artifact drop check
+      // Deterministic artifact drop check (multi-drop scaling at Floor 51+)
       final updatedBag = List<ArtifactItem>.of(state.artifactBag);
       final effectiveDropChance =
           (wasBoss
@@ -709,34 +736,40 @@ class CombatEngine {
           : _deterministicRoll(nextTick, hitCounter, killedFloor);
 
       if (roll < effectiveDropChance) {
-        final seq = nextArtifactSeq++;
-        final seed =
-            (killedFloor * 0x9E3779B1) ^
-            (seq * 0x85EBCA6B) ^
-            (nextTick * 0xC2B2AE35);
-        final rolled = ArtifactGenerator.rollFromFloor(
-          floor: killedFloor,
-          setPath: activePath,
-          random: math.Random(seed),
-          id: 'art_${epochMs}_$seq',
+        final dropCount = ArtifactEnhancer.dropQuantityForFloor(
+          killedFloor,
+          isBoss: wasBoss,
         );
-        droppedArtifact = rolled;
-        // Obtaining an artifact grants Relic Shards scaled by rarity tier.
-        updatedRelicShards += rolled.rarity.tierIndex + 1;
-
-        final autoSalvage =
-            state.autoSalvageRarity >= 0 &&
-            rolled.rarity.tierIndex < state.autoSalvageRarity;
-        if (autoSalvage || updatedBag.length >= kMaxArtifactBagCapacity) {
-          final reward = ArtifactEnhancer.salvageReward(
-            rolled,
-            yieldMultiplier: summary.salvageYieldMultiplier,
+        for (var d = 0; d < dropCount; d++) {
+          final seq = nextArtifactSeq++;
+          final seed =
+              (killedFloor * 0x9E3779B1) ^
+              (seq * 0x85EBCA6B) ^
+              (nextTick * 0xC2B2AE35) ^
+              (d * 0x27D4EB2D);
+          final rolled = ArtifactGenerator.rollFromFloor(
+            floor: killedFloor,
+            setPath: activePath,
+            random: math.Random(seed),
+            id: 'art_${epochMs}_$seq',
           );
-          updatedDust = updatedDust + reward.dust;
-          updatedReforge += reward.reforgeStones;
-          updatedRelicShards += 2 * (rolled.rarity.tierIndex + 1);
-        } else {
-          updatedBag.add(rolled);
+          droppedArtifact ??= rolled;
+          updatedRelicShards += rolled.rarity.tierIndex + 1;
+
+          final autoSalvage =
+              state.autoSalvageRarity >= 0 &&
+              rolled.rarity.tierIndex < state.autoSalvageRarity;
+          if (autoSalvage || updatedBag.length >= kMaxArtifactBagCapacity) {
+            final reward = ArtifactEnhancer.salvageReward(
+              rolled,
+              yieldMultiplier: summary.salvageYieldMultiplier,
+            );
+            updatedDust = updatedDust + reward.dust;
+            updatedReforge += reward.reforgeStones;
+            updatedRelicShards += 2 * (rolled.rarity.tierIndex + 1);
+          } else {
+            updatedBag.add(rolled);
+          }
         }
       }
 
@@ -876,6 +909,25 @@ class CombatEngine {
       );
       nextState = spawnEnemyForFloor(nextState, resetFloorTimers: true);
     }
+
+    // Dynamic Ink Bleed tension & Over-Resonance burst window
+    final targetTension = ((summary.attackSpeed / 6.0) + (didCrit ? 0.25 : 0.0))
+        .clamp(0.0, 1.0);
+    final nextTension =
+        state.inkTension +
+        (targetTension - state.inkTension) * math.min(1.0, dt * 3.5);
+    var nextOverRes = math.max(0.0, state.overResonanceRemaining - dt);
+    final ultJustTriggered = nextState.lastUltimateTick == nextTick;
+    if (ultJustTriggered ||
+        (didCrit && nextState.cookRampStacks >= 25 && nextTick % 40 == 0)) {
+      nextOverRes = 2.0;
+    }
+
+    nextState = nextState.copyWith(
+      inkTension: nextTension,
+      overResonanceRemaining: nextOverRes,
+    );
+    nextState = evaluateScribeMilestones(nextState, nowEpochMs: epochMs);
 
     return TickResult(
       state: nextState,
@@ -1311,7 +1363,13 @@ class CombatEngine {
     PathId? ultimate,
   ) {
     if (socketIndex < 0 || socketIndex >= state.sockets.length) return state;
-    if (!isSocketUnlocked(socketIndex, state.masteredCount)) return state;
+    if (!isSocketUnlocked(
+      socketIndex,
+      state.masteredCount,
+      bonusSockets: state.bonusSocketCount,
+    )) {
+      return state;
+    }
 
     if (ultimate != null) {
       if (!(state.paths[ultimate]?.isMastered ?? false)) return state;
@@ -1746,6 +1804,429 @@ class CombatEngine {
       ),
     );
     return (state: updated, result: batch);
+  }
+
+  /// Begins a permanent, zero-gate 60-second infinite-HP Grand Trial DPS check.
+  static CombatState startGrandTrial(CombatState state, GrandTrialId trialId) {
+    final log = List<CombatLogEntry>.of(state.combatLog)
+      ..add(
+        CombatLogEntry(
+          tick: state.tickCount,
+          tag: LogTag.mastery,
+          message:
+              'Grand Trial begun: ${trialId.displayName} (60s Infinite-HP DPS Check)',
+        ),
+      );
+    if (log.length > 50) log.removeRange(0, log.length - 50);
+    return state.copyWith(
+      activeGrandTrial: ActiveGrandTrialState.start(trialId),
+      clearLastGrandTrialResult: true,
+      attackAccumulator: 0.0,
+      dotAccumulator: 0.0,
+      dotActive: false,
+      hitCounter: 0,
+      floatingDamages: const <FloatingDamageNumber>[],
+      combatLog: List<CombatLogEntry>.unmodifiable(log),
+    );
+  }
+
+  /// Abandons an active Grand Trial and returns seamlessly to floor combat.
+  static CombatState abandonGrandTrial(CombatState state) {
+    if (state.activeGrandTrial == null) return state;
+    return state.copyWith(
+      clearActiveGrandTrial: true,
+      overResonanceRemaining: 0.0,
+    );
+  }
+
+  /// Clears the last completed Grand Trial reward summary modal/banner.
+  static CombatState dismissGrandTrialResult(CombatState state) {
+    if (state.lastGrandTrialResult == null) return state;
+    return state.copyWith(clearLastGrandTrialResult: true);
+  }
+
+  /// Updates the local Scribe Profile username, active title, or Hanko radical.
+  static CombatState updateScribeProfile(
+    CombatState state, {
+    String? username,
+    String? activeTitle,
+    String? hankoRadical,
+  }) {
+    final current = state.scribeProfile;
+    final nextUsername = username != null
+        ? sanitizeScribeUsername(username)
+        : current.username;
+    final nextHanko = hankoRadical != null
+        ? sanitizeHankoRadical(hankoRadical)
+        : current.hankoRadical;
+    var nextTitle = current.activeTitle;
+    if (activeTitle != null) {
+      final isUnlocked = current.titles.values.any(
+        (t) => t.displayTitle == activeTitle && t.isUnlocked,
+      );
+      if (isUnlocked) {
+        nextTitle = activeTitle;
+      }
+    }
+    return state.copyWith(
+      scribeProfile: current.copyWith(
+        username: nextUsername,
+        activeTitle: nextTitle,
+        hankoRadical: nextHanko,
+      ),
+    );
+  }
+
+  /// Updates Peak DPS and auto-unlocks any newly earned offline Scribe Titles.
+  static CombatState evaluateScribeMilestones(
+    CombatState state, {
+    int? nowEpochMs,
+  }) {
+    final profile = state.scribeProfile;
+    final currentDps = estimateEffectiveDps(state);
+    final nextPeak = currentDps > profile.peakDps
+        ? currentDps
+        : profile.peakDps;
+
+    final hasMythic = state.paths.entries.any(
+      (e) => e.key.isMythic && e.value.isUnlocked,
+    );
+    final hasC6 = state.paths.values.any(
+      (p) => p.constellationLevel >= kMaxConstellationLevel,
+    );
+    final ashTier =
+        state.grandTrials[GrandTrialId.slateOfAsh]?.highestTierCleared ?? 0;
+    final golemTier =
+        state.grandTrials[GrandTrialId.carvedGolem]?.highestTierCleared ?? 0;
+    final pageTier =
+        state.grandTrials[GrandTrialId.flutteringPage]?.highestTierCleared ?? 0;
+
+    final checks = <String, bool>{
+      'title_spotless': true,
+      'title_floor_50': state.highestFloor >= 50,
+      'title_floor_80': state.highestFloor >= 80,
+      'title_floor_100': state.highestFloor >= 100,
+      'title_floor_200': state.highestFloor >= 200,
+      'title_master_1': state.masteredCount >= 1,
+      'title_master_6': state.masteredCount >= 6,
+      'title_master_12': state.masteredCount >= 12,
+      'title_mythic': hasMythic,
+      'title_c6': hasC6,
+      'title_trial_ash': ashTier >= 1,
+      'title_trial_golem': golemTier >= 1,
+      'title_trial_page': pageTier >= 1,
+      'title_trial_master': ashTier >= 5 && golemTier >= 5 && pageTier >= 5,
+    };
+
+    var titlesChanged = false;
+    final updatedTitles = Map<String, ScribeTitleState>.of(profile.titles);
+    final nowDt = DateTime.fromMillisecondsSinceEpoch(
+      nowEpochMs ?? state.lastEpochMs,
+      isUtc: true,
+    );
+
+    for (final spec in kScribeTitleCatalog) {
+      final existing = updatedTitles[spec.titleKey];
+      final shouldUnlock = checks[spec.titleKey] ?? false;
+      if (existing == null) {
+        updatedTitles[spec.titleKey] = ScribeTitleState(
+          titleKey: spec.titleKey,
+          displayTitle: spec.displayTitle,
+          isUnlocked: shouldUnlock,
+          unlockedAt: shouldUnlock ? nowDt : null,
+        );
+        titlesChanged = true;
+      } else if (!existing.isUnlocked && shouldUnlock) {
+        updatedTitles[spec.titleKey] = existing.copyWith(
+          isUnlocked: true,
+          unlockedAt: nowDt,
+        );
+        titlesChanged = true;
+      }
+    }
+
+    if (!titlesChanged && nextPeak == profile.peakDps) {
+      return state;
+    }
+
+    return state.copyWith(
+      scribeProfile: profile.copyWith(
+        peakDps: nextPeak,
+        titles: Map<String, ScribeTitleState>.unmodifiable(updatedTitles),
+      ),
+    );
+  }
+
+  /// Advances an active 60-second infinite-HP Grand Trial DPS check.
+  static TickResult _tickGrandTrial(
+    CombatState state, {
+    required double dt,
+    int? nowEpochMs,
+  }) {
+    final active = state.activeGrandTrial!;
+    final trial = active.trialId;
+    final nextTick = state.tickCount + 1;
+    final epochMs = nowEpochMs ?? state.lastEpochMs;
+    final summary = state.statSummary;
+    final ultimates = state.equippedUltimates;
+
+    final elapsed = math.min(
+      kGrandTrialDurationSeconds,
+      active.elapsedSeconds + dt,
+    );
+    final remaining = math.max(0.0, kGrandTrialDurationSeconds - elapsed);
+
+    final activeC = state.activePathProgress.constellationLevel;
+    final constDpsMult = constellationDpsMultiplier(
+      activeC,
+      isMythic: state.activePath.isMythic,
+    );
+    var socketOverdrive = 1.0;
+    for (final ultPath in ultimates) {
+      final um = constellationUltimateMultiplier(
+        state.paths[ultPath]?.constellationLevel ?? 0,
+        isMythic: ultPath.isMythic,
+      );
+      if (um > 1.0) {
+        socketOverdrive *= 1.0 + (um - 1.0) * 0.35;
+      }
+    }
+
+    final trialDoctrineMult =
+        1.0 + state.scribeProfile.doctrine.trialDamageBonus;
+    final scaledStrike = summary.totalFlatStrike.scale(
+      (1.0 + summary.strikePercentBonus) *
+          constDpsMult *
+          socketOverdrive *
+          summary.bossDamageMult *
+          trialDoctrineMult,
+    );
+    final resonance = summary.globalResonance;
+
+    // Trial-specific defensive modifiers
+    final barrierActive = trial.isBarrierActiveAt(elapsed);
+    final barrierFactor = trial.hasAlternatingBarrier
+        ? (barrierActive ? 0.10 : 2.25)
+        : 1.0;
+    final effectiveArmor = (trial.armorMitigation - state.armorShred).clamp(
+      0.0,
+      0.85,
+    );
+    final armorFactor = 1.0 - effectiveArmor;
+    final directFactor =
+        trial.directDamageMult *
+        armorFactor *
+        barrierFactor *
+        summary.corrosionDamageMult;
+    final dotFactor = trial.dotImmune
+        ? 0.0
+        : trial.dotDamageMult *
+              armorFactor *
+              barrierFactor *
+              summary.corrosionDamageMult;
+
+    final liveAps = _liveAps(
+      state,
+      baseSummaryAps: summary.attackSpeed,
+      bossElapsedAtTickStart: active.elapsedSeconds,
+    );
+
+    var attackAcc = state.attackAccumulator + liveAps * dt;
+    var dotAcc = state.dotAccumulator + dt;
+    var hitCounter = state.hitCounter;
+    var cookStacks = state.cookRampStacks;
+    var didCrit = false;
+    var tickDamage = BigNum.zero;
+    var nextDamageSeq = state.nextDamageSeq;
+    final floating = List<FloatingDamageNumber>.of(
+      state.floatingDamages
+          .map((f) => f.copyWith(ageSeconds: f.ageSeconds + dt))
+          .where((f) => f.ageSeconds < 0.75),
+    );
+
+    // Direct hits
+    while (attackAcc >= 1.0) {
+      attackAcc -= 1.0;
+      hitCounter++;
+      if (state.isCookRampEnabled && cookStacks < _maxCookRampStacks) {
+        cookStacks++;
+      }
+      final isCrit = _defaultCritRoll(
+        summary.critChance,
+        nextTick,
+        hitCounter,
+        state.highestFloor,
+      );
+      if (isCrit) didCrit = true;
+      var hitDmg = (scaledStrike * resonance).scale(
+        (isCrit ? summary.critMultiplier : 1.0) * directFactor,
+      );
+      if (ultimates.contains(PathId.rogue) &&
+          hitCounter % _rogueFlurryInterval == 0) {
+        hitDmg = hitDmg.scale(2.0);
+        didCrit = true;
+      }
+      tickDamage = tickDamage + hitDmg;
+      if (floating.length < 18) {
+        floating.add(
+          FloatingDamageNumber(
+            id: nextDamageSeq++,
+            text: hitDmg.formatCompact(),
+            isCrit: isCrit,
+            ageSeconds: 0.0,
+            horizontalJitter: ((hitCounter % 5) - 2) * 0.22,
+          ),
+        );
+      }
+    }
+
+    // Status / DoT ticks (0.25s cadence)
+    if (dotAcc >= 0.25 && dotFactor > 0.0) {
+      final dotTicks = (dotAcc / 0.25).floor();
+      dotAcc -= dotTicks * 0.25;
+      final mageN = state.effectiveStatLevel(PathId.mage);
+      final alchN = state.effectiveStatLevel(PathId.alchemist);
+      final hasDotSource =
+          state.activePath == PathId.mage ||
+          state.activePath == PathId.alchemist ||
+          ultimates.contains(PathId.mage) ||
+          ultimates.contains(PathId.alchemist);
+      if (hasDotSource) {
+        final dotMult =
+            (1.0 + 0.15 * mageN + 0.12 * alchN) *
+            constellationSkillMultiplier(
+              activeC,
+              isMythic: state.activePath.isMythic,
+            );
+        final dotDmg = (scaledStrike * resonance).scale(
+          0.35 * dotMult * dotFactor * dotTicks,
+        );
+        tickDamage = tickDamage + dotDmg;
+        if (floating.length < 18 && !dotDmg.isZero) {
+          floating.add(
+            FloatingDamageNumber(
+              id: nextDamageSeq++,
+              text: dotDmg.formatCompact(),
+              isDot: true,
+              ageSeconds: 0.0,
+              horizontalJitter: 0.35,
+            ),
+          );
+        }
+      }
+    }
+
+    final totalDamage = active.totalDamageDealt + tickDamage;
+    final nextTension = ((liveAps / 5.0) + (didCrit ? 0.3 : 0.0)).clamp(
+      0.0,
+      1.0,
+    );
+    var nextOverRes = math.max(0.0, state.overResonanceRemaining - dt);
+    if (!barrierActive && trial.hasAlternatingBarrier && didCrit) {
+      nextOverRes = math.max(nextOverRes, 1.5);
+    } else if (didCrit && hitCounter % 15 == 0) {
+      nextOverRes = 2.0;
+    }
+
+    // Completed 60s Trial!
+    if (remaining <= _tickEpsilon) {
+      final existingRecord =
+          state.grandTrials[trial] ?? GrandTrialRecordState(trialId: trial);
+      final result = computeGrandTrialRewards(
+        trialId: trial,
+        totalDamage: totalDamage,
+        previousHighestTier: existingRecord.highestTierCleared,
+        previousBestDamage: existingRecord.bestDamage,
+        highestFloor: state.highestFloor,
+        materialMultiplier: summary.materialMultiplier,
+        goldMultiplier: summary.goldMultiplier,
+      );
+
+      final updatedMaterials = Map<String, BigNum>.of(state.materials);
+      updatedMaterials[state.activePath.materialId] =
+          (updatedMaterials[state.activePath.materialId] ?? BigNum.zero) +
+          result.gainedMaterials;
+
+      final updatedTrials = Map<GrandTrialId, GrandTrialRecordState>.of(
+        state.grandTrials,
+      );
+      final nowDt = DateTime.fromMillisecondsSinceEpoch(epochMs, isUtc: true);
+      updatedTrials[trial] = existingRecord.copyWith(
+        highestTierCleared: math.max(
+          existingRecord.highestTierCleared,
+          result.tierReached,
+        ),
+        bestDamage: result.newPersonalBest
+            ? result.totalDamage
+            : existingRecord.bestDamage,
+        firstClearedAt:
+            existingRecord.firstClearedAt ??
+            (result.tierReached >= 1 ? nowDt : null),
+      );
+
+      final log = List<CombatLogEntry>.of(state.combatLog)
+        ..add(
+          CombatLogEntry(
+            tick: nextTick,
+            tag: LogTag.mastery,
+            message:
+                '${trial.displayName} complete: ${result.totalDamage.formatCompact()} dmg '
+                '(Tier ${result.tierReached}) · +${result.gainedMaterials.formatCompact()} mat',
+          ),
+        );
+      if (log.length > 50) log.removeRange(0, log.length - 50);
+
+      var finished = state.copyWith(
+        lastEpochMs: epochMs,
+        tickCount: nextTick,
+        clearActiveGrandTrial: true,
+        lastGrandTrialResult: result,
+        grandTrials: Map<GrandTrialId, GrandTrialRecordState>.unmodifiable(
+          updatedTrials,
+        ),
+        materials: Map<String, BigNum>.unmodifiable(updatedMaterials),
+        gold: state.gold + result.gainedGold,
+        inkDust: state.inkDust + result.gainedInkDust,
+        reforgeStones: state.reforgeStones + result.gainedReforgeStones,
+        oracleInk: state.oracleInk + result.gainedOracleInk,
+        bossSeals: state.bossSeals + result.gainedBossSeals,
+        overResonanceRemaining: 0.0,
+        inkTension: 0.0,
+        floatingDamages: const <FloatingDamageNumber>[],
+        combatLog: List<CombatLogEntry>.unmodifiable(log),
+      );
+      finished = evaluateScribeMilestones(finished, nowEpochMs: epochMs);
+      return TickResult(
+        state: finished,
+        didCrit: didCrit,
+        didMilestone: result.newlyClearedTiers > 0 || result.newPersonalBest,
+      );
+    }
+
+    var nextState = state.copyWith(
+      lastEpochMs: epochMs,
+      tickCount: nextTick,
+      attackAccumulator: attackAcc,
+      dotAccumulator: dotAcc,
+      hitCounter: hitCounter,
+      cookRampStacks: cookStacks,
+      lastCritTick: didCrit ? nextTick : state.lastCritTick,
+      hitShakeIntensity: didCrit
+          ? 1.0
+          : math.max(0.0, state.hitShakeIntensity - dt * 5.0),
+      inkTension: nextTension,
+      overResonanceRemaining: nextOverRes,
+      floatingDamages: List<FloatingDamageNumber>.unmodifiable(floating),
+      nextDamageSeq: nextDamageSeq,
+      activeGrandTrial: active.copyWith(
+        elapsedSeconds: elapsed,
+        timeRemaining: remaining,
+        totalDamageDealt: totalDamage,
+      ),
+    );
+    nextState = evaluateScribeMilestones(nextState, nowEpochMs: epochMs);
+
+    return TickResult(state: nextState, didCrit: didCrit);
   }
 
   static double _liveAps(

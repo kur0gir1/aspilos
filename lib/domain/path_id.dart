@@ -165,15 +165,19 @@ enum PathId {
 /// each class is maxed out at Lv. 100).
 int get kDisciplineSocketCount => PathId.values.length;
 
-int unlockedSocketCount(int masteredCount) {
-  return masteredCount.clamp(0, kDisciplineSocketCount);
+int unlockedSocketCount(int masteredCount, {int bonusSockets = 0}) {
+  return (masteredCount + bonusSockets).clamp(0, kDisciplineSocketCount);
 }
 
-bool isSocketUnlocked(int socketIndex, int masteredCount) {
+bool isSocketUnlocked(
+  int socketIndex,
+  int masteredCount, {
+  int bonusSockets = 0,
+}) {
   if (socketIndex < 0 || socketIndex >= kDisciplineSocketCount) {
     return false;
   }
-  return masteredCount > socketIndex;
+  return (masteredCount + bonusSockets) > socketIndex;
 }
 
 PathId? pathIdFromString(String id) {

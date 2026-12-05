@@ -111,14 +111,12 @@ void main() {
           );
         }
 
-        for (final moreTab in const ['SOCKETS', 'WARDROBE', 'STATS']) {
-          await tester.tap(find.text('MORE'));
-          await tester.pumpAndSettle();
-          expect(
-            tester.takeException(),
-            isNull,
-            reason: 'Overflow opening MORE sheet for $moreTab',
-          );
+        for (final moreTab in const [
+          'SOCKETS',
+          'TRIALS',
+          'WARDROBE',
+          'STATS',
+        ]) {
           await tester.tap(find.text(moreTab));
           await tester.pumpAndSettle();
           expect(

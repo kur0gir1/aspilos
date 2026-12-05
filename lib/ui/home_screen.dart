@@ -17,11 +17,14 @@ import 'canvas/crit_flash_controller.dart';
 import 'canvas/stickman_painter.dart';
 import 'widgets/brush_frame.dart';
 import 'widgets/brush_icons.dart';
+import 'widgets/hanko_stamp.dart';
 import 'widgets/offline_summary_dialog.dart';
 import 'widgets/sheets.dart';
 import 'widgets/tutorial_overlay.dart';
 import 'windows/equipment_window.dart';
+import 'windows/grand_trials_window.dart';
 import 'windows/paths_window.dart';
+import 'windows/scribe_profile_window.dart';
 import 'windows/sockets_window.dart';
 import 'windows/stats_window.dart';
 import 'windows/summon_window.dart';
@@ -104,6 +107,8 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
           WardrobeWindow(),
           StatsWindow(),
           SummonWindow(),
+          GrandTrialsWindow(),
+          ScribeProfileWindow(),
         ],
       ),
     );
@@ -135,6 +140,13 @@ class _AspilosHomeScreenState extends ConsumerState<AspilosHomeScreen>
                 _TopCurrencyBar(
                   colors: colors,
                   onOpenSettings: () => showSettingsSheet(context),
+                ),
+                Divider(height: 1, thickness: 1, color: colors.dividerSubtle),
+
+                // 1b. TOP IDENTITY & COSMETICS NAV BAR (Profile, Wardrobe, Summon, Stats)
+                _TopMetaNavBar(
+                  selectedIndex: _selectedWindow,
+                  onSelect: (idx) => setState(() => _selectedWindow = idx),
                 ),
                 Divider(height: 1, thickness: 1, color: colors.borderControl),
 
@@ -340,26 +352,16 @@ class _CombatArenaHostState extends ConsumerState<_CombatArenaHost>
         Positioned(
           bottom: 6,
           left: 8,
-          right: 8,
+          right: 54,
           child: Wrap(
             spacing: 6,
             runSpacing: 6,
             children: [
-              BrushButton(
-                label: combat.autoAdvance ? 'AUTO' : 'FARMING',
-                icon: combat.autoAdvance
-                    ? BrushIconType.play
-                    : BrushIconType.lock,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                enableHaptics: combat.hapticsEnabled,
-                onPressed: controller.toggleAutoAdvance,
-              ),
-              if (showRetryBoss)
+              if (combat.isInGrandTrial)
                 BrushButton(
-                  label: 'BOSS F${combat.currentFloor + 1}',
+                  label:
+                      'TRIAL ${combat.activeGrandTrial!.timeRemaining.toStringAsFixed(1)}s · '
+                      '${combat.activeGrandTrial!.totalDamageDealt.formatCompact()} DMG',
                   icon: BrushIconType.boss,
                   isPrimary: true,
                   padding: const EdgeInsets.symmetric(
@@ -367,9 +369,47 @@ class _CombatArenaHostState extends ConsumerState<_CombatArenaHost>
                     vertical: 6,
                   ),
                   enableHaptics: combat.hapticsEnabled,
-                  onPressed: controller.retryBoss,
+                  onPressed: controller.abandonGrandTrial,
+                )
+              else ...[
+                BrushButton(
+                  label: combat.autoAdvance ? 'AUTO' : 'FARMING',
+                  icon: combat.autoAdvance
+                      ? BrushIconType.play
+                      : BrushIconType.lock,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  enableHaptics: combat.hapticsEnabled,
+                  onPressed: controller.toggleAutoAdvance,
                 ),
+                if (showRetryBoss)
+                  BrushButton(
+                    label: 'BOSS F${combat.currentFloor + 1}',
+                    icon: BrushIconType.boss,
+                    isPrimary: true,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    enableHaptics: combat.hapticsEnabled,
+                    onPressed: controller.retryBoss,
+                  ),
+              ],
             ],
+          ),
+        ),
+        // Authentic vermilion Inscription Hanko watermark in bottom-right parchment corner
+        Positioned(
+          bottom: 6,
+          right: 8,
+          child: IgnorePointer(
+            child: HankoStamp(
+              radical: combat.scribeProfile.hankoRadical,
+              size: 38,
+              opacity: 0.85,
+            ),
           ),
         ),
       ],
@@ -590,6 +630,12 @@ class _CanvasSection extends StatelessWidget {
                   lastUltimateTick: combat.lastUltimateTick,
                   enemyVariant: combat.currentFloor * 3 + combat.floorKills,
                   animationState: animationState,
+                  inkTension: combat.inkTension,
+                  isOverResonant:
+                      combat.isOverResonant &&
+                      !combat.reduceFlash &&
+                      !disableAnimations,
+                  socketedVocations: combat.equippedUltimates,
                 ),
               ),
             ),
@@ -715,96 +761,11 @@ class _BottomNavBar extends ConsumerWidget {
   static const List<(int windowIndex, String label, BrushIconType icon)>
   _primaryTabs = <(int, String, BrushIconType)>[
     (0, 'UPGRADES', BrushIconType.upgrade),
-    (1, 'GEAR', BrushIconType.artifact),
     (3, 'PATHS', BrushIconType.paths),
-    (6, 'SUMMON', BrushIconType.scroll),
+    (1, 'GEAR', BrushIconType.artifact),
+    (2, 'SOCKETS', BrushIconType.socket),
+    (7, 'TRIALS', BrushIconType.boss),
   ];
-
-  static const List<
-    (int windowIndex, String label, String subtitle, BrushIconType icon)
-  >
-  _moreTabs = <(int, String, String, BrushIconType)>[
-    (2, 'SOCKETS', 'Unlocks per Maxed Class', BrushIconType.socket),
-    (4, 'WARDROBE', 'Mastered Brush Layers', BrushIconType.wardrobe),
-    (5, 'STATS', 'Combat & Economy Totals', BrushIconType.stats),
-  ];
-
-  bool get _isMoreSelected =>
-      _moreTabs.any((entry) => entry.$1 == selectedIndex);
-
-  Future<void> _showMoreSheet(BuildContext context) {
-    final colors = Theme.of(context).extension<AspilosColors>()!;
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.85,
-            ),
-            child: Material(
-              color: colors.canvasBg,
-              shape: Border(
-                top: BorderSide(color: colors.inkPrimary, width: 2),
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              'MORE WINDOWS',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.2,
-                                color: colors.inkPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Close',
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          onPressed: () => Navigator.of(sheetCtx).pop(),
-                          icon: Icon(Icons.close, color: colors.inkPrimary),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    for (final entry in _moreTabs) ...[
-                      _MoreWindowTile(
-                        label: entry.$2,
-                        subtitle: entry.$3,
-                        icon: entry.$4,
-                        isSelected: selectedIndex == entry.$1,
-                        onTap: () {
-                          Navigator.of(sheetCtx).pop();
-                          onSelect(entry.$1);
-                        },
-                      ),
-                      const SizedBox(height: 6),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -838,15 +799,106 @@ class _BottomNavBar extends ConsumerWidget {
               ),
             ),
           ],
-          const SizedBox(width: 4),
-          Expanded(
-            child: _CompactNavTab(
-              label: 'MORE',
-              icon: BrushIconType.more,
-              isSelected: _isMoreSelected,
-              onTap: () => _showMoreSheet(context),
+        ],
+      ),
+    );
+  }
+}
+
+class _TopMetaNavBar extends ConsumerWidget {
+  const _TopMetaNavBar({required this.selectedIndex, required this.onSelect});
+
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+
+  static const List<(int windowIndex, String label, BrushIconType icon)>
+  _metaTabs = <(int, String, BrushIconType)>[
+    (8, 'PROFILE', BrushIconType.seal),
+    (4, 'WARDROBE', BrushIconType.wardrobe),
+    (6, 'SUMMON', BrushIconType.scroll),
+    (5, 'STATS', BrushIconType.stats),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).extension<AspilosColors>()!;
+    final scribe = ref.watch(
+      gameControllerProvider.select((s) => s.combat.scribeProfile),
+    );
+
+    return Container(
+      color: colors.canvasBg,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      child: Row(
+        children: [
+          for (var i = 0; i < _metaTabs.length; i++) ...[
+            if (i > 0) const SizedBox(width: 4),
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: selectedIndex == _metaTabs[i].$1,
+                label: _metaTabs[i].$2,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => onSelect(_metaTabs[i].$1),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selectedIndex == _metaTabs[i].$1
+                              ? colors.inkPrimary
+                              : colors.surfaceRecessed,
+                          border: Border.all(
+                            color: selectedIndex == _metaTabs[i].$1
+                                ? colors.inkPrimary
+                                : colors.borderControl,
+                            width: 1.2,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            BrushIcon(
+                              type: _metaTabs[i].$3,
+                              size: 13,
+                              color: selectedIndex == _metaTabs[i].$1
+                                  ? colors.onInkPrimary
+                                  : colors.inkPrimary,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  _metaTabs[i].$1 == 8
+                                      ? '${scribe.hankoRadical} PROFILE'
+                                      : _metaTabs[i].$2,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.4,
+                                    color: selectedIndex == _metaTabs[i].$1
+                                        ? colors.onInkPrimary
+                                        : colors.inkPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -933,79 +985,6 @@ class _CompactNavTab extends StatelessWidget {
                     ),
                   ),
               ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MoreWindowTile extends StatelessWidget {
-  const _MoreWindowTile({
-    required this.label,
-    required this.subtitle,
-    required this.icon,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final String subtitle;
-  final BrushIconType icon;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<AspilosColors>()!;
-    final fg = isSelected ? colors.onInkPrimary : colors.inkPrimary;
-    final subFg = isSelected ? colors.onInkPrimary : colors.inkMuted;
-
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: '$label, $subtitle',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: DryBrushFrame(
-              backgroundColor: isSelected ? colors.inkPrimary : colors.canvasBg,
-              borderColor: isSelected
-                  ? colors.inkPrimary
-                  : colors.borderControl,
-              isSelected: isSelected,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  BrushIcon(type: icon, size: 18, color: fg),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          label,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                            color: fg,
-                          ),
-                        ),
-                        Text(
-                          subtitle,
-                          style: TextStyle(fontSize: 11, color: subFg),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
             ),
           ),
         ),

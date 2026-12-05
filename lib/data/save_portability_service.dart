@@ -8,7 +8,9 @@ import '../domain/bignum.dart';
 import '../domain/currencies.dart';
 import '../domain/formulas.dart';
 import '../domain/gacha.dart';
+import '../domain/grand_trial.dart';
 import '../domain/path_id.dart';
+import '../domain/scribe_profile.dart';
 import 'app_database.dart';
 
 class SaveImportException implements Exception {
@@ -27,8 +29,31 @@ class SaveImportException implements Exception {
 class SavePortabilityService {
   const SavePortabilityService._();
 
-  static const int currentSchemaVersion = 5;
+  static const int currentSchemaVersion = 6;
   static const int maxImportBytes = 262144; // 256 KB
+
+  /// Cleans common clipboard/paste artifacts (UTF-8 BOM, zero-width chars,
+  /// smart quotes, and markdown code fences) before JSON decoding.
+  static String sanitizeRawJson(String raw) {
+    var cleaned = raw
+        .replaceAll('\uFEFF', '')
+        .replaceAll(RegExp(r'[\u200B-\u200D\u2060]'), '')
+        .replaceAll('“', '"')
+        .replaceAll('”', '"')
+        .trim();
+    if (cleaned.startsWith('```')) {
+      final firstNewline = cleaned.indexOf('\n');
+      if (firstNewline != -1) {
+        cleaned = cleaned.substring(firstNewline + 1);
+      }
+      if (cleaned.endsWith('```')) {
+        cleaned = cleaned.substring(0, cleaned.length - 3);
+      }
+      cleaned = cleaned.trim();
+    }
+    return cleaned;
+  }
+
   static const Set<String> _allowedThemeModes = <String>{
     'light',
     'dark',
@@ -55,6 +80,9 @@ class SavePortabilityService {
       final baseStats = await db.getAllBaseStats();
       final shrines = await db.getAllShrines();
       final gachaBanners = await db.getAllGachaBanners();
+      final grandTrials = await db.getAllGrandTrials();
+      final scribeProfile = await db.getScribeProfile();
+      final scribeTitles = await db.getAllScribeTitles();
 
       return <String, Object?>{
         'profile': <String, Object?>{
@@ -171,6 +199,40 @@ class SavePortabilityService {
               },
             )
             .toList(growable: false),
+        'grandTrials': grandTrials
+            .map(
+              (t) => <String, Object?>{
+                'trialId': t.trialId,
+                'displayName': t.displayName,
+                'highestTierCleared': t.highestTierCleared,
+                'bestDamageMantissa': t.bestDamageMantissa,
+                'bestDamageExponent': t.bestDamageExponent,
+                'fastestClearSeconds': t.fastestClearSeconds,
+                'firstClearedAtEpochMs': t.firstClearedAt
+                    ?.toUtc()
+                    .millisecondsSinceEpoch,
+              },
+            )
+            .toList(growable: false),
+        'scribeProfile': <String, Object?>{
+          'username': scribeProfile.username,
+          'activeTitle': scribeProfile.activeTitle,
+          'hankoRadical': scribeProfile.hankoRadical,
+          'peakDpsMantissa': scribeProfile.peakDpsMantissa,
+          'peakDpsExponent': scribeProfile.peakDpsExponent,
+        },
+        'scribeTitles': scribeTitles
+            .map(
+              (st) => <String, Object?>{
+                'titleKey': st.titleKey,
+                'displayTitle': st.displayTitle,
+                'isUnlocked': st.isUnlocked,
+                'unlockedAtEpochMs': st.unlockedAt
+                    ?.toUtc()
+                    .millisecondsSinceEpoch,
+              },
+            )
+            .toList(growable: false),
       };
     });
 
@@ -187,7 +249,14 @@ class SavePortabilityService {
 
   /// Validates [rawJson] completely before opening a database write transaction.
   static Future<void> importSave(AppDatabase db, String rawJson) async {
-    if (utf8.encode(rawJson).length > maxImportBytes) {
+    final sanitized = sanitizeRawJson(rawJson);
+    if (sanitized.isEmpty) {
+      throw const SaveImportException(
+        'empty_input',
+        'No JSON save data was pasted.',
+      );
+    }
+    if (utf8.encode(sanitized).length > maxImportBytes) {
       throw const SaveImportException(
         'payload_too_large',
         'Save payload exceeds 256 KB limit.',
@@ -196,7 +265,7 @@ class SavePortabilityService {
 
     final Object? decoded;
     try {
-      decoded = jsonDecode(rawJson);
+      decoded = jsonDecode(sanitized);
     } on FormatException catch (e) {
       throw SaveImportException('invalid_json', 'Malformed JSON: ${e.message}');
     }
@@ -291,6 +360,28 @@ class SavePortabilityService {
             for (final banner in GachaBannerId.values)
               GachaBannerStatesCompanion.insert(bannerId: banner.id),
           ];
+    final grandTrialCompanions = schemaVersion >= 6
+        ? _validateGrandTrials(_requireList(payload, 'grandTrials'))
+        : <GrandTrialsCompanion>[
+            for (final trial in GrandTrialId.values)
+              GrandTrialsCompanion.insert(
+                trialId: trial.id,
+                displayName: trial.displayName,
+              ),
+          ];
+    final scribeProfileCompanion = schemaVersion >= 6
+        ? _validateScribeProfile(_requireMap(payload, 'scribeProfile'))
+        : const ScribeProfilesCompanion(id: Value(1));
+    final scribeTitleCompanions = schemaVersion >= 6
+        ? _validateScribeTitles(_requireList(payload, 'scribeTitles'))
+        : <ScribeMilestoneTitlesCompanion>[
+            for (final spec in kScribeTitleCatalog)
+              ScribeMilestoneTitlesCompanion.insert(
+                titleKey: spec.titleKey,
+                displayTitle: spec.displayTitle,
+                isUnlocked: Value(spec.unlockedByDefault),
+              ),
+          ];
 
     await db.transaction(() async {
       await db.delete(db.disciplineSockets).go();
@@ -301,6 +392,9 @@ class SavePortabilityService {
       await db.delete(db.baseStatUpgrades).go();
       await db.delete(db.bossShrineUpgrades).go();
       await db.delete(db.gachaBannerStates).go();
+      await db.delete(db.grandTrials).go();
+      await db.delete(db.scribeProfiles).go();
+      await db.delete(db.scribeMilestoneTitles).go();
       await db.delete(db.playerProfiles).go();
 
       await db.into(db.playerProfiles).insert(profileCompanion);
@@ -327,6 +421,13 @@ class SavePortabilityService {
       }
       for (final g in gachaCompanions) {
         await db.into(db.gachaBannerStates).insert(g);
+      }
+      for (final gt in grandTrialCompanions) {
+        await db.into(db.grandTrials).insert(gt);
+      }
+      await db.into(db.scribeProfiles).insert(scribeProfileCompanion);
+      for (final st in scribeTitleCompanions) {
+        await db.into(db.scribeMilestoneTitles).insert(st);
       }
     });
   }
@@ -1154,5 +1255,132 @@ class SavePortabilityService {
       );
     }
     return parsed;
+  }
+
+  static List<GrandTrialsCompanion> _validateGrandTrials(List<dynamic> list) {
+    final byId = <GrandTrialId, GrandTrialsCompanion>{};
+    for (final raw in list) {
+      if (raw is! Map<String, dynamic>) {
+        throw const SaveImportException(
+          'invalid_grand_trials',
+          'Each grandTrials entry must be an object.',
+        );
+      }
+      final trialIdStr = _requireString(raw, 'trialId');
+      final trialId = grandTrialIdFromString(trialIdStr);
+      if (trialId == null) {
+        throw SaveImportException(
+          'invalid_grand_trials',
+          'Unknown trialId "$trialIdStr".',
+        );
+      }
+      final tier = _requireInt(raw, 'highestTierCleared');
+      if (tier < 0 || tier > kGrandTrialBrackets.length) {
+        throw SaveImportException(
+          'invalid_grand_trials',
+          'Invalid highestTierCleared $tier for ${trialId.id}.',
+        );
+      }
+      final bestDmg = _requireBigNum(
+        raw,
+        'bestDamageMantissa',
+        'bestDamageExponent',
+      );
+      final fastest = raw['fastestClearSeconds'];
+      if (fastest != null && fastest is! num) {
+        throw const SaveImportException(
+          'invalid_grand_trials',
+          'fastestClearSeconds must be a number or null.',
+        );
+      }
+      final firstClearedMs = raw['firstClearedAtEpochMs'];
+      if (firstClearedMs != null && firstClearedMs is! int) {
+        throw const SaveImportException(
+          'invalid_grand_trials',
+          'firstClearedAtEpochMs must be an integer or null.',
+        );
+      }
+      byId[trialId] = GrandTrialsCompanion.insert(
+        trialId: trialId.id,
+        displayName: trialId.displayName,
+        highestTierCleared: Value(tier),
+        bestDamageMantissa: Value(bestDmg.mantissa),
+        bestDamageExponent: Value(bestDmg.exponent),
+        fastestClearSeconds: Value(fastest?.toDouble()),
+        firstClearedAt: Value(
+          firstClearedMs != null
+              ? DateTime.fromMillisecondsSinceEpoch(firstClearedMs, isUtc: true)
+              : null,
+        ),
+      );
+    }
+    return <GrandTrialsCompanion>[
+      for (final trial in GrandTrialId.values)
+        byId[trial] ??
+            GrandTrialsCompanion.insert(
+              trialId: trial.id,
+              displayName: trial.displayName,
+            ),
+    ];
+  }
+
+  static ScribeProfilesCompanion _validateScribeProfile(
+    Map<String, dynamic> map,
+  ) {
+    final username = sanitizeScribeUsername(_requireString(map, 'username'));
+    final activeTitle = _requireString(map, 'activeTitle').trim();
+    final hanko = sanitizeHankoRadical(_requireString(map, 'hankoRadical'));
+    final peakDps = _requireBigNum(map, 'peakDpsMantissa', 'peakDpsExponent');
+    return ScribeProfilesCompanion(
+      id: const Value(1),
+      username: Value(username),
+      activeTitle: Value(activeTitle.isEmpty ? 'The Spotless' : activeTitle),
+      hankoRadical: Value(hanko),
+      peakDpsMantissa: Value(peakDps.mantissa),
+      peakDpsExponent: Value(peakDps.exponent),
+    );
+  }
+
+  static List<ScribeMilestoneTitlesCompanion> _validateScribeTitles(
+    List<dynamic> list,
+  ) {
+    final byKey = <String, ScribeMilestoneTitlesCompanion>{};
+    for (final raw in list) {
+      if (raw is! Map<String, dynamic>) {
+        throw const SaveImportException(
+          'invalid_scribe_titles',
+          'Each scribeTitles entry must be an object.',
+        );
+      }
+      final key = _requireString(raw, 'titleKey');
+      final display = _requireString(raw, 'displayTitle');
+      final isUnlocked = _requireBool(raw, 'isUnlocked');
+      final unlockedMs = raw['unlockedAtEpochMs'];
+      if (unlockedMs != null && unlockedMs is! int) {
+        throw const SaveImportException(
+          'invalid_scribe_titles',
+          'unlockedAtEpochMs must be an integer or null.',
+        );
+      }
+      byKey[key] = ScribeMilestoneTitlesCompanion.insert(
+        titleKey: key,
+        displayTitle: display,
+        isUnlocked: Value(isUnlocked),
+        unlockedAt: Value(
+          unlockedMs != null
+              ? DateTime.fromMillisecondsSinceEpoch(unlockedMs, isUtc: true)
+              : null,
+        ),
+      );
+    }
+    return <ScribeMilestoneTitlesCompanion>[
+      for (final spec in kScribeTitleCatalog)
+        byKey[spec.titleKey] ??
+            ScribeMilestoneTitlesCompanion.insert(
+              titleKey: spec.titleKey,
+              displayTitle: spec.displayTitle,
+              isUnlocked: Value(spec.unlockedByDefault),
+            ),
+    ];
   }
 }

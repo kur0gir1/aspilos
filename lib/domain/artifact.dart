@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'bignum.dart';
+import 'formulas.dart';
 import 'path_id.dart';
 
 const int kMaxArtifactBagCapacity = 100;
@@ -1045,6 +1046,8 @@ class ArtifactEnhancer {
   }
 
   /// Ink Dust and Reforge Stones yielded when salvaging [item].
+  ///
+  /// Starting at Floor 51+, salvage Ink Dust scales exponentially with item floor.
   static ({BigNum dust, int reforgeStones}) salvageReward(
     ArtifactItem item, {
     double yieldMultiplier = 1.0,
@@ -1054,11 +1057,25 @@ class ArtifactEnhancer {
         : 1.0;
     final enhanceRefund = item.enhanceLevel * (item.rarity.tierIndex + 1) * 3;
     final rawDust = (item.rarity.salvageDust + enhanceRefund) * safeMult;
-    final dust = BigNum.fromDouble(rawDust).floor();
+    final baseDust = BigNum.fromDouble(rawDust);
+    final scaledDust = (baseDust * exponentialFloorBoost(item.itemFloor))
+        .floor();
+    final bonusStones = item.itemFloor >= kExponentialScalingFloor
+        ? math.max(0, (item.itemFloor - 50) ~/ 30)
+        : 0;
     return (
-      dust: dust < BigNum.one ? BigNum.one : dust,
-      reforgeStones: item.rarity.salvageReforgeStones,
+      dust: scaledDust < BigNum.one ? BigNum.one : scaledDust,
+      reforgeStones:
+          item.rarity.salvageReforgeStones +
+          (item.rarity.salvageReforgeStones > 0 ? bonusStones : 0),
     );
+  }
+
+  /// Number of artifacts rolled on a successful drop (scales at Floor 51+).
+  static int dropQuantityForFloor(int floor, {bool isBoss = false}) {
+    if (floor < kExponentialScalingFloor) return 1;
+    final extra = (floor - 50) ~/ (isBoss ? 20 : 40);
+    return (1 + extra).clamp(1, isBoss ? 5 : 3);
   }
 
   /// Rerolls substats and unique effect on unlocked White/Black/Rainbow gear.

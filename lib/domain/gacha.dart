@@ -22,16 +22,97 @@ const int kStartupPullsPerMilestone = 200;
 const int kStartupOracleInkPerMilestone =
     kStartupPullsPerMilestone * kMythPullCost;
 
-/// Constellation multiplier on a Path's Specialty scaling (`C0` = 1.0x, `C6` = 2.15x).
-double constellationSpecialtyMultiplier(int constellationLevel) {
+/// Constellation multiplier on a Path's Specialty scaling.
+///
+/// Overhauled for true C6 apex power:
+/// - Standard: `C0=1.0x, C1=1.5x, C2=2.25x, C3=3.25x, C4=4.5x, C5=6.0x, C6=8.5x`
+/// - Mythic:   `C0=1.0x, C1=1.8x, C2=3.0x,  C3=4.5x,  C4=6.5x, C5=9.0x, C6=14.0x`
+double constellationSpecialtyMultiplier(
+  int constellationLevel, {
+  bool isMythic = false,
+}) {
   final c = constellationLevel.clamp(0, kMaxConstellationLevel);
-  return 1.0 + (c * 0.15) + (c >= kMaxConstellationLevel ? 0.25 : 0.0);
+  const stdCurve = <double>[1.0, 1.5, 2.25, 3.25, 4.5, 6.0, 8.5];
+  const mythCurve = <double>[1.0, 1.8, 3.0, 4.5, 6.5, 9.0, 14.0];
+  return isMythic ? mythCurve[c] : stdCurve[c];
 }
 
-/// Constellation DPS multiplier while playing that Path (`C0` = 1.0x, `C6` = 1.40x).
-double constellationDpsMultiplier(int constellationLevel) {
+/// Constellation DPS multiplier while playing that Path.
+///
+/// - Standard: `C0=1.0x → C6=8.0x`
+/// - Mythic:   `C0=1.0x → C6=15.0x`
+double constellationDpsMultiplier(
+  int constellationLevel, {
+  bool isMythic = false,
+}) {
   final c = constellationLevel.clamp(0, kMaxConstellationLevel);
-  return 1.0 + (c * 0.05) + (c >= kMaxConstellationLevel ? 0.10 : 0.0);
+  const stdCurve = <double>[1.0, 1.35, 1.85, 2.6, 3.75, 5.25, 8.0];
+  const mythCurve = <double>[1.0, 1.6, 2.5, 3.8, 5.6, 8.5, 15.0];
+  return isMythic ? mythCurve[c] : stdCurve[c];
+}
+
+/// Constellation skill & passive potency multiplier (unlocks major surge at C2 & C6).
+double constellationSkillMultiplier(
+  int constellationLevel, {
+  bool isMythic = false,
+}) {
+  final c = constellationLevel.clamp(0, kMaxConstellationLevel);
+  if (c >= 6) return isMythic ? 4.0 : 3.0;
+  if (c >= 2) return isMythic ? 2.25 : 1.75;
+  return 1.0;
+}
+
+/// Constellation Socketed Ultimate potency multiplier (active even when socketed
+/// onto *other* Paths; awakens at C4 and peaks at C6).
+double constellationUltimateMultiplier(
+  int constellationLevel, {
+  bool isMythic = false,
+}) {
+  final c = constellationLevel.clamp(0, kMaxConstellationLevel);
+  if (c >= 6) return isMythic ? 3.5 : 2.5;
+  if (c >= 4) return isMythic ? 2.25 : 1.75;
+  return 1.0;
+}
+
+/// Bonus Discipline Sockets unlocked by reaching C6 Constellations:
+/// - `+1` bonus socket per C6 Mythic Path
+/// - `+1` bonus socket per 3 C6 Standard Paths
+int constellationBonusSockets(Map<PathId, int> constellations) {
+  var mythC6 = 0;
+  var stdC6 = 0;
+  for (final entry in constellations.entries) {
+    if (entry.value >= kMaxConstellationLevel) {
+      if (entry.key.isMythic) {
+        mythC6 += 1;
+      } else {
+        stdC6 += 1;
+      }
+    }
+  }
+  return mythC6 + (stdC6 ~/ 3);
+}
+
+/// Human-readable summary of each Constellation tier (`1..6`) for UI cards.
+String constellationTierSummary(int tier, {bool isMythic = false}) {
+  final spec = constellationSpecialtyMultiplier(tier, isMythic: isMythic);
+  final dps = constellationDpsMultiplier(tier, isMythic: isMythic);
+  return switch (tier) {
+    1 =>
+      'C1 · Awakening: ${spec.toStringAsFixed(1)}× Specialty, ${dps.toStringAsFixed(2)}× Path DPS',
+    2 =>
+      'C2 · Skill Overdrive: Path Skills ${isMythic ? "2.25×" : "1.75×"} potency + ${dps.toStringAsFixed(2)}× DPS',
+    3 =>
+      'C3 · Resonance Surge: ${spec.toStringAsFixed(1)}× Specialty, ${dps.toStringAsFixed(2)}× Path DPS',
+    4 =>
+      'C4 · Socket Ascension: Socketed Ultimate ${isMythic ? "2.25×" : "1.75×"} potency (global!)',
+    5 =>
+      'C5 · Apex Conduit: ${spec.toStringAsFixed(1)}× Specialty, ${dps.toStringAsFixed(2)}× Path DPS',
+    6 =>
+      isMythic
+          ? 'C6 · MYTHIC SOVEREIGN: 14× Specialty, 15× DPS, 4× Skills, 3.5× Ultimate +1 Bonus Socket!'
+          : 'C6 · GRAND SOVEREIGN: 8.5× Specialty, 8× DPS, 3× Skills, 2.5× Ultimate (+1 Socket per 3 C6)!',
+    _ => 'C0 · Base',
+  };
 }
 
 enum GachaBannerId {

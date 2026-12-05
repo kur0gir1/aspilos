@@ -6,6 +6,7 @@ import 'path_id.dart';
 const int kKillsPerFloor = 10;
 const double kBossTimerSeconds = 30.0;
 const int kMaxPathLevel = 100;
+const int kExponentialScalingFloor = 51;
 
 const double kBaseCost = 5.0;
 const double kBaseStrike = 15.0;
@@ -67,33 +68,78 @@ double classLevelMaterialMultiplier(int pathLevel) {
   return 1.0 + 0.05 * (clamped - 1);
 }
 
-/// Material dropped per kill on [floor]: $\max(5, \lfloor 5 \times F^{1.15} \rfloor) \times \text{mult}$.
+/// Exponential elastic scaling factor starting at Floor 51 (`1.045^(F - 50)`).
+///
+/// Uses normalized [BigNum.powBase] to prevent floating-point overflow or
+/// precision degradation even at Floors 500+.
+BigNum exponentialFloorBoost(int floor) {
+  if (floor < kExponentialScalingFloor) return BigNum.one;
+  return BigNum.powBase(1.045, floor - (kExponentialScalingFloor - 1));
+}
+
+/// Boss Seals awarded for defeating a floor boss (scales exponentially at F51+).
+int bossSealDrop(int floor) {
+  if (floor < kExponentialScalingFloor) return 1;
+  final boosted = BigNum.powBase(
+    1.03,
+    floor - (kExponentialScalingFloor - 1),
+  ).floor().toDouble();
+  return math.max(1, math.min(500000, boosted.round()));
+}
+
+/// Material dropped per kill on [floor].
+///
+/// - Floors 1–50: $\max(5, \lfloor 5 \times F^{1.15} \rfloor) \times \text{mult}$.
+/// - Floors 51+: smooth elastic exponential scaling anchored at F=50:
+///   $\lfloor (5 \times 50^{1.15}) \times 1.045^{F - 50} \times (1 + L / 100) \rfloor \times \text{mult}$.
 BigNum floorMaterialDrop(
   int floor, {
   bool isBoss = false,
   double materialMultiplier = 1.0,
+  int activePathLevel = 1,
 }) {
   assert(floor >= 1, 'Floor must be >= 1');
   final f = math.max(1, floor);
-  final base = BigNum.powBase(f.toDouble(), 1.15).scale(5.0).floor();
-  final minBase = BigNum.fromInt(5);
-  final clampedBase = base < minBase ? minBase : base;
-  final scaled = clampedBase.scale(materialMultiplier * (isBoss ? 5.0 : 1.0));
-  return scaled < BigNum.one ? BigNum.one : scaled;
+  final bossFactor = isBoss ? 5.0 : 1.0;
+  final safeMult = materialMultiplier.isFinite && materialMultiplier > 0.0
+      ? materialMultiplier
+      : 1.0;
+
+  if (f < kExponentialScalingFloor) {
+    final base = BigNum.powBase(f.toDouble(), 1.15).scale(5.0).floor();
+    final minBase = BigNum.fromInt(5);
+    final clampedBase = base < minBase ? minBase : base;
+    final scaled = clampedBase.scale(safeMult * bossFactor);
+    return scaled < BigNum.one ? BigNum.one : scaled;
+  }
+
+  final anchor50 = BigNum.powBase(50.0, 1.15).scale(5.0);
+  final pathBoost = 1.0 + activePathLevel.clamp(1, kMaxPathLevel) / 100.0;
+  final elastic =
+      anchor50 *
+      exponentialFloorBoost(f) *
+      BigNum.fromDouble(pathBoost * safeMult * bossFactor);
+  final floored = elastic.floor();
+  return floored < BigNum.one ? BigNum.one : floored;
 }
 
-/// Gold dropped per kill on [floor]: $25 \times F^{1.20} \times \text{goldMult}$ ($5\times$ for bosses).
+/// Gold dropped per kill on [floor]: $25 \times F^{1.20} \times \text{goldMult}$
+/// ($5\times$ for bosses), with exponential scaling starting at Floor 51+.
 BigNum goldDrop(int floor, {bool isBoss = false, double goldMultiplier = 1.0}) {
   assert(floor >= 1, 'Floor must be >= 1');
   final f = math.max(1, floor);
   final safeMult = goldMultiplier.isFinite && goldMultiplier > 0.0
       ? goldMultiplier
       : 1.0;
-  final amount = BigNum.powBase(
+  var amount = BigNum.powBase(
     f.toDouble(),
     1.20,
-  ).scale((isBoss ? 125.0 : 25.0) * safeMult).floor();
-  return amount < BigNum.one ? BigNum.one : amount;
+  ).scale((isBoss ? 125.0 : 25.0) * safeMult);
+  if (f >= kExponentialScalingFloor) {
+    amount = amount * exponentialFloorBoost(f);
+  }
+  final floored = amount.floor();
+  return floored < BigNum.one ? BigNum.one : floored;
 }
 
 /// Material cost for stat upgrade level [statLevel]: $5 \times 1.12^N \times \text{costMultiplier}$.

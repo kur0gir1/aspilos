@@ -4630,6 +4630,1275 @@ class GachaBannerStatesCompanion extends UpdateCompanion<GachaBannerRecord> {
   }
 }
 
+class $GrandTrialsTable extends GrandTrials
+    with TableInfo<$GrandTrialsTable, GrandTrialRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $GrandTrialsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _trialIdMeta = const VerificationMeta(
+    'trialId',
+  );
+  @override
+  late final GeneratedColumn<String> trialId = GeneratedColumn<String>(
+    'trial_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _displayNameMeta = const VerificationMeta(
+    'displayName',
+  );
+  @override
+  late final GeneratedColumn<String> displayName = GeneratedColumn<String>(
+    'display_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _highestTierClearedMeta =
+      const VerificationMeta('highestTierCleared');
+  @override
+  late final GeneratedColumn<int> highestTierCleared = GeneratedColumn<int>(
+    'highest_tier_cleared',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _bestDamageMantissaMeta =
+      const VerificationMeta('bestDamageMantissa');
+  @override
+  late final GeneratedColumn<double> bestDamageMantissa =
+      GeneratedColumn<double>(
+        'best_damage_mantissa',
+        aliasedName,
+        false,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+        defaultValue: const Constant(0.0),
+      );
+  static const VerificationMeta _bestDamageExponentMeta =
+      const VerificationMeta('bestDamageExponent');
+  @override
+  late final GeneratedColumn<int> bestDamageExponent = GeneratedColumn<int>(
+    'best_damage_exponent',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _fastestClearSecondsMeta =
+      const VerificationMeta('fastestClearSeconds');
+  @override
+  late final GeneratedColumn<double> fastestClearSeconds =
+      GeneratedColumn<double>(
+        'fastest_clear_seconds',
+        aliasedName,
+        true,
+        type: DriftSqlType.double,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _firstClearedAtMeta = const VerificationMeta(
+    'firstClearedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> firstClearedAt =
+      GeneratedColumn<DateTime>(
+        'first_cleared_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    trialId,
+    displayName,
+    highestTierCleared,
+    bestDamageMantissa,
+    bestDamageExponent,
+    fastestClearSeconds,
+    firstClearedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'grand_trials';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<GrandTrialRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('trial_id')) {
+      context.handle(
+        _trialIdMeta,
+        trialId.isAcceptableOrUnknown(data['trial_id']!, _trialIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_trialIdMeta);
+    }
+    if (data.containsKey('display_name')) {
+      context.handle(
+        _displayNameMeta,
+        displayName.isAcceptableOrUnknown(
+          data['display_name']!,
+          _displayNameMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_displayNameMeta);
+    }
+    if (data.containsKey('highest_tier_cleared')) {
+      context.handle(
+        _highestTierClearedMeta,
+        highestTierCleared.isAcceptableOrUnknown(
+          data['highest_tier_cleared']!,
+          _highestTierClearedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('best_damage_mantissa')) {
+      context.handle(
+        _bestDamageMantissaMeta,
+        bestDamageMantissa.isAcceptableOrUnknown(
+          data['best_damage_mantissa']!,
+          _bestDamageMantissaMeta,
+        ),
+      );
+    }
+    if (data.containsKey('best_damage_exponent')) {
+      context.handle(
+        _bestDamageExponentMeta,
+        bestDamageExponent.isAcceptableOrUnknown(
+          data['best_damage_exponent']!,
+          _bestDamageExponentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('fastest_clear_seconds')) {
+      context.handle(
+        _fastestClearSecondsMeta,
+        fastestClearSeconds.isAcceptableOrUnknown(
+          data['fastest_clear_seconds']!,
+          _fastestClearSecondsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('first_cleared_at')) {
+      context.handle(
+        _firstClearedAtMeta,
+        firstClearedAt.isAcceptableOrUnknown(
+          data['first_cleared_at']!,
+          _firstClearedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {trialId};
+  @override
+  GrandTrialRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return GrandTrialRow(
+      trialId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}trial_id'],
+      )!,
+      displayName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_name'],
+      )!,
+      highestTierCleared: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}highest_tier_cleared'],
+      )!,
+      bestDamageMantissa: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}best_damage_mantissa'],
+      )!,
+      bestDamageExponent: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}best_damage_exponent'],
+      )!,
+      fastestClearSeconds: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}fastest_clear_seconds'],
+      ),
+      firstClearedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}first_cleared_at'],
+      ),
+    );
+  }
+
+  @override
+  $GrandTrialsTable createAlias(String alias) {
+    return $GrandTrialsTable(attachedDatabase, alias);
+  }
+}
+
+class GrandTrialRow extends DataClass implements Insertable<GrandTrialRow> {
+  final String trialId;
+  final String displayName;
+  final int highestTierCleared;
+  final double bestDamageMantissa;
+  final int bestDamageExponent;
+  final double? fastestClearSeconds;
+  final DateTime? firstClearedAt;
+  const GrandTrialRow({
+    required this.trialId,
+    required this.displayName,
+    required this.highestTierCleared,
+    required this.bestDamageMantissa,
+    required this.bestDamageExponent,
+    this.fastestClearSeconds,
+    this.firstClearedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['trial_id'] = Variable<String>(trialId);
+    map['display_name'] = Variable<String>(displayName);
+    map['highest_tier_cleared'] = Variable<int>(highestTierCleared);
+    map['best_damage_mantissa'] = Variable<double>(bestDamageMantissa);
+    map['best_damage_exponent'] = Variable<int>(bestDamageExponent);
+    if (!nullToAbsent || fastestClearSeconds != null) {
+      map['fastest_clear_seconds'] = Variable<double>(fastestClearSeconds);
+    }
+    if (!nullToAbsent || firstClearedAt != null) {
+      map['first_cleared_at'] = Variable<DateTime>(firstClearedAt);
+    }
+    return map;
+  }
+
+  GrandTrialsCompanion toCompanion(bool nullToAbsent) {
+    return GrandTrialsCompanion(
+      trialId: Value(trialId),
+      displayName: Value(displayName),
+      highestTierCleared: Value(highestTierCleared),
+      bestDamageMantissa: Value(bestDamageMantissa),
+      bestDamageExponent: Value(bestDamageExponent),
+      fastestClearSeconds: fastestClearSeconds == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fastestClearSeconds),
+      firstClearedAt: firstClearedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(firstClearedAt),
+    );
+  }
+
+  factory GrandTrialRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return GrandTrialRow(
+      trialId: serializer.fromJson<String>(json['trialId']),
+      displayName: serializer.fromJson<String>(json['displayName']),
+      highestTierCleared: serializer.fromJson<int>(json['highestTierCleared']),
+      bestDamageMantissa: serializer.fromJson<double>(
+        json['bestDamageMantissa'],
+      ),
+      bestDamageExponent: serializer.fromJson<int>(json['bestDamageExponent']),
+      fastestClearSeconds: serializer.fromJson<double?>(
+        json['fastestClearSeconds'],
+      ),
+      firstClearedAt: serializer.fromJson<DateTime?>(json['firstClearedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'trialId': serializer.toJson<String>(trialId),
+      'displayName': serializer.toJson<String>(displayName),
+      'highestTierCleared': serializer.toJson<int>(highestTierCleared),
+      'bestDamageMantissa': serializer.toJson<double>(bestDamageMantissa),
+      'bestDamageExponent': serializer.toJson<int>(bestDamageExponent),
+      'fastestClearSeconds': serializer.toJson<double?>(fastestClearSeconds),
+      'firstClearedAt': serializer.toJson<DateTime?>(firstClearedAt),
+    };
+  }
+
+  GrandTrialRow copyWith({
+    String? trialId,
+    String? displayName,
+    int? highestTierCleared,
+    double? bestDamageMantissa,
+    int? bestDamageExponent,
+    Value<double?> fastestClearSeconds = const Value.absent(),
+    Value<DateTime?> firstClearedAt = const Value.absent(),
+  }) => GrandTrialRow(
+    trialId: trialId ?? this.trialId,
+    displayName: displayName ?? this.displayName,
+    highestTierCleared: highestTierCleared ?? this.highestTierCleared,
+    bestDamageMantissa: bestDamageMantissa ?? this.bestDamageMantissa,
+    bestDamageExponent: bestDamageExponent ?? this.bestDamageExponent,
+    fastestClearSeconds: fastestClearSeconds.present
+        ? fastestClearSeconds.value
+        : this.fastestClearSeconds,
+    firstClearedAt: firstClearedAt.present
+        ? firstClearedAt.value
+        : this.firstClearedAt,
+  );
+  GrandTrialRow copyWithCompanion(GrandTrialsCompanion data) {
+    return GrandTrialRow(
+      trialId: data.trialId.present ? data.trialId.value : this.trialId,
+      displayName: data.displayName.present
+          ? data.displayName.value
+          : this.displayName,
+      highestTierCleared: data.highestTierCleared.present
+          ? data.highestTierCleared.value
+          : this.highestTierCleared,
+      bestDamageMantissa: data.bestDamageMantissa.present
+          ? data.bestDamageMantissa.value
+          : this.bestDamageMantissa,
+      bestDamageExponent: data.bestDamageExponent.present
+          ? data.bestDamageExponent.value
+          : this.bestDamageExponent,
+      fastestClearSeconds: data.fastestClearSeconds.present
+          ? data.fastestClearSeconds.value
+          : this.fastestClearSeconds,
+      firstClearedAt: data.firstClearedAt.present
+          ? data.firstClearedAt.value
+          : this.firstClearedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GrandTrialRow(')
+          ..write('trialId: $trialId, ')
+          ..write('displayName: $displayName, ')
+          ..write('highestTierCleared: $highestTierCleared, ')
+          ..write('bestDamageMantissa: $bestDamageMantissa, ')
+          ..write('bestDamageExponent: $bestDamageExponent, ')
+          ..write('fastestClearSeconds: $fastestClearSeconds, ')
+          ..write('firstClearedAt: $firstClearedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    trialId,
+    displayName,
+    highestTierCleared,
+    bestDamageMantissa,
+    bestDamageExponent,
+    fastestClearSeconds,
+    firstClearedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GrandTrialRow &&
+          other.trialId == this.trialId &&
+          other.displayName == this.displayName &&
+          other.highestTierCleared == this.highestTierCleared &&
+          other.bestDamageMantissa == this.bestDamageMantissa &&
+          other.bestDamageExponent == this.bestDamageExponent &&
+          other.fastestClearSeconds == this.fastestClearSeconds &&
+          other.firstClearedAt == this.firstClearedAt);
+}
+
+class GrandTrialsCompanion extends UpdateCompanion<GrandTrialRow> {
+  final Value<String> trialId;
+  final Value<String> displayName;
+  final Value<int> highestTierCleared;
+  final Value<double> bestDamageMantissa;
+  final Value<int> bestDamageExponent;
+  final Value<double?> fastestClearSeconds;
+  final Value<DateTime?> firstClearedAt;
+  final Value<int> rowid;
+  const GrandTrialsCompanion({
+    this.trialId = const Value.absent(),
+    this.displayName = const Value.absent(),
+    this.highestTierCleared = const Value.absent(),
+    this.bestDamageMantissa = const Value.absent(),
+    this.bestDamageExponent = const Value.absent(),
+    this.fastestClearSeconds = const Value.absent(),
+    this.firstClearedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  GrandTrialsCompanion.insert({
+    required String trialId,
+    required String displayName,
+    this.highestTierCleared = const Value.absent(),
+    this.bestDamageMantissa = const Value.absent(),
+    this.bestDamageExponent = const Value.absent(),
+    this.fastestClearSeconds = const Value.absent(),
+    this.firstClearedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : trialId = Value(trialId),
+       displayName = Value(displayName);
+  static Insertable<GrandTrialRow> custom({
+    Expression<String>? trialId,
+    Expression<String>? displayName,
+    Expression<int>? highestTierCleared,
+    Expression<double>? bestDamageMantissa,
+    Expression<int>? bestDamageExponent,
+    Expression<double>? fastestClearSeconds,
+    Expression<DateTime>? firstClearedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (trialId != null) 'trial_id': trialId,
+      if (displayName != null) 'display_name': displayName,
+      if (highestTierCleared != null)
+        'highest_tier_cleared': highestTierCleared,
+      if (bestDamageMantissa != null)
+        'best_damage_mantissa': bestDamageMantissa,
+      if (bestDamageExponent != null)
+        'best_damage_exponent': bestDamageExponent,
+      if (fastestClearSeconds != null)
+        'fastest_clear_seconds': fastestClearSeconds,
+      if (firstClearedAt != null) 'first_cleared_at': firstClearedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  GrandTrialsCompanion copyWith({
+    Value<String>? trialId,
+    Value<String>? displayName,
+    Value<int>? highestTierCleared,
+    Value<double>? bestDamageMantissa,
+    Value<int>? bestDamageExponent,
+    Value<double?>? fastestClearSeconds,
+    Value<DateTime?>? firstClearedAt,
+    Value<int>? rowid,
+  }) {
+    return GrandTrialsCompanion(
+      trialId: trialId ?? this.trialId,
+      displayName: displayName ?? this.displayName,
+      highestTierCleared: highestTierCleared ?? this.highestTierCleared,
+      bestDamageMantissa: bestDamageMantissa ?? this.bestDamageMantissa,
+      bestDamageExponent: bestDamageExponent ?? this.bestDamageExponent,
+      fastestClearSeconds: fastestClearSeconds ?? this.fastestClearSeconds,
+      firstClearedAt: firstClearedAt ?? this.firstClearedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (trialId.present) {
+      map['trial_id'] = Variable<String>(trialId.value);
+    }
+    if (displayName.present) {
+      map['display_name'] = Variable<String>(displayName.value);
+    }
+    if (highestTierCleared.present) {
+      map['highest_tier_cleared'] = Variable<int>(highestTierCleared.value);
+    }
+    if (bestDamageMantissa.present) {
+      map['best_damage_mantissa'] = Variable<double>(bestDamageMantissa.value);
+    }
+    if (bestDamageExponent.present) {
+      map['best_damage_exponent'] = Variable<int>(bestDamageExponent.value);
+    }
+    if (fastestClearSeconds.present) {
+      map['fastest_clear_seconds'] = Variable<double>(
+        fastestClearSeconds.value,
+      );
+    }
+    if (firstClearedAt.present) {
+      map['first_cleared_at'] = Variable<DateTime>(firstClearedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('GrandTrialsCompanion(')
+          ..write('trialId: $trialId, ')
+          ..write('displayName: $displayName, ')
+          ..write('highestTierCleared: $highestTierCleared, ')
+          ..write('bestDamageMantissa: $bestDamageMantissa, ')
+          ..write('bestDamageExponent: $bestDamageExponent, ')
+          ..write('fastestClearSeconds: $fastestClearSeconds, ')
+          ..write('firstClearedAt: $firstClearedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ScribeProfilesTable extends ScribeProfiles
+    with TableInfo<$ScribeProfilesTable, ScribeProfileRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ScribeProfilesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _usernameMeta = const VerificationMeta(
+    'username',
+  );
+  @override
+  late final GeneratedColumn<String> username = GeneratedColumn<String>(
+    'username',
+    aliasedName,
+    false,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 1,
+      maxTextLength: 24,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Scribe'),
+  );
+  static const VerificationMeta _activeTitleMeta = const VerificationMeta(
+    'activeTitle',
+  );
+  @override
+  late final GeneratedColumn<String> activeTitle = GeneratedColumn<String>(
+    'active_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('The Spotless'),
+  );
+  static const VerificationMeta _hankoRadicalMeta = const VerificationMeta(
+    'hankoRadical',
+  );
+  @override
+  late final GeneratedColumn<String> hankoRadical = GeneratedColumn<String>(
+    'hanko_radical',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('一'),
+  );
+  static const VerificationMeta _peakDpsExponentMeta = const VerificationMeta(
+    'peakDpsExponent',
+  );
+  @override
+  late final GeneratedColumn<int> peakDpsExponent = GeneratedColumn<int>(
+    'peak_dps_exponent',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _peakDpsMantissaMeta = const VerificationMeta(
+    'peakDpsMantissa',
+  );
+  @override
+  late final GeneratedColumn<double> peakDpsMantissa = GeneratedColumn<double>(
+    'peak_dps_mantissa',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0.0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    username,
+    activeTitle,
+    hankoRadical,
+    peakDpsExponent,
+    peakDpsMantissa,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'scribe_profiles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ScribeProfileRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('username')) {
+      context.handle(
+        _usernameMeta,
+        username.isAcceptableOrUnknown(data['username']!, _usernameMeta),
+      );
+    }
+    if (data.containsKey('active_title')) {
+      context.handle(
+        _activeTitleMeta,
+        activeTitle.isAcceptableOrUnknown(
+          data['active_title']!,
+          _activeTitleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('hanko_radical')) {
+      context.handle(
+        _hankoRadicalMeta,
+        hankoRadical.isAcceptableOrUnknown(
+          data['hanko_radical']!,
+          _hankoRadicalMeta,
+        ),
+      );
+    }
+    if (data.containsKey('peak_dps_exponent')) {
+      context.handle(
+        _peakDpsExponentMeta,
+        peakDpsExponent.isAcceptableOrUnknown(
+          data['peak_dps_exponent']!,
+          _peakDpsExponentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('peak_dps_mantissa')) {
+      context.handle(
+        _peakDpsMantissaMeta,
+        peakDpsMantissa.isAcceptableOrUnknown(
+          data['peak_dps_mantissa']!,
+          _peakDpsMantissaMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ScribeProfileRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ScribeProfileRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      username: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}username'],
+      )!,
+      activeTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}active_title'],
+      )!,
+      hankoRadical: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}hanko_radical'],
+      )!,
+      peakDpsExponent: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}peak_dps_exponent'],
+      )!,
+      peakDpsMantissa: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}peak_dps_mantissa'],
+      )!,
+    );
+  }
+
+  @override
+  $ScribeProfilesTable createAlias(String alias) {
+    return $ScribeProfilesTable(attachedDatabase, alias);
+  }
+}
+
+class ScribeProfileRow extends DataClass
+    implements Insertable<ScribeProfileRow> {
+  final int id;
+  final String username;
+  final String activeTitle;
+  final String hankoRadical;
+  final int peakDpsExponent;
+  final double peakDpsMantissa;
+  const ScribeProfileRow({
+    required this.id,
+    required this.username,
+    required this.activeTitle,
+    required this.hankoRadical,
+    required this.peakDpsExponent,
+    required this.peakDpsMantissa,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['username'] = Variable<String>(username);
+    map['active_title'] = Variable<String>(activeTitle);
+    map['hanko_radical'] = Variable<String>(hankoRadical);
+    map['peak_dps_exponent'] = Variable<int>(peakDpsExponent);
+    map['peak_dps_mantissa'] = Variable<double>(peakDpsMantissa);
+    return map;
+  }
+
+  ScribeProfilesCompanion toCompanion(bool nullToAbsent) {
+    return ScribeProfilesCompanion(
+      id: Value(id),
+      username: Value(username),
+      activeTitle: Value(activeTitle),
+      hankoRadical: Value(hankoRadical),
+      peakDpsExponent: Value(peakDpsExponent),
+      peakDpsMantissa: Value(peakDpsMantissa),
+    );
+  }
+
+  factory ScribeProfileRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ScribeProfileRow(
+      id: serializer.fromJson<int>(json['id']),
+      username: serializer.fromJson<String>(json['username']),
+      activeTitle: serializer.fromJson<String>(json['activeTitle']),
+      hankoRadical: serializer.fromJson<String>(json['hankoRadical']),
+      peakDpsExponent: serializer.fromJson<int>(json['peakDpsExponent']),
+      peakDpsMantissa: serializer.fromJson<double>(json['peakDpsMantissa']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'username': serializer.toJson<String>(username),
+      'activeTitle': serializer.toJson<String>(activeTitle),
+      'hankoRadical': serializer.toJson<String>(hankoRadical),
+      'peakDpsExponent': serializer.toJson<int>(peakDpsExponent),
+      'peakDpsMantissa': serializer.toJson<double>(peakDpsMantissa),
+    };
+  }
+
+  ScribeProfileRow copyWith({
+    int? id,
+    String? username,
+    String? activeTitle,
+    String? hankoRadical,
+    int? peakDpsExponent,
+    double? peakDpsMantissa,
+  }) => ScribeProfileRow(
+    id: id ?? this.id,
+    username: username ?? this.username,
+    activeTitle: activeTitle ?? this.activeTitle,
+    hankoRadical: hankoRadical ?? this.hankoRadical,
+    peakDpsExponent: peakDpsExponent ?? this.peakDpsExponent,
+    peakDpsMantissa: peakDpsMantissa ?? this.peakDpsMantissa,
+  );
+  ScribeProfileRow copyWithCompanion(ScribeProfilesCompanion data) {
+    return ScribeProfileRow(
+      id: data.id.present ? data.id.value : this.id,
+      username: data.username.present ? data.username.value : this.username,
+      activeTitle: data.activeTitle.present
+          ? data.activeTitle.value
+          : this.activeTitle,
+      hankoRadical: data.hankoRadical.present
+          ? data.hankoRadical.value
+          : this.hankoRadical,
+      peakDpsExponent: data.peakDpsExponent.present
+          ? data.peakDpsExponent.value
+          : this.peakDpsExponent,
+      peakDpsMantissa: data.peakDpsMantissa.present
+          ? data.peakDpsMantissa.value
+          : this.peakDpsMantissa,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScribeProfileRow(')
+          ..write('id: $id, ')
+          ..write('username: $username, ')
+          ..write('activeTitle: $activeTitle, ')
+          ..write('hankoRadical: $hankoRadical, ')
+          ..write('peakDpsExponent: $peakDpsExponent, ')
+          ..write('peakDpsMantissa: $peakDpsMantissa')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    username,
+    activeTitle,
+    hankoRadical,
+    peakDpsExponent,
+    peakDpsMantissa,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ScribeProfileRow &&
+          other.id == this.id &&
+          other.username == this.username &&
+          other.activeTitle == this.activeTitle &&
+          other.hankoRadical == this.hankoRadical &&
+          other.peakDpsExponent == this.peakDpsExponent &&
+          other.peakDpsMantissa == this.peakDpsMantissa);
+}
+
+class ScribeProfilesCompanion extends UpdateCompanion<ScribeProfileRow> {
+  final Value<int> id;
+  final Value<String> username;
+  final Value<String> activeTitle;
+  final Value<String> hankoRadical;
+  final Value<int> peakDpsExponent;
+  final Value<double> peakDpsMantissa;
+  const ScribeProfilesCompanion({
+    this.id = const Value.absent(),
+    this.username = const Value.absent(),
+    this.activeTitle = const Value.absent(),
+    this.hankoRadical = const Value.absent(),
+    this.peakDpsExponent = const Value.absent(),
+    this.peakDpsMantissa = const Value.absent(),
+  });
+  ScribeProfilesCompanion.insert({
+    this.id = const Value.absent(),
+    this.username = const Value.absent(),
+    this.activeTitle = const Value.absent(),
+    this.hankoRadical = const Value.absent(),
+    this.peakDpsExponent = const Value.absent(),
+    this.peakDpsMantissa = const Value.absent(),
+  });
+  static Insertable<ScribeProfileRow> custom({
+    Expression<int>? id,
+    Expression<String>? username,
+    Expression<String>? activeTitle,
+    Expression<String>? hankoRadical,
+    Expression<int>? peakDpsExponent,
+    Expression<double>? peakDpsMantissa,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (username != null) 'username': username,
+      if (activeTitle != null) 'active_title': activeTitle,
+      if (hankoRadical != null) 'hanko_radical': hankoRadical,
+      if (peakDpsExponent != null) 'peak_dps_exponent': peakDpsExponent,
+      if (peakDpsMantissa != null) 'peak_dps_mantissa': peakDpsMantissa,
+    });
+  }
+
+  ScribeProfilesCompanion copyWith({
+    Value<int>? id,
+    Value<String>? username,
+    Value<String>? activeTitle,
+    Value<String>? hankoRadical,
+    Value<int>? peakDpsExponent,
+    Value<double>? peakDpsMantissa,
+  }) {
+    return ScribeProfilesCompanion(
+      id: id ?? this.id,
+      username: username ?? this.username,
+      activeTitle: activeTitle ?? this.activeTitle,
+      hankoRadical: hankoRadical ?? this.hankoRadical,
+      peakDpsExponent: peakDpsExponent ?? this.peakDpsExponent,
+      peakDpsMantissa: peakDpsMantissa ?? this.peakDpsMantissa,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (username.present) {
+      map['username'] = Variable<String>(username.value);
+    }
+    if (activeTitle.present) {
+      map['active_title'] = Variable<String>(activeTitle.value);
+    }
+    if (hankoRadical.present) {
+      map['hanko_radical'] = Variable<String>(hankoRadical.value);
+    }
+    if (peakDpsExponent.present) {
+      map['peak_dps_exponent'] = Variable<int>(peakDpsExponent.value);
+    }
+    if (peakDpsMantissa.present) {
+      map['peak_dps_mantissa'] = Variable<double>(peakDpsMantissa.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScribeProfilesCompanion(')
+          ..write('id: $id, ')
+          ..write('username: $username, ')
+          ..write('activeTitle: $activeTitle, ')
+          ..write('hankoRadical: $hankoRadical, ')
+          ..write('peakDpsExponent: $peakDpsExponent, ')
+          ..write('peakDpsMantissa: $peakDpsMantissa')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ScribeMilestoneTitlesTable extends ScribeMilestoneTitles
+    with TableInfo<$ScribeMilestoneTitlesTable, ScribeMilestoneTitleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ScribeMilestoneTitlesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _titleKeyMeta = const VerificationMeta(
+    'titleKey',
+  );
+  @override
+  late final GeneratedColumn<String> titleKey = GeneratedColumn<String>(
+    'title_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _displayTitleMeta = const VerificationMeta(
+    'displayTitle',
+  );
+  @override
+  late final GeneratedColumn<String> displayTitle = GeneratedColumn<String>(
+    'display_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isUnlockedMeta = const VerificationMeta(
+    'isUnlocked',
+  );
+  @override
+  late final GeneratedColumn<bool> isUnlocked = GeneratedColumn<bool>(
+    'is_unlocked',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_unlocked" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _unlockedAtMeta = const VerificationMeta(
+    'unlockedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> unlockedAt = GeneratedColumn<DateTime>(
+    'unlocked_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    titleKey,
+    displayTitle,
+    isUnlocked,
+    unlockedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'scribe_milestone_titles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ScribeMilestoneTitleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('title_key')) {
+      context.handle(
+        _titleKeyMeta,
+        titleKey.isAcceptableOrUnknown(data['title_key']!, _titleKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleKeyMeta);
+    }
+    if (data.containsKey('display_title')) {
+      context.handle(
+        _displayTitleMeta,
+        displayTitle.isAcceptableOrUnknown(
+          data['display_title']!,
+          _displayTitleMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_displayTitleMeta);
+    }
+    if (data.containsKey('is_unlocked')) {
+      context.handle(
+        _isUnlockedMeta,
+        isUnlocked.isAcceptableOrUnknown(data['is_unlocked']!, _isUnlockedMeta),
+      );
+    }
+    if (data.containsKey('unlocked_at')) {
+      context.handle(
+        _unlockedAtMeta,
+        unlockedAt.isAcceptableOrUnknown(data['unlocked_at']!, _unlockedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {titleKey};
+  @override
+  ScribeMilestoneTitleRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ScribeMilestoneTitleRow(
+      titleKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title_key'],
+      )!,
+      displayTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}display_title'],
+      )!,
+      isUnlocked: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_unlocked'],
+      )!,
+      unlockedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}unlocked_at'],
+      ),
+    );
+  }
+
+  @override
+  $ScribeMilestoneTitlesTable createAlias(String alias) {
+    return $ScribeMilestoneTitlesTable(attachedDatabase, alias);
+  }
+}
+
+class ScribeMilestoneTitleRow extends DataClass
+    implements Insertable<ScribeMilestoneTitleRow> {
+  final String titleKey;
+  final String displayTitle;
+  final bool isUnlocked;
+  final DateTime? unlockedAt;
+  const ScribeMilestoneTitleRow({
+    required this.titleKey,
+    required this.displayTitle,
+    required this.isUnlocked,
+    this.unlockedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['title_key'] = Variable<String>(titleKey);
+    map['display_title'] = Variable<String>(displayTitle);
+    map['is_unlocked'] = Variable<bool>(isUnlocked);
+    if (!nullToAbsent || unlockedAt != null) {
+      map['unlocked_at'] = Variable<DateTime>(unlockedAt);
+    }
+    return map;
+  }
+
+  ScribeMilestoneTitlesCompanion toCompanion(bool nullToAbsent) {
+    return ScribeMilestoneTitlesCompanion(
+      titleKey: Value(titleKey),
+      displayTitle: Value(displayTitle),
+      isUnlocked: Value(isUnlocked),
+      unlockedAt: unlockedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(unlockedAt),
+    );
+  }
+
+  factory ScribeMilestoneTitleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ScribeMilestoneTitleRow(
+      titleKey: serializer.fromJson<String>(json['titleKey']),
+      displayTitle: serializer.fromJson<String>(json['displayTitle']),
+      isUnlocked: serializer.fromJson<bool>(json['isUnlocked']),
+      unlockedAt: serializer.fromJson<DateTime?>(json['unlockedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'titleKey': serializer.toJson<String>(titleKey),
+      'displayTitle': serializer.toJson<String>(displayTitle),
+      'isUnlocked': serializer.toJson<bool>(isUnlocked),
+      'unlockedAt': serializer.toJson<DateTime?>(unlockedAt),
+    };
+  }
+
+  ScribeMilestoneTitleRow copyWith({
+    String? titleKey,
+    String? displayTitle,
+    bool? isUnlocked,
+    Value<DateTime?> unlockedAt = const Value.absent(),
+  }) => ScribeMilestoneTitleRow(
+    titleKey: titleKey ?? this.titleKey,
+    displayTitle: displayTitle ?? this.displayTitle,
+    isUnlocked: isUnlocked ?? this.isUnlocked,
+    unlockedAt: unlockedAt.present ? unlockedAt.value : this.unlockedAt,
+  );
+  ScribeMilestoneTitleRow copyWithCompanion(
+    ScribeMilestoneTitlesCompanion data,
+  ) {
+    return ScribeMilestoneTitleRow(
+      titleKey: data.titleKey.present ? data.titleKey.value : this.titleKey,
+      displayTitle: data.displayTitle.present
+          ? data.displayTitle.value
+          : this.displayTitle,
+      isUnlocked: data.isUnlocked.present
+          ? data.isUnlocked.value
+          : this.isUnlocked,
+      unlockedAt: data.unlockedAt.present
+          ? data.unlockedAt.value
+          : this.unlockedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScribeMilestoneTitleRow(')
+          ..write('titleKey: $titleKey, ')
+          ..write('displayTitle: $displayTitle, ')
+          ..write('isUnlocked: $isUnlocked, ')
+          ..write('unlockedAt: $unlockedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(titleKey, displayTitle, isUnlocked, unlockedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ScribeMilestoneTitleRow &&
+          other.titleKey == this.titleKey &&
+          other.displayTitle == this.displayTitle &&
+          other.isUnlocked == this.isUnlocked &&
+          other.unlockedAt == this.unlockedAt);
+}
+
+class ScribeMilestoneTitlesCompanion
+    extends UpdateCompanion<ScribeMilestoneTitleRow> {
+  final Value<String> titleKey;
+  final Value<String> displayTitle;
+  final Value<bool> isUnlocked;
+  final Value<DateTime?> unlockedAt;
+  final Value<int> rowid;
+  const ScribeMilestoneTitlesCompanion({
+    this.titleKey = const Value.absent(),
+    this.displayTitle = const Value.absent(),
+    this.isUnlocked = const Value.absent(),
+    this.unlockedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ScribeMilestoneTitlesCompanion.insert({
+    required String titleKey,
+    required String displayTitle,
+    this.isUnlocked = const Value.absent(),
+    this.unlockedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : titleKey = Value(titleKey),
+       displayTitle = Value(displayTitle);
+  static Insertable<ScribeMilestoneTitleRow> custom({
+    Expression<String>? titleKey,
+    Expression<String>? displayTitle,
+    Expression<bool>? isUnlocked,
+    Expression<DateTime>? unlockedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (titleKey != null) 'title_key': titleKey,
+      if (displayTitle != null) 'display_title': displayTitle,
+      if (isUnlocked != null) 'is_unlocked': isUnlocked,
+      if (unlockedAt != null) 'unlocked_at': unlockedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ScribeMilestoneTitlesCompanion copyWith({
+    Value<String>? titleKey,
+    Value<String>? displayTitle,
+    Value<bool>? isUnlocked,
+    Value<DateTime?>? unlockedAt,
+    Value<int>? rowid,
+  }) {
+    return ScribeMilestoneTitlesCompanion(
+      titleKey: titleKey ?? this.titleKey,
+      displayTitle: displayTitle ?? this.displayTitle,
+      isUnlocked: isUnlocked ?? this.isUnlocked,
+      unlockedAt: unlockedAt ?? this.unlockedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (titleKey.present) {
+      map['title_key'] = Variable<String>(titleKey.value);
+    }
+    if (displayTitle.present) {
+      map['display_title'] = Variable<String>(displayTitle.value);
+    }
+    if (isUnlocked.present) {
+      map['is_unlocked'] = Variable<bool>(isUnlocked.value);
+    }
+    if (unlockedAt.present) {
+      map['unlocked_at'] = Variable<DateTime>(unlockedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ScribeMilestoneTitlesCompanion(')
+          ..write('titleKey: $titleKey, ')
+          ..write('displayTitle: $displayTitle, ')
+          ..write('isUnlocked: $isUnlocked, ')
+          ..write('unlockedAt: $unlockedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4650,6 +5919,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $BossShrineUpgradesTable(this);
   late final $GachaBannerStatesTable gachaBannerStates =
       $GachaBannerStatesTable(this);
+  late final $GrandTrialsTable grandTrials = $GrandTrialsTable(this);
+  late final $ScribeProfilesTable scribeProfiles = $ScribeProfilesTable(this);
+  late final $ScribeMilestoneTitlesTable scribeMilestoneTitles =
+      $ScribeMilestoneTitlesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4664,6 +5937,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     baseStatUpgrades,
     bossShrineUpgrades,
     gachaBannerStates,
+    grandTrials,
+    scribeProfiles,
+    scribeMilestoneTitles,
   ];
 }
 
@@ -7160,6 +8436,719 @@ typedef $$GachaBannerStatesTableProcessedTableManager =
       GachaBannerRecord,
       PrefetchHooks Function()
     >;
+typedef $$GrandTrialsTableCreateCompanionBuilder =
+    GrandTrialsCompanion Function({
+      required String trialId,
+      required String displayName,
+      Value<int> highestTierCleared,
+      Value<double> bestDamageMantissa,
+      Value<int> bestDamageExponent,
+      Value<double?> fastestClearSeconds,
+      Value<DateTime?> firstClearedAt,
+      Value<int> rowid,
+    });
+typedef $$GrandTrialsTableUpdateCompanionBuilder =
+    GrandTrialsCompanion Function({
+      Value<String> trialId,
+      Value<String> displayName,
+      Value<int> highestTierCleared,
+      Value<double> bestDamageMantissa,
+      Value<int> bestDamageExponent,
+      Value<double?> fastestClearSeconds,
+      Value<DateTime?> firstClearedAt,
+      Value<int> rowid,
+    });
+
+class $$GrandTrialsTableFilterComposer
+    extends Composer<_$AppDatabase, $GrandTrialsTable> {
+  $$GrandTrialsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get trialId => $composableBuilder(
+    column: $table.trialId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get highestTierCleared => $composableBuilder(
+    column: $table.highestTierCleared,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get bestDamageMantissa => $composableBuilder(
+    column: $table.bestDamageMantissa,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bestDamageExponent => $composableBuilder(
+    column: $table.bestDamageExponent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get fastestClearSeconds => $composableBuilder(
+    column: $table.fastestClearSeconds,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get firstClearedAt => $composableBuilder(
+    column: $table.firstClearedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$GrandTrialsTableOrderingComposer
+    extends Composer<_$AppDatabase, $GrandTrialsTable> {
+  $$GrandTrialsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get trialId => $composableBuilder(
+    column: $table.trialId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get highestTierCleared => $composableBuilder(
+    column: $table.highestTierCleared,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get bestDamageMantissa => $composableBuilder(
+    column: $table.bestDamageMantissa,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bestDamageExponent => $composableBuilder(
+    column: $table.bestDamageExponent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get fastestClearSeconds => $composableBuilder(
+    column: $table.fastestClearSeconds,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get firstClearedAt => $composableBuilder(
+    column: $table.firstClearedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$GrandTrialsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $GrandTrialsTable> {
+  $$GrandTrialsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get trialId =>
+      $composableBuilder(column: $table.trialId, builder: (column) => column);
+
+  GeneratedColumn<String> get displayName => $composableBuilder(
+    column: $table.displayName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get highestTierCleared => $composableBuilder(
+    column: $table.highestTierCleared,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get bestDamageMantissa => $composableBuilder(
+    column: $table.bestDamageMantissa,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get bestDamageExponent => $composableBuilder(
+    column: $table.bestDamageExponent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get fastestClearSeconds => $composableBuilder(
+    column: $table.fastestClearSeconds,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get firstClearedAt => $composableBuilder(
+    column: $table.firstClearedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$GrandTrialsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $GrandTrialsTable,
+          GrandTrialRow,
+          $$GrandTrialsTableFilterComposer,
+          $$GrandTrialsTableOrderingComposer,
+          $$GrandTrialsTableAnnotationComposer,
+          $$GrandTrialsTableCreateCompanionBuilder,
+          $$GrandTrialsTableUpdateCompanionBuilder,
+          (
+            GrandTrialRow,
+            BaseReferences<_$AppDatabase, $GrandTrialsTable, GrandTrialRow>,
+          ),
+          GrandTrialRow,
+          PrefetchHooks Function()
+        > {
+  $$GrandTrialsTableTableManager(_$AppDatabase db, $GrandTrialsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$GrandTrialsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$GrandTrialsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$GrandTrialsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> trialId = const Value.absent(),
+                Value<String> displayName = const Value.absent(),
+                Value<int> highestTierCleared = const Value.absent(),
+                Value<double> bestDamageMantissa = const Value.absent(),
+                Value<int> bestDamageExponent = const Value.absent(),
+                Value<double?> fastestClearSeconds = const Value.absent(),
+                Value<DateTime?> firstClearedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GrandTrialsCompanion(
+                trialId: trialId,
+                displayName: displayName,
+                highestTierCleared: highestTierCleared,
+                bestDamageMantissa: bestDamageMantissa,
+                bestDamageExponent: bestDamageExponent,
+                fastestClearSeconds: fastestClearSeconds,
+                firstClearedAt: firstClearedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String trialId,
+                required String displayName,
+                Value<int> highestTierCleared = const Value.absent(),
+                Value<double> bestDamageMantissa = const Value.absent(),
+                Value<int> bestDamageExponent = const Value.absent(),
+                Value<double?> fastestClearSeconds = const Value.absent(),
+                Value<DateTime?> firstClearedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => GrandTrialsCompanion.insert(
+                trialId: trialId,
+                displayName: displayName,
+                highestTierCleared: highestTierCleared,
+                bestDamageMantissa: bestDamageMantissa,
+                bestDamageExponent: bestDamageExponent,
+                fastestClearSeconds: fastestClearSeconds,
+                firstClearedAt: firstClearedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$GrandTrialsTable, GrandTrialRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $GrandTrialsTable,
+                    GrandTrialRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$GrandTrialsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $GrandTrialsTable,
+      GrandTrialRow,
+      $$GrandTrialsTableFilterComposer,
+      $$GrandTrialsTableOrderingComposer,
+      $$GrandTrialsTableAnnotationComposer,
+      $$GrandTrialsTableCreateCompanionBuilder,
+      $$GrandTrialsTableUpdateCompanionBuilder,
+      (
+        GrandTrialRow,
+        BaseReferences<_$AppDatabase, $GrandTrialsTable, GrandTrialRow>,
+      ),
+      GrandTrialRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ScribeProfilesTableCreateCompanionBuilder =
+    ScribeProfilesCompanion Function({
+      Value<int> id,
+      Value<String> username,
+      Value<String> activeTitle,
+      Value<String> hankoRadical,
+      Value<int> peakDpsExponent,
+      Value<double> peakDpsMantissa,
+    });
+typedef $$ScribeProfilesTableUpdateCompanionBuilder =
+    ScribeProfilesCompanion Function({
+      Value<int> id,
+      Value<String> username,
+      Value<String> activeTitle,
+      Value<String> hankoRadical,
+      Value<int> peakDpsExponent,
+      Value<double> peakDpsMantissa,
+    });
+
+class $$ScribeProfilesTableFilterComposer
+    extends Composer<_$AppDatabase, $ScribeProfilesTable> {
+  $$ScribeProfilesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get username => $composableBuilder(
+    column: $table.username,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get activeTitle => $composableBuilder(
+    column: $table.activeTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get hankoRadical => $composableBuilder(
+    column: $table.hankoRadical,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get peakDpsExponent => $composableBuilder(
+    column: $table.peakDpsExponent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get peakDpsMantissa => $composableBuilder(
+    column: $table.peakDpsMantissa,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ScribeProfilesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ScribeProfilesTable> {
+  $$ScribeProfilesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get username => $composableBuilder(
+    column: $table.username,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get activeTitle => $composableBuilder(
+    column: $table.activeTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get hankoRadical => $composableBuilder(
+    column: $table.hankoRadical,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get peakDpsExponent => $composableBuilder(
+    column: $table.peakDpsExponent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get peakDpsMantissa => $composableBuilder(
+    column: $table.peakDpsMantissa,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ScribeProfilesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ScribeProfilesTable> {
+  $$ScribeProfilesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get username =>
+      $composableBuilder(column: $table.username, builder: (column) => column);
+
+  GeneratedColumn<String> get activeTitle => $composableBuilder(
+    column: $table.activeTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get hankoRadical => $composableBuilder(
+    column: $table.hankoRadical,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get peakDpsExponent => $composableBuilder(
+    column: $table.peakDpsExponent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get peakDpsMantissa => $composableBuilder(
+    column: $table.peakDpsMantissa,
+    builder: (column) => column,
+  );
+}
+
+class $$ScribeProfilesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ScribeProfilesTable,
+          ScribeProfileRow,
+          $$ScribeProfilesTableFilterComposer,
+          $$ScribeProfilesTableOrderingComposer,
+          $$ScribeProfilesTableAnnotationComposer,
+          $$ScribeProfilesTableCreateCompanionBuilder,
+          $$ScribeProfilesTableUpdateCompanionBuilder,
+          (
+            ScribeProfileRow,
+            BaseReferences<
+              _$AppDatabase,
+              $ScribeProfilesTable,
+              ScribeProfileRow
+            >,
+          ),
+          ScribeProfileRow,
+          PrefetchHooks Function()
+        > {
+  $$ScribeProfilesTableTableManager(
+    _$AppDatabase db,
+    $ScribeProfilesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ScribeProfilesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ScribeProfilesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ScribeProfilesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> username = const Value.absent(),
+                Value<String> activeTitle = const Value.absent(),
+                Value<String> hankoRadical = const Value.absent(),
+                Value<int> peakDpsExponent = const Value.absent(),
+                Value<double> peakDpsMantissa = const Value.absent(),
+              }) => ScribeProfilesCompanion(
+                id: id,
+                username: username,
+                activeTitle: activeTitle,
+                hankoRadical: hankoRadical,
+                peakDpsExponent: peakDpsExponent,
+                peakDpsMantissa: peakDpsMantissa,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> username = const Value.absent(),
+                Value<String> activeTitle = const Value.absent(),
+                Value<String> hankoRadical = const Value.absent(),
+                Value<int> peakDpsExponent = const Value.absent(),
+                Value<double> peakDpsMantissa = const Value.absent(),
+              }) => ScribeProfilesCompanion.insert(
+                id: id,
+                username: username,
+                activeTitle: activeTitle,
+                hankoRadical: hankoRadical,
+                peakDpsExponent: peakDpsExponent,
+                peakDpsMantissa: peakDpsMantissa,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ScribeProfilesTable, ScribeProfileRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ScribeProfilesTable,
+                    ScribeProfileRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ScribeProfilesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ScribeProfilesTable,
+      ScribeProfileRow,
+      $$ScribeProfilesTableFilterComposer,
+      $$ScribeProfilesTableOrderingComposer,
+      $$ScribeProfilesTableAnnotationComposer,
+      $$ScribeProfilesTableCreateCompanionBuilder,
+      $$ScribeProfilesTableUpdateCompanionBuilder,
+      (
+        ScribeProfileRow,
+        BaseReferences<_$AppDatabase, $ScribeProfilesTable, ScribeProfileRow>,
+      ),
+      ScribeProfileRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ScribeMilestoneTitlesTableCreateCompanionBuilder =
+    ScribeMilestoneTitlesCompanion Function({
+      required String titleKey,
+      required String displayTitle,
+      Value<bool> isUnlocked,
+      Value<DateTime?> unlockedAt,
+      Value<int> rowid,
+    });
+typedef $$ScribeMilestoneTitlesTableUpdateCompanionBuilder =
+    ScribeMilestoneTitlesCompanion Function({
+      Value<String> titleKey,
+      Value<String> displayTitle,
+      Value<bool> isUnlocked,
+      Value<DateTime?> unlockedAt,
+      Value<int> rowid,
+    });
+
+class $$ScribeMilestoneTitlesTableFilterComposer
+    extends Composer<_$AppDatabase, $ScribeMilestoneTitlesTable> {
+  $$ScribeMilestoneTitlesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get titleKey => $composableBuilder(
+    column: $table.titleKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get displayTitle => $composableBuilder(
+    column: $table.displayTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isUnlocked => $composableBuilder(
+    column: $table.isUnlocked,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get unlockedAt => $composableBuilder(
+    column: $table.unlockedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ScribeMilestoneTitlesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ScribeMilestoneTitlesTable> {
+  $$ScribeMilestoneTitlesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get titleKey => $composableBuilder(
+    column: $table.titleKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get displayTitle => $composableBuilder(
+    column: $table.displayTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isUnlocked => $composableBuilder(
+    column: $table.isUnlocked,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get unlockedAt => $composableBuilder(
+    column: $table.unlockedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ScribeMilestoneTitlesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ScribeMilestoneTitlesTable> {
+  $$ScribeMilestoneTitlesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get titleKey =>
+      $composableBuilder(column: $table.titleKey, builder: (column) => column);
+
+  GeneratedColumn<String> get displayTitle => $composableBuilder(
+    column: $table.displayTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isUnlocked => $composableBuilder(
+    column: $table.isUnlocked,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get unlockedAt => $composableBuilder(
+    column: $table.unlockedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$ScribeMilestoneTitlesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ScribeMilestoneTitlesTable,
+          ScribeMilestoneTitleRow,
+          $$ScribeMilestoneTitlesTableFilterComposer,
+          $$ScribeMilestoneTitlesTableOrderingComposer,
+          $$ScribeMilestoneTitlesTableAnnotationComposer,
+          $$ScribeMilestoneTitlesTableCreateCompanionBuilder,
+          $$ScribeMilestoneTitlesTableUpdateCompanionBuilder,
+          (
+            ScribeMilestoneTitleRow,
+            BaseReferences<
+              _$AppDatabase,
+              $ScribeMilestoneTitlesTable,
+              ScribeMilestoneTitleRow
+            >,
+          ),
+          ScribeMilestoneTitleRow,
+          PrefetchHooks Function()
+        > {
+  $$ScribeMilestoneTitlesTableTableManager(
+    _$AppDatabase db,
+    $ScribeMilestoneTitlesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ScribeMilestoneTitlesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ScribeMilestoneTitlesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ScribeMilestoneTitlesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> titleKey = const Value.absent(),
+                Value<String> displayTitle = const Value.absent(),
+                Value<bool> isUnlocked = const Value.absent(),
+                Value<DateTime?> unlockedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ScribeMilestoneTitlesCompanion(
+                titleKey: titleKey,
+                displayTitle: displayTitle,
+                isUnlocked: isUnlocked,
+                unlockedAt: unlockedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String titleKey,
+                required String displayTitle,
+                Value<bool> isUnlocked = const Value.absent(),
+                Value<DateTime?> unlockedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ScribeMilestoneTitlesCompanion.insert(
+                titleKey: titleKey,
+                displayTitle: displayTitle,
+                isUnlocked: isUnlocked,
+                unlockedAt: unlockedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $ScribeMilestoneTitlesTable,
+                    ScribeMilestoneTitleRow
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ScribeMilestoneTitlesTable,
+                    ScribeMilestoneTitleRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ScribeMilestoneTitlesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ScribeMilestoneTitlesTable,
+      ScribeMilestoneTitleRow,
+      $$ScribeMilestoneTitlesTableFilterComposer,
+      $$ScribeMilestoneTitlesTableOrderingComposer,
+      $$ScribeMilestoneTitlesTableAnnotationComposer,
+      $$ScribeMilestoneTitlesTableCreateCompanionBuilder,
+      $$ScribeMilestoneTitlesTableUpdateCompanionBuilder,
+      (
+        ScribeMilestoneTitleRow,
+        BaseReferences<
+          _$AppDatabase,
+          $ScribeMilestoneTitlesTable,
+          ScribeMilestoneTitleRow
+        >,
+      ),
+      ScribeMilestoneTitleRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7182,4 +9171,10 @@ class $AppDatabaseManager {
       $$BossShrineUpgradesTableTableManager(_db, _db.bossShrineUpgrades);
   $$GachaBannerStatesTableTableManager get gachaBannerStates =>
       $$GachaBannerStatesTableTableManager(_db, _db.gachaBannerStates);
+  $$GrandTrialsTableTableManager get grandTrials =>
+      $$GrandTrialsTableTableManager(_db, _db.grandTrials);
+  $$ScribeProfilesTableTableManager get scribeProfiles =>
+      $$ScribeProfilesTableTableManager(_db, _db.scribeProfiles);
+  $$ScribeMilestoneTitlesTableTableManager get scribeMilestoneTitles =>
+      $$ScribeMilestoneTitlesTableTableManager(_db, _db.scribeMilestoneTitles);
 }

@@ -152,3 +152,47 @@ class GachaBannerStates extends Table {
   @override
   Set<Column> get primaryKey => {bannerId};
 }
+
+/// Permanent, zero-gate, 100% offline Grand Trials (60s infinite-HP DPS checks).
+@DataClassName('GrandTrialRow')
+class GrandTrials extends Table {
+  TextColumn get trialId => text()();
+  TextColumn get displayName => text()();
+  IntColumn get highestTierCleared =>
+      integer().withDefault(const Constant(0))();
+  RealColumn get bestDamageMantissa =>
+      real().withDefault(const Constant(0.0))();
+  IntColumn get bestDamageExponent =>
+      integer().withDefault(const Constant(0))();
+  RealColumn get fastestClearSeconds => real().nullable()();
+  DateTimeColumn get firstClearedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {trialId};
+}
+
+/// Single-row offline Scribe identity, active title, Hanko radical, and peak DPS.
+@DataClassName('ScribeProfileRow')
+class ScribeProfiles extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get username => text()
+      .withLength(min: 1, max: 24)
+      .withDefault(const Constant('Scribe'))();
+  TextColumn get activeTitle =>
+      text().withDefault(const Constant('The Spotless'))();
+  TextColumn get hankoRadical => text().withDefault(const Constant('一'))();
+  IntColumn get peakDpsExponent => integer().withDefault(const Constant(0))();
+  RealColumn get peakDpsMantissa => real().withDefault(const Constant(0.0))();
+}
+
+/// Unlockable offline milestone titles for the Scribe Profile.
+@DataClassName('ScribeMilestoneTitleRow')
+class ScribeMilestoneTitles extends Table {
+  TextColumn get titleKey => text()();
+  TextColumn get displayTitle => text()();
+  BoolColumn get isUnlocked => boolean().withDefault(const Constant(false))();
+  DateTimeColumn get unlockedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {titleKey};
+}

@@ -238,7 +238,11 @@ class _SocketPickerSheet extends ConsumerWidget {
     final combat = ref.watch(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
     final requiredMastered = socketIndex + 1;
-    final unlocked = isSocketUnlocked(socketIndex, combat.masteredCount);
+    final unlocked = isSocketUnlocked(
+      socketIndex,
+      combat.masteredCount,
+      bonusSockets: combat.bonusSocketCount,
+    );
     final currentEquipped = combat.sockets[socketIndex];
 
     return _SheetScaffold(
@@ -514,8 +518,6 @@ class _SettingsSheet extends ConsumerStatefulWidget {
 }
 
 class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
-  String? _statusMessage;
-  bool _statusIsError = false;
   bool _checkingUpdates = false;
   UpdateCheckResult? _updateResult;
   OtaUpdateResult? _otaResult;
@@ -524,143 +526,9 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
   int _lastProgressPercent = -1;
   ApkUpdateResult? _apkInstallResult;
 
-  Future<void> _exportSave() async {
-    final db = ref.read(appDatabaseProvider);
-    final controller = ref.read(gameControllerProvider.notifier);
-    await controller.flushToDatabase();
-    final json = await SavePortabilityService.exportSave(db);
-    await Clipboard.setData(ClipboardData(text: json));
-    if (!mounted) return;
-    setState(() {
-      _statusIsError = false;
-      _statusMessage = 'Save JSON copied to clipboard (SHA-256 verified).';
-    });
-  }
-
-  Future<void> _promptImportSave() async {
-    final colors = Theme.of(context).extension<AspilosColors>()!;
-    final textController = TextEditingController();
-
-    final pasted = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: colors.canvasBg,
-          title: Text(
-            'IMPORT SAVE JSON',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: colors.inkPrimary,
-            ),
-          ),
-          content: SizedBox(
-            width: 360,
-            child: TextField(
-              controller: textController,
-              maxLines: 6,
-              style: TextStyle(fontSize: 12, color: colors.inkBody),
-              decoration: InputDecoration(
-                hintText: 'Paste exported ÁSPILOS JSON save...',
-                hintStyle: TextStyle(color: colors.inkMuted),
-                border: OutlineInputBorder(
-                  borderSide: BorderSide(color: colors.borderControl),
-                ),
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                foregroundColor: colors.inkBody,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('CANCEL'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                backgroundColor: colors.inkPrimary,
-                foregroundColor: colors.onInkPrimary,
-              ),
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(textController.text.trim()),
-              child: const Text('CONTINUE'),
-            ),
-          ],
-        );
-      },
-    );
-    textController.dispose();
-
-    if (pasted == null || pasted.isEmpty || !mounted) return;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: colors.canvasBg,
-          title: Text(
-            '[!] OVERWRITE LOCAL SAVE?',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: colors.statusDanger,
-            ),
-          ),
-          content: Text(
-            'Importing this save will permanently replace your current local '
-            'progression if checksum and schema validation pass.',
-            style: TextStyle(fontSize: 13, color: colors.inkBody),
-          ),
-          actions: [
-            TextButton(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                foregroundColor: colors.inkBody,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('CANCEL'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                backgroundColor: colors.statusDanger,
-                foregroundColor: const Color(0xFFFFFFFF),
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('OVERWRITE SAVE'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed != true || !mounted) return;
-
-    try {
-      final db = ref.read(appDatabaseProvider);
-      await SavePortabilityService.importSave(db, pasted);
-      await ref.read(gameControllerProvider.notifier).reloadFromDatabase();
-      if (!mounted) return;
-      setState(() {
-        _statusIsError = false;
-        _statusMessage = 'Save imported and verified cleanly.';
-      });
-    } on SaveImportException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _statusIsError = true;
-        _statusMessage = 'Import rejected (${e.code}): ${e.message}';
-      });
-    }
-  }
-
   Future<void> _checkUpdates() async {
     setState(() {
       _checkingUpdates = true;
-      _statusMessage = null;
       _apkInstallResult = null;
       _downloadProgress = null;
     });
@@ -790,52 +658,18 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
             ),
             Divider(height: 24, color: colors.dividerSubtle),
             Text(
-              'SAVE PORTABILITY (JSON v1 + SHA-256)',
+              'SAVE PORTABILITY (MOVED TO SCRIBE PROFILE)',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: colors.inkMuted,
               ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    backgroundColor: colors.inkPrimary,
-                    foregroundColor: colors.onInkPrimary,
-                    shape: const RoundedRectangleBorder(),
-                  ),
-                  onPressed: _exportSave,
-                  child: const Text('EXPORT SAVE JSON'),
-                ),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                    foregroundColor: colors.inkPrimary,
-                    side: BorderSide(color: colors.inkPrimary, width: 1.5),
-                    shape: const RoundedRectangleBorder(),
-                  ),
-                  onPressed: _promptImportSave,
-                  child: const Text('IMPORT SAVE JSON'),
-                ),
-              ],
+            const SizedBox(height: 4),
+            Text(
+              'Open the top PROFILE tab to export/import JSON v${SavePortabilityService.currentSchemaVersion} saves with clipboard sanitization and validation.',
+              style: TextStyle(fontSize: 11.5, color: colors.inkBody),
             ),
-            if (_statusMessage != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _statusMessage!,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: _statusIsError
-                      ? colors.statusDanger
-                      : colors.statusSuccess,
-                ),
-              ),
-            ],
             Divider(height: 24, color: colors.dividerSubtle),
             Text(
               'UPDATES (SHOREBIRD OTA + GITHUB RELEASES)',

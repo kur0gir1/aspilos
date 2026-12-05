@@ -4,7 +4,9 @@ import 'currencies.dart';
 import 'floating_damage_number.dart';
 import 'formulas.dart';
 import 'gacha.dart';
+import 'grand_trial.dart';
 import 'path_id.dart';
+import 'scribe_profile.dart';
 
 const int kMaxCombatLogEntries = 40;
 const int kMaxFloatingDamages = 16;
@@ -203,6 +205,12 @@ class CombatState {
     this.floatingDamages = const <FloatingDamageNumber>[],
     this.enemyDeathProgress = 0.0,
     this.hitShakeIntensity = 0.0,
+    this.overResonanceRemaining = 0.0,
+    this.inkTension = 0.0,
+    this.grandTrials = const <GrandTrialId, GrandTrialRecordState>{},
+    this.activeGrandTrial,
+    this.lastGrandTrialResult,
+    this.scribeProfile = const ScribeProfileState(),
     this.nextArtifactSeq = 1,
     this.nextDamageSeq = 1,
   });
@@ -261,6 +269,13 @@ class CombatState {
       tickCount: 0,
       lastCritTick: -1,
       combatLog: const <CombatLogEntry>[],
+      grandTrials: Map<GrandTrialId, GrandTrialRecordState>.unmodifiable(
+        <GrandTrialId, GrandTrialRecordState>{
+          for (final t in GrandTrialId.values)
+            t: GrandTrialRecordState(trialId: t),
+        },
+      ),
+      scribeProfile: ScribeProfileState.initial(),
     );
   }
 
@@ -319,9 +334,27 @@ class CombatState {
   final List<FloatingDamageNumber> floatingDamages;
   final double enemyDeathProgress;
   final double hitShakeIntensity;
+  final double overResonanceRemaining;
+  final double inkTension;
+  final Map<GrandTrialId, GrandTrialRecordState> grandTrials;
+  final ActiveGrandTrialState? activeGrandTrial;
+  final GrandTrialRunResult? lastGrandTrialResult;
+  final ScribeProfileState scribeProfile;
   final int nextArtifactSeq;
   final int nextDamageSeq;
   PlayerStatSummary? _cachedStatSummary;
+
+  bool get isInGrandTrial => activeGrandTrial != null;
+
+  bool get isOverResonant => overResonanceRemaining > 0.0;
+
+  Map<PathId, int> get constellationLevels => <PathId, int>{
+    for (final entry in paths.entries)
+      entry.key: entry.value.constellationLevel,
+  };
+
+  /// Bonus Discipline Sockets unlocked via C6 Constellations.
+  int get bonusSocketCount => constellationBonusSockets(constellationLevels);
 
   int get masteredCount => paths.values.where((p) => p.isMastered).length;
 
@@ -388,6 +421,8 @@ class CombatState {
         equippedUltimates: equippedUltimates,
         gold: gold,
         activeConstellationLevel: activePathProgress.constellationLevel,
+        constellations: constellationLevels,
+        hankoDoctrine: scribeProfile.doctrine,
       );
 
   /// True when startup 1,000-pull milestone [index] (0..4 → Floors 10..50) has been claimed.
@@ -426,7 +461,8 @@ class CombatState {
         (paths[PathId.blacksmith]?.isMastered ?? false)) {
       shred += 0.05;
     }
-    return shred.clamp(0.0, 0.60);
+    shred += scribeProfile.doctrine.armorShredBonus;
+    return shred.clamp(0.0, 0.85);
   }
 
   /// Mastered & visible signature brush strokes ordered back-to-front by `drawOrder`.
@@ -501,6 +537,14 @@ class CombatState {
     List<FloatingDamageNumber>? floatingDamages,
     double? enemyDeathProgress,
     double? hitShakeIntensity,
+    double? overResonanceRemaining,
+    double? inkTension,
+    Map<GrandTrialId, GrandTrialRecordState>? grandTrials,
+    ActiveGrandTrialState? activeGrandTrial,
+    bool clearActiveGrandTrial = false,
+    GrandTrialRunResult? lastGrandTrialResult,
+    bool clearLastGrandTrialResult = false,
+    ScribeProfileState? scribeProfile,
     int? nextArtifactSeq,
     int? nextDamageSeq,
   }) {
@@ -512,7 +556,9 @@ class CombatState {
         shrineLevels == null &&
         equippedArtifactsByPath == null &&
         characterLevel == null &&
-        gold == null;
+        gold == null &&
+        (scribeProfile == null ||
+            scribeProfile.hankoRadical == this.scribeProfile.hankoRadical);
     return CombatState(
       currentFloor: currentFloor ?? this.currentFloor,
       highestFloor: highestFloor ?? this.highestFloor,
@@ -572,6 +618,17 @@ class CombatState {
       floatingDamages: floatingDamages ?? this.floatingDamages,
       enemyDeathProgress: enemyDeathProgress ?? this.enemyDeathProgress,
       hitShakeIntensity: hitShakeIntensity ?? this.hitShakeIntensity,
+      overResonanceRemaining:
+          overResonanceRemaining ?? this.overResonanceRemaining,
+      inkTension: inkTension ?? this.inkTension,
+      grandTrials: grandTrials ?? this.grandTrials,
+      activeGrandTrial: clearActiveGrandTrial
+          ? null
+          : (activeGrandTrial ?? this.activeGrandTrial),
+      lastGrandTrialResult: clearLastGrandTrialResult
+          ? null
+          : (lastGrandTrialResult ?? this.lastGrandTrialResult),
+      scribeProfile: scribeProfile ?? this.scribeProfile,
       nextArtifactSeq: nextArtifactSeq ?? this.nextArtifactSeq,
       nextDamageSeq: nextDamageSeq ?? this.nextDamageSeq,
     ).._cachedStatSummary = statsUnchanged ? _cachedStatSummary : null;
