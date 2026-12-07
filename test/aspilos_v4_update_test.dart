@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:aspilos/data/app_database.dart';
 import 'package:aspilos/data/save_portability_service.dart';
 import 'package:aspilos/domain/artifact.dart';
@@ -170,6 +172,38 @@ void main() {
         }
       }
       expect(state.oracleInk, lessThanOrEqualTo(5000 - 3000 + 300));
+    });
+
+    test('Artifact bag capacity is per-class so other Paths do not block gear drops', () {
+      final warriorBag = List<ArtifactItem>.generate(
+        kMaxArtifactBagCapacity,
+        (i) => ArtifactGenerator.rollFromFloor(
+          floor: 20,
+          setPath: PathId.warrior,
+          random: math.Random(i + 1),
+          id: 'w_art_$i',
+        ),
+      );
+
+      var state = CombatState.initial(nowEpochMs: 1000000).copyWith(
+        activePath: PathId.nezha,
+        artifactBag: warriorBag,
+        autoSalvageRarity: -1,
+        enemyCurrentHp: BigNum.one,
+        attackAccumulator: 0.99,
+      );
+      state = CombatEngine.tick(
+        state,
+        dtSeconds: 0.05,
+        nowEpochMs: 1000050,
+        dropRoll: () => 0.0,
+      ).state;
+
+      expect(state.activeClassBag, isNotEmpty);
+      expect(
+        state.activeClassBag.every((a) => a.setPath == PathId.nezha),
+        isTrue,
+      );
     });
   });
 

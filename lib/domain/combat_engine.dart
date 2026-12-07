@@ -756,7 +756,10 @@ class CombatEngine {
           final autoSalvage =
               state.autoSalvageRarity >= 0 &&
               rolled.rarity.tierIndex < state.autoSalvageRarity;
-          if (autoSalvage || updatedBag.length >= kMaxArtifactBagCapacity) {
+          final classBagCount = updatedBag
+              .where((a) => a.setPath == activePath)
+              .length;
+          if (autoSalvage || classBagCount >= kMaxArtifactBagCapacity) {
             final reward = ArtifactEnhancer.salvageReward(
               rolled,
               yieldMultiplier: summary.salvageYieldMultiplier,
@@ -1052,7 +1055,13 @@ class CombatEngine {
   /// Unequips an artifact from [slot] on the active Path into the bag when space remains.
   static CombatState unequipArtifact(CombatState state, ArtifactSlot slot) {
     final item = state.equippedArtifacts[slot];
-    if (item == null || state.artifactBag.length >= kMaxArtifactBagCapacity) {
+    if (item == null) {
+      return state;
+    }
+    final classBagCount = state.artifactBag
+        .where((a) => a.setPath == item.setPath)
+        .length;
+    if (classBagCount >= kMaxArtifactBagCapacity) {
       return state;
     }
 
@@ -2052,7 +2061,10 @@ class CombatEngine {
     for (final entry in batch.entries) {
       final item = entry.artifact;
       if (item == null) continue;
-      if (nextBag.length >= kMaxArtifactBagCapacity) {
+      final classBagCount = nextBag
+          .where((a) => a.setPath == item.setPath)
+          .length;
+      if (classBagCount >= kMaxArtifactBagCapacity) {
         final reward = ArtifactEnhancer.salvageReward(
           item,
           yieldMultiplier: state.statSummary.salvageYieldMultiplier,

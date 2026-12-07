@@ -921,8 +921,8 @@ class SavePortabilityService {
 
   static List<ArtifactItemsCompanion> _validateArtifacts(List<dynamic> list) {
     if (list.length >
-        kMaxArtifactBagCapacity +
-            PathId.values.length * ArtifactSlot.values.length) {
+        (kMaxArtifactBagCapacity + ArtifactSlot.values.length) *
+            PathId.values.length) {
       throw const SaveImportException(
         'invalid_artifact_count',
         'Artifact count exceeds maximum allowed capacity.',
