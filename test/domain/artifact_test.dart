@@ -488,10 +488,14 @@ void main() {
     });
 
     test('ShrineType scales Boss Seal costs and respects max caps', () {
-      expect(ShrineType.bossTimer.maxLevel, 15);
-      expect(ShrineType.bossTimer.bonusAtLevel(15), closeTo(30.0, 1e-9));
-      expect(ShrineType.offlineCap.maxLevel, 12);
+      expect(ShrineType.bossTimer.maxLevel, 40);
+      expect(ShrineType.bossTimer.bonusAtLevel(40), closeTo(80.0, 1e-9));
+      expect(ShrineType.offlineCap.maxLevel, 36);
       expect(ShrineType.offlineCap.bonusAtLevel(12), closeTo(43200.0, 1e-9));
+      expect(ShrineType.strikeAmplifier.maxLevel, 100);
+      expect(ShrineType.bossSlayer.maxLevel, 100);
+      expect(ShrineType.critPower.maxLevel, 100);
+      expect(ShrineType.materialHarvest.maxLevel, 100);
       expect(ShrineType.bossTimer.sealCostForLevel(0), greaterThan(0));
       expect(
         ShrineType.bossTimer.sealCostForLevel(ShrineType.bossTimer.maxLevel),

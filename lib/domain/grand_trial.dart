@@ -209,12 +209,41 @@ const List<GrandTrialBracket> kGrandTrialBrackets = <GrandTrialBracket>[
   ),
 ];
 
-/// Returns the highest bracket tier reached (`0..10`) for [totalDamage].
+/// Returns the bracket definition for any uncapped [tier] (`>= 1`).
+///
+/// Tiers 1..10 use named presets; Tier 11+ continues endlessly by scaling
+/// the damage exponent by +10 per tier (`1e55, 1e65, 1e75, ...`).
+GrandTrialBracket grandTrialBracketForTier(int tier) {
+  final safeTier = math.max(1, tier);
+  if (safeTier <= kGrandTrialBrackets.length) {
+    return kGrandTrialBrackets[safeTier - 1];
+  }
+  final extra = safeTier - kGrandTrialBrackets.length;
+  return GrandTrialBracket(
+    tier: safeTier,
+    label: 'Tier $safeTier · Endless Apex',
+    damageExponent: 45 + extra * 10,
+    oracleInkReward: 8000 + extra * 2000,
+    bossSealsReward: 250 + extra * 75,
+  );
+}
+
+/// Returns the highest uncapped bracket tier reached (`>= 0`) for [totalDamage].
 int grandTrialTierForDamage(BigNum totalDamage) {
+  if (totalDamage.isZero) return 0;
   var highest = 0;
   for (final bracket in kGrandTrialBrackets) {
     if (totalDamage >= bracket.damageThreshold) {
       highest = bracket.tier;
+    } else {
+      return highest;
+    }
+  }
+  // Beyond Tier 10 (1e45): every +10 orders of magnitude grants another endless tier.
+  if (totalDamage.exponent >= 45) {
+    final extraTiers = (totalDamage.exponent - 45) ~/ 10;
+    if (extraTiers > 0) {
+      highest = kGrandTrialBrackets.length + extraTiers;
     }
   }
   return highest;
@@ -408,12 +437,11 @@ GrandTrialRunResult computeGrandTrialRewards({
   }
 
   if (tierReached > previousHighestTier) {
-    for (final bracket in kGrandTrialBrackets) {
-      if (bracket.tier > previousHighestTier && bracket.tier <= tierReached) {
-        gainedOracleInk += bracket.oracleInkReward;
-        gainedBossSeals += bracket.bossSealsReward;
-        newlyCleared += 1;
-      }
+    for (var t = previousHighestTier + 1; t <= tierReached; t++) {
+      final bracket = grandTrialBracketForTier(t);
+      gainedOracleInk += bracket.oracleInkReward;
+      gainedBossSeals += bracket.bossSealsReward;
+      newlyCleared += 1;
     }
   }
 

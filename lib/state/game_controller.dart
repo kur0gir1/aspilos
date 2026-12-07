@@ -632,6 +632,13 @@ class GameController extends Notifier<GameUiState> {
     return outcome.result;
   }
 
+  GachaPullBatchResult? pullStandardBanner(int count) {
+    final outcome = CombatEngine.pullStandardBanner(state.combat, count);
+    if (outcome.result == null) return null;
+    _commitPlayerAction(outcome.state);
+    return outcome.result;
+  }
+
   GachaPullBatchResult? pullArtifactBanner(int count) {
     final outcome = CombatEngine.pullArtifactBanner(state.combat, count);
     if (outcome.result == null) return null;

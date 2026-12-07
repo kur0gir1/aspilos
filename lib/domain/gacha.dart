@@ -4,9 +4,11 @@ import 'artifact.dart';
 import 'bignum.dart';
 import 'path_id.dart';
 
-/// Pull costs and pity constants for ÁSPILOS dual-banner gacha.
+/// Pull costs and pity constants for ÁSPILOS multi-banner gacha.
 const int kMythPullCost = 100;
 const int kMythTenPullCost = 1000;
+const int kStandardPullCost = 50;
+const int kStandardTenPullCost = 500;
 const int kArtifactPullCost = 25;
 const int kArtifactTenPullCost = 250;
 
@@ -102,6 +104,7 @@ String constellationTierSummary(int tier, {bool isMythic = false}) {
 
 enum GachaBannerId {
   mythClass(id: 'myth_class', displayName: 'Mythic Altar'),
+  standardClass(id: 'standard_class', displayName: 'Standard Scroll'),
   artifactSummon(id: 'artifact_summon', displayName: 'Relic Forge');
 
   const GachaBannerId({required this.id, required this.displayName});
@@ -169,6 +172,9 @@ const Map<GachaBannerId, GachaBannerState> kDefaultGachaBanners =
     <GachaBannerId, GachaBannerState>{
       GachaBannerId.mythClass: GachaBannerState(
         bannerId: GachaBannerId.mythClass,
+      ),
+      GachaBannerId.standardClass: GachaBannerState(
+        bannerId: GachaBannerId.standardClass,
       ),
       GachaBannerId.artifactSummon: GachaBannerState(
         bannerId: GachaBannerId.artifactSummon,
@@ -408,6 +414,127 @@ class GachaEngine {
         pityCount: pity,
         totalPulls: totalPulls,
         guaranteedFeatured: guaranteed,
+      ),
+      highestTier: highestTier,
+      nextArtifactSeq: nextArtifactSeq,
+    );
+  }
+
+  /// Executes [count] pulls (`1` or `10`) on the **Standard Scroll** banner.
+  ///
+  /// Pulls exclusively from the 12 Standard Paths (never Mythic) at half Oracle Ink cost.
+  static GachaPullBatchResult rollStandardBanner({
+    required int count,
+    required GachaBannerState bannerState,
+    required Map<PathId, int> constellations,
+    required int highestFloor,
+    required math.Random random,
+    required int nextArtifactSeq,
+  }) {
+    final safeCount = count == 10 ? 10 : 1;
+    var pity = bannerState.pityCount;
+    var total = bannerState.totalPulls;
+    final simConstellations = Map<PathId, int>.of(constellations);
+    final entries = <GachaPullEntry>[];
+    var highestTier = GachaOutcomeTier.common;
+    final floorScale = math.max(1, highestFloor);
+
+    final standardPool = PathId.standardPaths;
+
+    for (var i = 0; i < safeCount; i++) {
+      pity += 1;
+      total += 1;
+
+      final rate = highTierProbability(pity);
+      final hitClass = pity >= kGachaHardPity || random.nextDouble() < rate;
+
+      if (hitClass) {
+        pity = 0;
+        final pulled = standardPool[random.nextInt(standardPool.length)];
+        final curC = simConstellations[pulled] ?? 0;
+        var nextC = curC;
+        var refundInk = 0;
+        var refundStones = 0;
+
+        if (curC < kMaxConstellationLevel) {
+          nextC = curC + 1;
+          simConstellations[pulled] = nextC;
+        } else {
+          refundInk = 50;
+          refundStones = 4;
+        }
+
+        const tier = GachaOutcomeTier.standardClass;
+        if (tier.index > highestTier.index) {
+          highestTier = tier;
+        }
+
+        final subtitle = refundInk > 0
+            ? 'MAX I6 · +$refundStones Reforge, +$refundInk Ink'
+            : 'STANDARD IMPRINT · I$nextC';
+
+        entries.add(
+          GachaPullEntry(
+            bannerId: GachaBannerId.standardClass,
+            tier: tier,
+            label: pulled.displayName,
+            subtitle: subtitle,
+            pathId: pulled,
+            newConstellationLevel: nextC,
+            overflowRefundInk: refundInk,
+            overflowRefundReforgeStones: refundStones,
+          ),
+        );
+      } else {
+        final roll = random.nextDouble();
+        if (roll < 0.14) {
+          const tier = GachaOutcomeTier.rare;
+          if (tier.index > highestTier.index) highestTier = tier;
+          final stones = 1 + (floorScale ~/ 50);
+          entries.add(
+            GachaPullEntry(
+              bannerId: GachaBannerId.standardClass,
+              tier: tier,
+              label: '+$stones Reforge Stone${stones == 1 ? '' : 's'}',
+              subtitle: 'RARE CATALYST',
+              bonusReforgeStones: stones,
+            ),
+          );
+        } else if (roll < 0.45) {
+          final dust = BigNum.fromInt(20 + floorScale * 4);
+          entries.add(
+            GachaPullEntry(
+              bannerId: GachaBannerId.standardClass,
+              tier: GachaOutcomeTier.common,
+              label: '+${dust.formatCompact()} Ink Dust',
+              subtitle: 'ENHANCEMENT DUST',
+              bonusInkDust: dust,
+            ),
+          );
+        } else {
+          final gold = BigNum.powBase(
+            1.05,
+            math.max(0, floorScale - 50),
+          ).scale(60.0 * floorScale).floor();
+          entries.add(
+            GachaPullEntry(
+              bannerId: GachaBannerId.standardClass,
+              tier: GachaOutcomeTier.common,
+              label: '+${gold.formatCompact()} Gold',
+              subtitle: 'TREASURY STIPEND',
+              bonusGold: gold,
+            ),
+          );
+        }
+      }
+    }
+
+    return GachaPullBatchResult(
+      bannerId: GachaBannerId.standardClass,
+      entries: List<GachaPullEntry>.unmodifiable(entries),
+      updatedBannerState: bannerState.copyWith(
+        pityCount: pity,
+        totalPulls: total,
       ),
       highestTier: highestTier,
       nextArtifactSeq: nextArtifactSeq,

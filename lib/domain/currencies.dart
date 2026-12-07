@@ -146,7 +146,7 @@ enum ShrineType {
   artifactDrop(
     id: 'artifact_drop',
     displayName: 'Artifact Drop Rate',
-    maxLevel: 20,
+    maxLevel: 50,
     baseSealCost: 2,
     sealCostStep: 2,
     bonusPerLevel: 0.02,
@@ -154,7 +154,7 @@ enum ShrineType {
   bossTimer(
     id: 'boss_timer',
     displayName: 'Boss Timer',
-    maxLevel: 15,
+    maxLevel: 40,
     baseSealCost: 2,
     sealCostStep: 2,
     bonusPerLevel: 2.0,
@@ -162,7 +162,7 @@ enum ShrineType {
   offlineCap(
     id: 'offline_cap',
     displayName: 'Offline Cap',
-    maxLevel: 12,
+    maxLevel: 36,
     baseSealCost: 3,
     sealCostStep: 2,
     bonusPerLevel: 3600.0,
@@ -170,7 +170,7 @@ enum ShrineType {
   goldMultiplier(
     id: 'gold_multiplier',
     displayName: 'Gold Multiplier',
-    maxLevel: 20,
+    maxLevel: 100,
     baseSealCost: 1,
     sealCostStep: 2,
     bonusPerLevel: 0.35,
@@ -178,10 +178,42 @@ enum ShrineType {
   salvageYield(
     id: 'salvage_yield',
     displayName: 'Salvage Yield',
-    maxLevel: 20,
+    maxLevel: 100,
     baseSealCost: 1,
     sealCostStep: 2,
     bonusPerLevel: 0.15,
+  ),
+  strikeAmplifier(
+    id: 'strike_amplifier',
+    displayName: 'Strike Amplifier',
+    maxLevel: 100,
+    baseSealCost: 3,
+    sealCostStep: 3,
+    bonusPerLevel: 0.25,
+  ),
+  bossSlayer(
+    id: 'boss_slayer',
+    displayName: 'Boss Slayer',
+    maxLevel: 100,
+    baseSealCost: 3,
+    sealCostStep: 3,
+    bonusPerLevel: 0.20,
+  ),
+  critPower(
+    id: 'crit_power',
+    displayName: 'Crit Mastery',
+    maxLevel: 100,
+    baseSealCost: 4,
+    sealCostStep: 3,
+    bonusPerLevel: 0.25,
+  ),
+  materialHarvest(
+    id: 'material_harvest',
+    displayName: 'Material Harvest',
+    maxLevel: 100,
+    baseSealCost: 2,
+    sealCostStep: 2,
+    bonusPerLevel: 0.20,
   );
 
   const ShrineType({
@@ -364,7 +396,11 @@ class PlayerStatSummary {
     }
 
     var strikePercentBonus =
-        lvlUpStrikePercent + (hankoDoctrine?.strikePercentBonus ?? 0.0);
+        lvlUpStrikePercent +
+        ShrineType.strikeAmplifier.bonusAtLevel(
+          shrineLevels[ShrineType.strikeAmplifier] ?? 0,
+        ) +
+        (hankoDoctrine?.strikePercentBonus ?? 0.0);
     var apsBonus =
         lvlUpAps +
         BaseStatType.attackSpeed.bonusAtLevel(
@@ -388,10 +424,17 @@ class PlayerStatSummary {
         BaseStatType.critMultiplier.bonusAtLevel(
           baseStatLevels[BaseStatType.critMultiplier] ?? 0,
         ) +
+        ShrineType.critPower.bonusAtLevel(
+          shrineLevels[ShrineType.critPower] ?? 0,
+        ) +
         0.25 * effectiveSpecialty(PathId.rogue) +
         (hankoDoctrine?.critMultBonus ?? 0.0);
 
-    var bossDamageBonus = hankoDoctrine?.bossDamageBonus ?? 0.0;
+    var bossDamageBonus =
+        ShrineType.bossSlayer.bonusAtLevel(
+          shrineLevels[ShrineType.bossSlayer] ?? 0,
+        ) +
+        (hankoDoctrine?.bossDamageBonus ?? 0.0);
     var goldBonus =
         BaseStatType.goldGain.bonusAtLevel(
           baseStatLevels[BaseStatType.goldGain] ?? 0,
@@ -403,6 +446,9 @@ class PlayerStatSummary {
         (hankoDoctrine?.goldBonus ?? 0.0);
     var materialBonus =
         0.08 * effectiveSpecialty(PathId.blacksmith) +
+        ShrineType.materialHarvest.bonusAtLevel(
+          shrineLevels[ShrineType.materialHarvest] ?? 0,
+        ) +
         (equippedUltimates.contains(PathId.blacksmith)
             ? 0.35 * ultMult(PathId.blacksmith)
             : 0.0) +
@@ -553,6 +599,323 @@ class PlayerStatSummary {
           bossDamageBonus += 0.25;
         }
         if (activePathLevel >= 100) strikePercentBonus += 0.40;
+      case PathId.nezha:
+        if (activePathLevel >= 20) {
+          apsBonus += 0.25;
+          critChanceRaw += 0.15;
+        }
+        if (activePathLevel >= 40) {
+          strikePercentBonus += 0.35;
+          bossDamageBonus += 0.25;
+        }
+        if (activePathLevel >= 80) {
+          echoStrikeChance = (echoStrikeChance + 0.30).clamp(0.0, 0.95);
+          critMultiplierRaw += 0.40;
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.50;
+          bossDamageBonus += 0.30;
+        }
+      case PathId.gilgamesh:
+        if (activePathLevel >= 20) {
+          goldBonus += 0.50;
+          strikePercentBonus += 0.25;
+        }
+        if (activePathLevel >= 40) bossDamageBonus += 0.40;
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.45;
+          critChanceRaw += 0.20;
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.55;
+          echoStrikeChance = (echoStrikeChance + 0.25).clamp(0.0, 0.95);
+        }
+      case PathId.susanoo:
+        if (activePathLevel >= 20) {
+          apsBonus += 0.25;
+          strikePercentBonus += 0.25;
+        }
+        if (activePathLevel >= 40) bossDamageBonus += 0.40;
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.45;
+          echoStrikeChance = (echoStrikeChance + 0.20).clamp(0.0, 0.95);
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.50;
+          apsBonus += 0.20;
+        }
+      case PathId.anubis:
+        if (activePathLevel >= 20) {
+          critChanceRaw += 0.20;
+          strikePercentBonus += 0.25;
+        }
+        if (activePathLevel >= 40) {
+          bossDamageBonus += 0.40;
+          critMultiplierRaw += 0.30;
+        }
+        if (activePathLevel >= 80) {
+          strikePercentBonus += 0.40;
+          apsBonus += 0.15;
+        }
+        if (activePathLevel >= 100) {
+          bossDamageBonus += 0.50;
+          critMultiplierRaw += 0.40;
+        }
+      case PathId.athena:
+        if (activePathLevel >= 20) {
+          critChanceRaw += 0.20;
+          apsBonus += 0.20;
+        }
+        if (activePathLevel >= 40) {
+          strikePercentBonus += 0.35;
+          bossDamageBonus += 0.30;
+        }
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.40;
+          apsBonus += 0.20;
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.45;
+          bossDamageBonus += 0.35;
+        }
+      case PathId.cuChulainn:
+        if (activePathLevel >= 20) {
+          apsBonus += 0.25;
+          critChanceRaw += 0.15;
+        }
+        if (activePathLevel >= 40) {
+          strikePercentBonus += 0.35;
+          bossDamageBonus += 0.30;
+        }
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.50;
+          apsBonus += 0.25;
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.45;
+          echoStrikeChance = (echoStrikeChance + 0.25).clamp(0.0, 0.95);
+        }
+      case PathId.tesla:
+        if (activePathLevel >= 20) {
+          apsBonus += 0.30;
+          critChanceRaw += 0.15;
+        }
+        if (activePathLevel >= 40) {
+          strikePercentBonus += 0.35;
+          echoStrikeChance = (echoStrikeChance + 0.20).clamp(0.0, 0.95);
+        }
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.45;
+          bossDamageBonus += 0.25;
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.50;
+          apsBonus += 0.25;
+        }
+      case PathId.daVinci:
+        if (activePathLevel >= 20) {
+          critChanceRaw += 0.20;
+          goldBonus += 0.30;
+        }
+        if (activePathLevel >= 40) {
+          strikePercentBonus += 0.35;
+          bossDamageBonus += 0.30;
+        }
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.40;
+          materialBonus += 0.30;
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.50;
+          apsBonus += 0.25;
+        }
+      case PathId.simoHayha:
+        if (activePathLevel >= 20) {
+          critChanceRaw += 0.25;
+          bossDamageBonus += 0.25;
+        }
+        if (activePathLevel >= 40) {
+          critMultiplierRaw += 0.50;
+          strikePercentBonus += 0.25;
+        }
+        if (activePathLevel >= 80) {
+          bossDamageBonus += 0.45;
+          critChanceRaw += 0.20;
+        }
+        if (activePathLevel >= 100) {
+          critMultiplierRaw += 0.65;
+          strikePercentBonus += 0.45;
+        }
+      case PathId.bruceLee:
+        if (activePathLevel >= 20) {
+          apsBonus += 0.35;
+          critChanceRaw += 0.15;
+        }
+        if (activePathLevel >= 40) {
+          echoStrikeChance = (echoStrikeChance + 0.30).clamp(0.0, 0.95);
+          strikePercentBonus += 0.25;
+        }
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.45;
+          apsBonus += 0.30;
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.45;
+          echoStrikeChance = (echoStrikeChance + 0.25).clamp(0.0, 0.95);
+        }
+      case PathId.huaMulan:
+        if (activePathLevel >= 20) {
+          apsBonus += 0.25;
+          strikePercentBonus += 0.25;
+        }
+        if (activePathLevel >= 40) {
+          bossDamageBonus += 0.35;
+          critChanceRaw += 0.15;
+        }
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.40;
+          echoStrikeChance = (echoStrikeChance + 0.25).clamp(0.0, 0.95);
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.50;
+          bossDamageBonus += 0.30;
+        }
+      case PathId.genghisKhan:
+        if (activePathLevel >= 20) {
+          apsBonus += 0.25;
+          critChanceRaw += 0.20;
+        }
+        if (activePathLevel >= 40) {
+          strikePercentBonus += 0.35;
+          bossDamageBonus += 0.35;
+        }
+        if (activePathLevel >= 80) {
+          goldBonus += 0.45;
+          critMultiplierRaw += 0.40;
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.55;
+          apsBonus += 0.25;
+        }
+      case PathId.mahoraga:
+        if (activePathLevel >= 20) {
+          strikePercentBonus += 0.30;
+          apsBonus += 0.25;
+        }
+        if (activePathLevel >= 40) {
+          bossDamageBonus += 0.45;
+          critChanceRaw += 0.20;
+        }
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.50;
+          echoStrikeChance = (echoStrikeChance + 0.30).clamp(0.0, 0.95);
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.65;
+          bossDamageBonus += 0.45;
+        }
+      case PathId.sukuna:
+        if (activePathLevel >= 20) {
+          strikePercentBonus += 0.35;
+          apsBonus += 0.30;
+        }
+        if (activePathLevel >= 40) {
+          bossDamageBonus += 0.45;
+          critChanceRaw += 0.25;
+        }
+        if (activePathLevel >= 80) {
+          echoStrikeChance = (echoStrikeChance + 0.35).clamp(0.0, 0.95);
+          critMultiplierRaw += 0.55;
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.70;
+          bossDamageBonus += 0.45;
+        }
+      case PathId.gojo:
+        if (activePathLevel >= 20) {
+          critChanceRaw += 0.25;
+          apsBonus += 0.25;
+        }
+        if (activePathLevel >= 40) {
+          strikePercentBonus += 0.40;
+          bossDamageBonus += 0.40;
+        }
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.60;
+          echoStrikeChance = (echoStrikeChance + 0.25).clamp(0.0, 0.95);
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.65;
+          bossDamageBonus += 0.35;
+        }
+      case PathId.nanami:
+        if (activePathLevel >= 20) {
+          critChanceRaw += 0.30;
+          critMultiplierRaw += 0.30;
+        }
+        if (activePathLevel >= 40) {
+          strikePercentBonus += 0.35;
+          bossDamageBonus += 0.35;
+        }
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.55;
+          apsBonus += 0.25;
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.50;
+          bossDamageBonus += 0.40;
+        }
+      case PathId.frieren:
+        if (activePathLevel >= 20) {
+          strikePercentBonus += 0.30;
+          apsBonus += 0.25;
+        }
+        if (activePathLevel >= 40) {
+          critChanceRaw += 0.25;
+          bossDamageBonus += 0.45;
+        }
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.50;
+          echoStrikeChance = (echoStrikeChance + 0.30).clamp(0.0, 0.95);
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.65;
+          bossDamageBonus += 0.45;
+        }
+      case PathId.stark:
+        if (activePathLevel >= 20) {
+          strikePercentBonus += 0.35;
+          bossDamageBonus += 0.35;
+        }
+        if (activePathLevel >= 40) {
+          critChanceRaw += 0.20;
+          critMultiplierRaw += 0.35;
+        }
+        if (activePathLevel >= 80) {
+          strikePercentBonus += 0.45;
+          apsBonus += 0.20;
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.60;
+          bossDamageBonus += 0.45;
+        }
+      case PathId.himmel:
+        if (activePathLevel >= 20) {
+          apsBonus += 0.35;
+          critChanceRaw += 0.20;
+        }
+        if (activePathLevel >= 40) {
+          strikePercentBonus += 0.35;
+          bossDamageBonus += 0.35;
+        }
+        if (activePathLevel >= 80) {
+          critMultiplierRaw += 0.45;
+          echoStrikeChance = (echoStrikeChance + 0.30).clamp(0.0, 0.95);
+        }
+        if (activePathLevel >= 100) {
+          strikePercentBonus += 0.55;
+          bossDamageBonus += 0.40;
+        }
     }
 
     // Myth Class global Specialty scaling (active or Lv. 100 Mastered).
@@ -578,6 +941,191 @@ class PlayerStatSummary {
     // Arthur Ultimate: Excalibur Dawn (+25% Boss Damage passive aura)
     if (equippedUltimates.contains(PathId.arthur)) {
       bossDamageBonus += 0.25;
+    }
+
+    // Expanded Mythic global Specialty scaling & equipped Ultimate passives
+    final nezhaN = effectiveSpecialty(PathId.nezha);
+    if (nezhaN > 0) {
+      apsBonus += (0.015 * nezhaN).clamp(0.0, 2.5);
+      strikePercentBonus += 0.025 * nezhaN;
+    }
+    final gilgN = effectiveSpecialty(PathId.gilgamesh);
+    if (gilgN > 0) {
+      strikePercentBonus += 0.03 * gilgN;
+      goldBonus += 0.08 * gilgN;
+    }
+    final susanooN = effectiveSpecialty(PathId.susanoo);
+    if (susanooN > 0) {
+      strikePercentBonus += 0.03 * susanooN;
+      critMultiplierRaw += 0.08 * susanooN;
+    }
+    final anubisN = effectiveSpecialty(PathId.anubis);
+    if (anubisN > 0) {
+      bossDamageBonus += 0.035 * anubisN;
+      corrosionBonus = (corrosionBonus + 0.02 * anubisN).clamp(0.0, 3.0);
+    }
+    final athenaN = effectiveSpecialty(PathId.athena);
+    if (athenaN > 0) {
+      critChanceRaw += 0.01 * athenaN;
+      bossDamageBonus += 0.03 * athenaN;
+    }
+    final cuN = effectiveSpecialty(PathId.cuChulainn);
+    if (cuN > 0) {
+      bossDamageBonus += 0.04 * cuN;
+      critMultiplierRaw += 0.08 * cuN;
+    }
+    final teslaN = effectiveSpecialty(PathId.tesla);
+    if (teslaN > 0) {
+      apsBonus += (0.015 * teslaN).clamp(0.0, 2.5);
+      strikePercentBonus += 0.025 * teslaN;
+    }
+    final daVinciN = effectiveSpecialty(PathId.daVinci);
+    if (daVinciN > 0) {
+      goldBonus += 0.06 * daVinciN;
+      materialBonus += 0.05 * daVinciN;
+      strikePercentBonus += 0.02 * daVinciN;
+    }
+    final simoN = effectiveSpecialty(PathId.simoHayha);
+    if (simoN > 0) {
+      critChanceRaw += 0.012 * simoN;
+      critMultiplierRaw += 0.15 * simoN;
+    }
+    final bruceN = effectiveSpecialty(PathId.bruceLee);
+    if (bruceN > 0) {
+      apsBonus += (0.02 * bruceN).clamp(0.0, 3.0);
+      echoStrikeChance = (echoStrikeChance + 0.015 * bruceN).clamp(0.0, 0.95);
+    }
+    final mulanN = effectiveSpecialty(PathId.huaMulan);
+    if (mulanN > 0) {
+      strikePercentBonus += 0.025 * mulanN;
+      bossDamageBonus += 0.025 * mulanN;
+    }
+    final khanN = effectiveSpecialty(PathId.genghisKhan);
+    if (khanN > 0) {
+      strikePercentBonus += 0.03 * khanN;
+      goldBonus += 0.06 * khanN;
+    }
+    final mahoN = effectiveSpecialty(PathId.mahoraga);
+    if (mahoN > 0) {
+      strikePercentBonus += 0.035 * mahoN;
+      bossDamageBonus += 0.035 * mahoN;
+    }
+    final sukunaN = effectiveSpecialty(PathId.sukuna);
+    if (sukunaN > 0) {
+      strikePercentBonus += 0.04 * sukunaN;
+      critMultiplierRaw += 0.12 * sukunaN;
+    }
+    final gojoN = effectiveSpecialty(PathId.gojo);
+    if (gojoN > 0) {
+      critChanceRaw += 0.012 * gojoN;
+      critMultiplierRaw += 0.12 * gojoN;
+      strikePercentBonus += 0.03 * gojoN;
+    }
+    final nanamiN = effectiveSpecialty(PathId.nanami);
+    if (nanamiN > 0) {
+      critChanceRaw += 0.015 * nanamiN;
+      critMultiplierRaw += 0.14 * nanamiN;
+    }
+    final frierenN = effectiveSpecialty(PathId.frieren);
+    if (frierenN > 0) {
+      strikePercentBonus += 0.04 * frierenN;
+      bossDamageBonus += 0.035 * frierenN;
+    }
+    final starkN = effectiveSpecialty(PathId.stark);
+    if (starkN > 0) {
+      flatStrike =
+          flatStrike +
+          (BigNum.powBase(1.055, starkN) - BigNum.one).scale(320.0);
+      bossDamageBonus += 0.03 * starkN;
+    }
+    final himmelN = effectiveSpecialty(PathId.himmel);
+    if (himmelN > 0) {
+      apsBonus += (0.018 * himmelN).clamp(0.0, 2.5);
+      strikePercentBonus += 0.03 * himmelN;
+    }
+
+    if (equippedUltimates.contains(PathId.nezha)) {
+      apsBonus += 0.45;
+      strikePercentBonus += 0.35;
+    }
+    if (equippedUltimates.contains(PathId.gilgamesh)) {
+      strikePercentBonus += 0.50;
+      goldBonus += 0.40;
+    }
+    if (equippedUltimates.contains(PathId.susanoo)) {
+      strikePercentBonus += 0.45;
+      critMultiplierRaw += 0.35;
+    }
+    if (equippedUltimates.contains(PathId.anubis)) {
+      corrosionBonus = (corrosionBonus + 0.45).clamp(0.0, 3.0);
+      bossDamageBonus += 0.35;
+    }
+    if (equippedUltimates.contains(PathId.athena)) {
+      critChanceRaw += 0.25;
+      bossDamageBonus += 0.30;
+      strikePercentBonus += 0.20;
+    }
+    if (equippedUltimates.contains(PathId.cuChulainn)) {
+      bossDamageBonus += 0.50;
+      critMultiplierRaw += 0.40;
+    }
+    if (equippedUltimates.contains(PathId.tesla)) {
+      apsBonus += 0.35;
+      strikePercentBonus += 0.40;
+    }
+    if (equippedUltimates.contains(PathId.daVinci)) {
+      strikePercentBonus += 0.35;
+      goldBonus += 0.35;
+      materialBonus += 0.30;
+    }
+    if (equippedUltimates.contains(PathId.simoHayha)) {
+      critChanceRaw += 0.30;
+      critMultiplierRaw += 0.60;
+    }
+    if (equippedUltimates.contains(PathId.bruceLee)) {
+      apsBonus += 0.55;
+      echoStrikeChance = (echoStrikeChance + 0.25).clamp(0.0, 0.95);
+    }
+    if (equippedUltimates.contains(PathId.huaMulan)) {
+      strikePercentBonus += 0.40;
+      apsBonus += 0.25;
+      bossDamageBonus += 0.25;
+    }
+    if (equippedUltimates.contains(PathId.genghisKhan)) {
+      strikePercentBonus += 0.45;
+      bossDamageBonus += 0.35;
+      goldBonus += 0.30;
+    }
+    if (equippedUltimates.contains(PathId.mahoraga)) {
+      strikePercentBonus += 0.55;
+      bossDamageBonus += 0.40;
+    }
+    if (equippedUltimates.contains(PathId.sukuna)) {
+      strikePercentBonus += 0.60;
+      critMultiplierRaw += 0.55;
+    }
+    if (equippedUltimates.contains(PathId.gojo)) {
+      critChanceRaw += 0.30;
+      critMultiplierRaw += 0.60;
+      strikePercentBonus += 0.50;
+    }
+    if (equippedUltimates.contains(PathId.nanami)) {
+      critChanceRaw += 0.35;
+      critMultiplierRaw += 0.55;
+      bossDamageBonus += 0.40;
+    }
+    if (equippedUltimates.contains(PathId.frieren)) {
+      strikePercentBonus += 0.60;
+      bossDamageBonus += 0.50;
+    }
+    if (equippedUltimates.contains(PathId.stark)) {
+      strikePercentBonus += 0.60;
+      bossDamageBonus += 0.45;
+    }
+    if (equippedUltimates.contains(PathId.himmel)) {
+      apsBonus += 0.45;
+      strikePercentBonus += 0.45;
+      bossDamageBonus += 0.35;
     }
 
     // Merchant Ultimate: Compound Ledger (+15% DPS per log10 of stockpiled Gold)
@@ -762,6 +1310,135 @@ class PlayerStatSummary {
           if (setBonus.hasFourPiece) {
             strikePercentBonus += 0.40;
             bossDamageBonus += 0.30;
+          }
+        case PathId.nezha:
+          if (setBonus.hasTwoPiece) apsBonus += 0.25;
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.45;
+            bossDamageBonus += 0.35;
+          }
+        case PathId.gilgamesh:
+          if (setBonus.hasTwoPiece) {
+            goldBonus += 0.35;
+            strikePercentBonus += 0.20;
+          }
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.50;
+            bossDamageBonus += 0.35;
+          }
+        case PathId.susanoo:
+          if (setBonus.hasTwoPiece) strikePercentBonus += 0.30;
+          if (setBonus.hasFourPiece) {
+            critMultiplierRaw += 0.40;
+            bossDamageBonus += 0.35;
+          }
+        case PathId.anubis:
+          if (setBonus.hasTwoPiece) bossDamageBonus += 0.35;
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.45;
+            critMultiplierRaw += 0.30;
+          }
+        case PathId.athena:
+          if (setBonus.hasTwoPiece) critChanceRaw += 0.15;
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.40;
+            bossDamageBonus += 0.35;
+          }
+        case PathId.cuChulainn:
+          if (setBonus.hasTwoPiece) bossDamageBonus += 0.35;
+          if (setBonus.hasFourPiece) {
+            critMultiplierRaw += 0.50;
+            apsBonus += 0.25;
+          }
+        case PathId.tesla:
+          if (setBonus.hasTwoPiece) apsBonus += 0.25;
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.45;
+            critMultiplierRaw += 0.35;
+          }
+        case PathId.daVinci:
+          if (setBonus.hasTwoPiece) {
+            materialBonus += 0.25;
+            goldBonus += 0.25;
+          }
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.40;
+            bossDamageBonus += 0.30;
+          }
+        case PathId.simoHayha:
+          if (setBonus.hasTwoPiece) critChanceRaw += 0.20;
+          if (setBonus.hasFourPiece) {
+            critMultiplierRaw += 0.60;
+            bossDamageBonus += 0.40;
+          }
+        case PathId.bruceLee:
+          if (setBonus.hasTwoPiece) apsBonus += 0.35;
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.40;
+            critMultiplierRaw += 0.35;
+          }
+        case PathId.huaMulan:
+          if (setBonus.hasTwoPiece) {
+            strikePercentBonus += 0.25;
+            apsBonus += 0.15;
+          }
+          if (setBonus.hasFourPiece) {
+            bossDamageBonus += 0.40;
+            critMultiplierRaw += 0.30;
+          }
+        case PathId.genghisKhan:
+          if (setBonus.hasTwoPiece) strikePercentBonus += 0.30;
+          if (setBonus.hasFourPiece) {
+            apsBonus += 0.35;
+            bossDamageBonus += 0.35;
+          }
+        case PathId.mahoraga:
+          if (setBonus.hasTwoPiece) strikePercentBonus += 0.35;
+          if (setBonus.hasFourPiece) {
+            bossDamageBonus += 0.50;
+            apsBonus += 0.35;
+          }
+        case PathId.sukuna:
+          if (setBonus.hasTwoPiece) strikePercentBonus += 0.40;
+          if (setBonus.hasFourPiece) {
+            critMultiplierRaw += 0.60;
+            bossDamageBonus += 0.45;
+          }
+        case PathId.gojo:
+          if (setBonus.hasTwoPiece) {
+            critChanceRaw += 0.20;
+            strikePercentBonus += 0.25;
+          }
+          if (setBonus.hasFourPiece) {
+            critMultiplierRaw += 0.55;
+            bossDamageBonus += 0.45;
+          }
+        case PathId.nanami:
+          if (setBonus.hasTwoPiece) critChanceRaw += 0.25;
+          if (setBonus.hasFourPiece) {
+            critMultiplierRaw += 0.55;
+            bossDamageBonus += 0.35;
+          }
+        case PathId.frieren:
+          if (setBonus.hasTwoPiece) strikePercentBonus += 0.40;
+          if (setBonus.hasFourPiece) {
+            bossDamageBonus += 0.50;
+            critMultiplierRaw += 0.35;
+          }
+        case PathId.stark:
+          if (setBonus.hasTwoPiece) strikePercentBonus += 0.40;
+          if (setBonus.hasFourPiece) {
+            bossDamageBonus += 0.55;
+            critMultiplierRaw += 0.30;
+          }
+        case PathId.himmel:
+          if (setBonus.hasTwoPiece) {
+            apsBonus += 0.30;
+            critChanceRaw += 0.15;
+          }
+          if (setBonus.hasFourPiece) {
+            strikePercentBonus += 0.45;
+            bossDamageBonus += 0.40;
           }
       }
     }

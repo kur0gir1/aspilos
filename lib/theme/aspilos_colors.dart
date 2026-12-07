@@ -66,6 +66,25 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     PathId.arthur: Color(0xFF1A3D8F), // Royal Azure
     PathId.sunWukong: Color(0xFF9C5A00), // Imperial Saffron
     PathId.joan: Color(0xFF4A4E69), // Argent Slate
+    PathId.nezha: Color(0xFFB82914), // Lotus Vermilion
+    PathId.gilgamesh: Color(0xFF8C6200), // Babylon Gold
+    PathId.susanoo: Color(0xFF1D4E89), // Tempest Indigo
+    PathId.anubis: Color(0xFF4B2E6B), // Duat Plum
+    PathId.athena: Color(0xFF2E5E4E), // Olive Aegis
+    PathId.cuChulainn: Color(0xFF8F1D2C), // Gae Crimson
+    PathId.tesla: Color(0xFF0B5C78), // Arc Cyan
+    PathId.daVinci: Color(0xFF6B4F2A), // Sepia Umber
+    PathId.simoHayha: Color(0xFF2B5B6C), // Winter Slate
+    PathId.bruceLee: Color(0xFF8A5A00), // Dragon Ochre
+    PathId.huaMulan: Color(0xFF9C2748), // Magnolia Carmine
+    PathId.genghisKhan: Color(0xFF3E4E2C), // Steppe Olive
+    PathId.mahoraga: Color(0xFF5C4B1F), // Dharma Brass
+    PathId.sukuna: Color(0xFF8F0E1F), // Shrine Blood
+    PathId.gojo: Color(0xFF3D2B8F), // Hollow Violet
+    PathId.nanami: Color(0xFF2D5566), // Ratio Petrol
+    PathId.frieren: Color(0xFF265C7A), // Arcane Azure
+    PathId.stark: Color(0xFFA62626), // Scarlet Axe
+    PathId.himmel: Color(0xFF1D4F91), // Hero Cerulean
   };
 
   static const Map<PathId, Color> darkPathColors = <PathId, Color>{
@@ -85,6 +104,25 @@ class AspilosColors extends ThemeExtension<AspilosColors> {
     PathId.arthur: Color(0xFF7DA6FF), // Royal Azure Dark
     PathId.sunWukong: Color(0xFFFFC247), // Imperial Saffron Dark
     PathId.joan: Color(0xFFD6DCFF), // Argent Slate Dark
+    PathId.nezha: Color(0xFFFF7A59), // Lotus Vermilion Dark
+    PathId.gilgamesh: Color(0xFFFFD15C), // Babylon Gold Dark
+    PathId.susanoo: Color(0xFF74B3FF), // Tempest Indigo Dark
+    PathId.anubis: Color(0xFFC69BFF), // Duat Plum Dark
+    PathId.athena: Color(0xFF74D6B2), // Olive Aegis Dark
+    PathId.cuChulainn: Color(0xFFFF7A8C), // Gae Crimson Dark
+    PathId.tesla: Color(0xFF66E0FF), // Arc Cyan Dark
+    PathId.daVinci: Color(0xFFE6BE8A), // Sepia Umber Dark
+    PathId.simoHayha: Color(0xFF9AD9EC), // Winter Slate Dark
+    PathId.bruceLee: Color(0xFFFFD24C), // Dragon Ochre Dark
+    PathId.huaMulan: Color(0xFFFF85A8), // Magnolia Carmine Dark
+    PathId.genghisKhan: Color(0xFFB2D485), // Steppe Olive Dark
+    PathId.mahoraga: Color(0xFFE6CB78), // Dharma Brass Dark
+    PathId.sukuna: Color(0xFFFF6B7A), // Shrine Blood Dark
+    PathId.gojo: Color(0xFFB8A3FF), // Hollow Violet Dark
+    PathId.nanami: Color(0xFF80CFE6), // Ratio Petrol Dark
+    PathId.frieren: Color(0xFF8AD8FF), // Arcane Azure Dark
+    PathId.stark: Color(0xFFFF7D7D), // Scarlet Axe Dark
+    PathId.himmel: Color(0xFF82B8FF), // Hero Cerulean Dark
   };
 
   final Color canvasBg;

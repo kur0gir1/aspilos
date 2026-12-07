@@ -299,6 +299,10 @@ class _ShrineCard extends StatelessWidget {
       ShrineType.offlineCap => '+${(bonus / 3600).toStringAsFixed(0)}h',
       ShrineType.goldMultiplier => '+${(bonus * 100).toStringAsFixed(0)}%',
       ShrineType.salvageYield => '+${(bonus * 100).toStringAsFixed(0)}%',
+      ShrineType.strikeAmplifier => '+${(bonus * 100).toStringAsFixed(0)}%',
+      ShrineType.bossSlayer => '+${(bonus * 100).toStringAsFixed(0)}%',
+      ShrineType.critPower => '+${bonus.toStringAsFixed(2)}x',
+      ShrineType.materialHarvest => '+${(bonus * 100).toStringAsFixed(0)}%',
     };
   }
 

@@ -242,7 +242,7 @@ void main() {
       expect(imported.specialtyBuyMode, 'x1');
       expect(imported.autoUpgradeArtifacts, isFalse);
       expect((await db.getAllBaseStats()).length, 5);
-      expect((await db.getAllShrines()).length, 5);
+      expect((await db.getAllShrines()).length, 9);
     });
 
     test('accepts backward-compatible v2 JSON saves cleanly', () async {

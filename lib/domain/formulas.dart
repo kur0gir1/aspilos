@@ -22,13 +22,20 @@ const double kOfflineExpFactor = 0.50;
 
 bool isBossFloor(int floor) => floor >= 10 && floor % 10 == 0;
 
-/// Standard mob health: $100 \times 1.14^F \times F^{1.25}$.
+/// Standard mob health:
+/// - Floors 1–50: $100 \times 1.14^F \times F^{1.25}$.
+/// - Floors 51+: steeper endgame wall anchored smoothly at F=50 (~$1.22^{F-50}$).
 BigNum mobHealth(int floor) {
   assert(floor >= 1, 'Floor must be >= 1');
   if (floor < 1) return BigNum.fromInt(100);
-  return BigNum.fromInt(100) *
+  var hp =
+      BigNum.fromInt(100) *
       BigNum.powBase(1.14, floor) *
       BigNum.powBase(floor.toDouble(), 1.25);
+  if (floor >= kExponentialScalingFloor) {
+    hp = hp * BigNum.powBase(1.07, floor - (kExponentialScalingFloor - 1));
+  }
+  return hp;
 }
 
 /// Boss health: $10 \times \text{HP}(F)$ on every 10th floor.

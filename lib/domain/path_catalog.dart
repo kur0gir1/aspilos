@@ -639,4 +639,718 @@ const Map<PathId, PathSpec> kPathCatalog = <PathId, PathSpec>{
       ),
     ],
   ),
+  PathId.nezha: PathSpec(
+    pathId: PathId.nezha,
+    statName: 'Lotus Flame Cadence',
+    basicAttackName: 'Fire-Tipped Spear',
+    ultimateName: 'Wind-Fire Wheels',
+    ultimateDescription:
+        'Blazing Wind-Fire Wheels ignite underfoot, granting +45% Attack Speed '
+        'and +35% Global Strike Damage.',
+    brushDescription:
+        'Twin Wind-Fire Wheels, Fire-Tipped Spear & Red Armillary Sash',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Red Armillary Sash',
+        description: '+25% Attack Speed and +15% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Universe Ring',
+        description: '+35% Strike Damage and +25% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Samadhi Lotus Spear',
+        description: 'Every 6s thrusts the Fire-Tipped Spear for 8.0x Strike ignoring 50% armor.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Three Heads, Six Arms',
+        description: '+30% Echo Strike Chance and +40% Crit Multiplier.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Lotus Rebirth',
+        description: '+50% Global Strike and +30% Boss Damage while active.',
+      ),
+    ],
+  ),
+  PathId.gilgamesh: PathSpec(
+    pathId: PathId.gilgamesh,
+    statName: 'Treasury Hoard',
+    basicAttackName: 'Golden Volley',
+    ultimateName: 'Gate of Babylon',
+    ultimateDescription:
+        'Opens golden ripples behind you, granting +50% Global Strike and '
+        '+40% Gold Gain.',
+    brushDescription: 'Golden portal halo bristling with ink swords',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Golden Rule',
+        description: '+50% Gold Gain and +25% Strike Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Chains of Enkidu',
+        description: '+40% Boss Damage against divine & floor bosses.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Enuma Elish',
+        description: 'Every 9s unleashes Ea for 9.5x Strike (2x vs Bosses, ignores 50% armor).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'King of Heroes',
+        description: '+45% Crit Multiplier and +20% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Treasury of Uruk',
+        description: '+55% Global Strike and +25% Echo Strike Chance.',
+      ),
+    ],
+  ),
+  PathId.susanoo: PathSpec(
+    pathId: PathId.susanoo,
+    statName: 'Stormblade Fury',
+    basicAttackName: 'Tempest Cleave',
+    ultimateName: 'Ame-no-Murakumo',
+    ultimateDescription:
+        'Calls down an ink thunderstorm granting +45% Global Strike and '
+        '+35% Crit Multiplier.',
+    brushDescription: 'Crackling stormblade & swirling thunderclouds',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Gale of Izumo',
+        description: '+25% Attack Speed and +25% Strike Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Serpent Slayer',
+        description: '+40% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Eight-Fold Tempest',
+        description: 'Every 7s cleaves for 8.5x guaranteed Crit Strike.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Sea of Storms',
+        description: '+45% Crit Multiplier and +20% Echo Strike Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Lord of the Squall',
+        description: '+50% Global Strike and +20% Attack Speed.',
+      ),
+    ],
+  ),
+  PathId.anubis: PathSpec(
+    pathId: PathId.anubis,
+    statName: 'Underworld Weight',
+    basicAttackName: 'Jackal Verdict',
+    ultimateName: 'Weighing of the Heart',
+    ultimateDescription:
+        'Judges every foe with Duat curses, granting +45% Corrosion DoT '
+        'amplification and +35% Boss Damage.',
+    brushDescription: 'Golden balance scales & obsidian jackal staff',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Feather of Ma’at',
+        description: '+20% Crit Chance and +25% Strike Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Sands of Duat',
+        description: '+40% Boss Damage and +30% Crit Multiplier.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Verdict of the Scales',
+        description:
+            'Every 8s deals 8.0x Strike ignoring 50% armor (2x vs Bosses).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Embalmer’s Seal',
+        description: '+40% Strike Damage and +15% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Sovereign of the Dead',
+        description: '+50% Boss Damage and +40% Crit Multiplier.',
+      ),
+    ],
+  ),
+  PathId.athena: PathSpec(
+    pathId: PathId.athena,
+    statName: 'Tactical Aegis',
+    basicAttackName: 'Aegis Thrust',
+    ultimateName: 'Wisdom of the Owl',
+    ultimateDescription:
+        'Exposes every weakness, granting +25% Crit Chance, +30% Boss Damage, '
+        'and +20% Global Strike.',
+    brushDescription: 'Owl-crested spear & radiant ink Aegis',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Keen Strategy',
+        description: '+20% Crit Chance and +20% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Aegis Counter',
+        description: '+35% Strike Damage and +30% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Nike’s Lance',
+        description:
+            'Every 7s pierces for 7.5x guaranteed Crit ignoring 50% armor.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Parthenon Discipline',
+        description: '+40% Crit Multiplier and +20% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Goddess of Victory',
+        description: '+45% Global Strike and +35% Boss Damage.',
+      ),
+    ],
+  ),
+  PathId.cuChulainn: PathSpec(
+    pathId: PathId.cuChulainn,
+    statName: 'Barbed Pierce',
+    basicAttackName: 'Crimson Spear',
+    ultimateName: 'Gáe Bulg',
+    ultimateDescription:
+        'A strike that reverses cause and effect, granting +50% Boss Damage '
+        'and +40% Crit Multiplier.',
+    brushDescription: 'Barbed crimson spear & Celtic knotwork aura',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Hound of Ulster',
+        description: '+25% Attack Speed and +15% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Battle Continuation',
+        description: '+35% Strike Damage and +30% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Soaring Spear of Barbed Death',
+        description: 'Every 7s deals 9.0x guaranteed Crit ignoring 50% armor (2x vs Bosses).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Warp Spasm',
+        description: '+50% Crit Multiplier and +25% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Child of Light',
+        description: '+45% Global Strike and +25% Echo Strike Chance.',
+      ),
+    ],
+  ),
+  PathId.tesla: PathSpec(
+    pathId: PathId.tesla,
+    statName: 'Alternating Current',
+    basicAttackName: 'Arc Discharge',
+    ultimateName: 'Wardenclyffe Resonance',
+    ultimateDescription:
+        'Overcharges every attack with high-voltage arcs, granting +35% Attack Speed '
+        'and +40% Global Strike.',
+    brushDescription: 'Twin copper Tesla coils arcing with ink lightning',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Polyphase Flow',
+        description: '+30% Attack Speed and +15% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Resonant Frequency',
+        description: '+35% Strike Damage and +20% Echo Strike Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Death Ray Discharge',
+        description:
+            'Every 7s fires an 8.0x guaranteed Crit beam ignoring 50% armor.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'High-Voltage Surge',
+        description: '+45% Crit Multiplier and +25% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Master of Lightning',
+        description: '+50% Global Strike and +25% Attack Speed.',
+      ),
+    ],
+  ),
+  PathId.daVinci: PathSpec(
+    pathId: PathId.daVinci,
+    statName: 'Polymath Genius',
+    basicAttackName: 'Vitruvian Stroke',
+    ultimateName: 'Codex Automaton',
+    ultimateDescription:
+        'Deploys clockwork ink contraptions granting +35% Global Strike, '
+        '+35% Gold Gain, and +30% Material Drop.',
+    brushDescription: 'Vitruvian ink circle & mechanical glider wings',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Golden Ratio',
+        description: '+20% Crit Chance and +30% Gold Gain.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Anatomical Precision',
+        description: '+35% Strike Damage and +30% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Ornithopter Barrage',
+        description:
+            'Every 8s unleashes mechanical ink volleys for 7.5x Strike.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Renaissance Polymath',
+        description: '+40% Crit Multiplier and +30% Material Drop.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Universal Blueprint',
+        description: '+50% Global Strike and +25% Attack Speed.',
+      ),
+    ],
+  ),
+  PathId.simoHayha: PathSpec(
+    pathId: PathId.simoHayha,
+    statName: 'White Death Precision',
+    basicAttackName: 'Iron-Sight Shot',
+    ultimateName: 'Winter Marksman',
+    ultimateDescription:
+        'Unerring frost-ink sniping granting +30% Crit Chance and '
+        '+60% Crit Multiplier.',
+    brushDescription: 'Snow-white ink cloak & iron-sight rifle silhouette',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Snow in the Mouth',
+        description: '+25% Crit Chance and +25% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Iron Sights Only',
+        description: '+50% Crit Multiplier and +25% Strike Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: '505th Round',
+        description: 'Every 8s fires a 10.0x guaranteed Crit headshot ignoring 50% armor (2x vs Bosses).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Sub-Zero Calm',
+        description: '+45% Boss Damage and +20% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'The White Death',
+        description: '+65% Crit Multiplier and +45% Strike Damage.',
+      ),
+    ],
+  ),
+  PathId.bruceLee: PathSpec(
+    pathId: PathId.bruceLee,
+    statName: 'Water-Flow Speed',
+    basicAttackName: 'One-Inch Punch',
+    ultimateName: 'Be Water, My Friend',
+    ultimateDescription:
+        'Formless martial mastery granting +55% Attack Speed and '
+        '+25% Echo Strike Chance.',
+    brushDescription: 'Flowing water-ink aura & twin nunchaku arcs',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Intercepting Fist',
+        description: '+35% Attack Speed and +15% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'No-Telegraph Strike',
+        description: '+30% Echo Strike Chance and +25% Strike Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'One-Inch Shockwave',
+        description: 'Every 5.5s delivers a 7.0x guaranteed Crit shockwave ignoring 50% armor.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Enter the Dragon',
+        description: '+45% Crit Multiplier and +30% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Way of the Dragon',
+        description: '+45% Global Strike and +25% Echo Strike Chance.',
+      ),
+    ],
+  ),
+  PathId.huaMulan: PathSpec(
+    pathId: PathId.huaMulan,
+    statName: 'Vanguard Discipline',
+    basicAttackName: 'Magnolia Jian',
+    ultimateName: 'Northern Frontier Charge',
+    ultimateDescription:
+        'Leads the charge with unyielding resolve, granting +40% Global Strike, '
+        '+25% Attack Speed, and +25% Boss Damage.',
+    brushDescription: 'Tasseled crimson jian & fluttering magnolia petals',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Swift Jian',
+        description: '+25% Attack Speed and +25% Strike Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Twelve Years at War',
+        description: '+35% Boss Damage and +15% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Magnolia Crescent',
+        description:
+            'Every 6.5s slashes for 7.5x guaranteed Crit (2x vs Bosses).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'General’s Poise',
+        description: '+40% Crit Multiplier and +25% Echo Strike Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Ballad of Mulan',
+        description: '+50% Global Strike and +30% Boss Damage.',
+      ),
+    ],
+  ),
+  PathId.genghisKhan: PathSpec(
+    pathId: PathId.genghisKhan,
+    statName: 'Steppe Conquest',
+    basicAttackName: 'Composite Volley',
+    ultimateName: 'Eternal Blue Sky',
+    ultimateDescription:
+        'Commands the unstoppable horde, granting +45% Global Strike, '
+        '+35% Boss Damage, and +30% Gold Gain.',
+    brushDescription: 'Nine-yak-tail tug banner & composite steppe bow',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Parthian Shot',
+        description: '+25% Attack Speed and +20% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Tumen Formation',
+        description: '+35% Strike Damage and +35% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Sky-Darkening Volley',
+        description: 'Every 7s rains arrows for 8.5x Strike (2x vs Bosses).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Conqueror’s Tribute',
+        description: '+45% Gold Gain and +40% Crit Multiplier.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Great Khan',
+        description: '+55% Global Strike and +25% Attack Speed.',
+      ),
+    ],
+  ),
+  PathId.mahoraga: PathSpec(
+    pathId: PathId.mahoraga,
+    statName: 'Eight-Handled Adaptation',
+    basicAttackName: 'Sword of Extermination',
+    ultimateName: 'Wheel of Adaptation',
+    ultimateDescription:
+        'Each turn of the Eight-Handled Wheel adapts to all defenses, granting '
+        '+55% Global Strike, +40% Boss Damage, and heavy armor penetration.',
+    brushDescription:
+        'Floating golden Eight-Handled Dharma Wheel & Sword of Extermination',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'First Turn of the Wheel',
+        description: '+30% Strike Damage and +25% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Positive Energy Blade',
+        description: '+45% Boss Damage and +20% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Adapted Dismantle',
+        description: 'Every 6.5s adapts and strikes for 9.5x Strike ignoring 50% armor (2x vs Bosses).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Any and All Phenomena',
+        description: '+50% Crit Multiplier and +30% Echo Strike Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Divine General',
+        description: '+65% Global Strike and +45% Boss Damage.',
+      ),
+    ],
+  ),
+  PathId.sukuna: PathSpec(
+    pathId: PathId.sukuna,
+    statName: 'King of Curses',
+    basicAttackName: 'Dismantle',
+    ultimateName: 'Malevolent Shrine',
+    ultimateDescription:
+        'Unleashes an open-barrier domain of relentless Cleave & Dismantle, '
+        'granting +60% Global Strike and +55% Crit Multiplier.',
+    brushDescription: 'Crimson cursed shrine Torii & crisscrossing slash arcs',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Cleave & Dismantle',
+        description: '+35% Strike Damage and +30% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Divine Flame: Fuga',
+        description: '+45% Boss Damage and +25% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'World-Cutting Slash',
+        description: 'Every 7s bisects space for 11.0x guaranteed Crit ignoring 50% armor (2x vs Bosses).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Four Arms, Two Mouths',
+        description: '+35% Echo Strike Chance and +55% Crit Multiplier.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Disgraced One',
+        description: '+70% Global Strike and +45% Boss Damage.',
+      ),
+    ],
+  ),
+  PathId.gojo: PathSpec(
+    pathId: PathId.gojo,
+    statName: 'Six Eyes Limitless',
+    basicAttackName: 'Lapse: Blue',
+    ultimateName: 'Unlimited Void',
+    ultimateDescription:
+        'Overwhelms foes with infinite information, granting +30% Crit Chance, '
+        '+60% Crit Multiplier, and +50% Global Strike.',
+    brushDescription:
+        'Orbiting Blue & Red singularities converging into Hollow Purple',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Six Eyes Clarity',
+        description: '+25% Crit Chance and +25% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Cursed Technique Reversal: Red',
+        description: '+40% Strike Damage and +40% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Hollow Technique: Purple',
+        description: 'Every 8s erases the target for 12.0x guaranteed Crit ignoring 50% armor (2x vs Bosses).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'The Honored One',
+        description: '+60% Crit Multiplier and +25% Echo Strike Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Throughout Heaven and Earth',
+        description: '+65% Global Strike and +35% Boss Damage.',
+      ),
+    ],
+  ),
+  PathId.nanami: PathSpec(
+    pathId: PathId.nanami,
+    statName: 'Ratio Technique 7:3',
+    basicAttackName: 'Blunt Cleaver',
+    ultimateName: 'Overtime Binding Vow',
+    ultimateDescription:
+        'Clocking into Overtime unleashes restricted power, granting +35% Crit Chance, '
+        '+55% Crit Multiplier, and +40% Boss Damage.',
+    brushDescription: 'Bandaged blunt cleaver & glowing 7:3 ratio divider line',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: '7:3 Weak Point',
+        description: '+30% Crit Chance and +30% Crit Multiplier.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Collapse',
+        description: '+35% Strike Damage and +35% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Ratio: Black Flash',
+        description:
+            'Every 6.5s lands a 9.0x guaranteed Crit ignoring 50% armor.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Overtime Surge',
+        description: '+55% Crit Multiplier and +25% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Grade 1 Sorcerer',
+        description: '+50% Global Strike and +40% Boss Damage.',
+      ),
+    ],
+  ),
+  PathId.frieren: PathSpec(
+    pathId: PathId.frieren,
+    statName: 'Millennium Mana',
+    basicAttackName: 'Zoltraak',
+    ultimateName: 'The Height of Magic',
+    ultimateDescription:
+        'Releases a millennium of suppressed mana, granting +60% Global Strike '
+        'and +50% Boss Damage.',
+    brushDescription: 'Crimson-gemmed mage staff & concentric Zoltraak sigils',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Ordinary Offensive Magic',
+        description: '+30% Strike Damage and +25% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Mana Suppression',
+        description: '+25% Crit Chance and +45% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Zoltraak Barrage',
+        description: 'Every 7s fires soul-tracking beams for 10.0x Strike ignoring 50% armor (2x vs Bosses).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Spell to Make Flowers Bloom',
+        description: '+50% Crit Multiplier and +30% Echo Strike Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Frieren the Slayer',
+        description: '+65% Global Strike and +45% Boss Damage.',
+      ),
+    ],
+  ),
+  PathId.stark: PathSpec(
+    pathId: PathId.stark,
+    statName: 'Eisen’s Strength',
+    basicAttackName: 'Heavy Greataxe',
+    ultimateName: 'Lightning Strike',
+    ultimateDescription:
+        'Brings down an earth-cleaving greataxe blow granting +60% Global Strike '
+        'and +45% Boss Damage.',
+    brushDescription: 'Scarlet-edged greataxe & jagged cleave shockwave',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Dragon-Slayer Swing',
+        description: '+35% Strike Damage and +35% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'Vanguard Grit',
+        description: '+20% Crit Chance and +35% Crit Multiplier.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Lightning Strike Cleave',
+        description: 'Every 7s slams the greataxe for 10.5x Strike ignoring 50% armor (2x vs Bosses).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Cliff-Carving Practice',
+        description: '+45% Strike Damage and +20% Attack Speed.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'True Vanguard',
+        description: '+60% Global Strike and +45% Boss Damage.',
+      ),
+    ],
+  ),
+  PathId.himmel: PathSpec(
+    pathId: PathId.himmel,
+    statName: 'Hero’s Inspiration',
+    basicAttackName: 'Hero’s Slash',
+    ultimateName: 'Replica of the Hero’s Sword',
+    ultimateDescription:
+        'A true hero needs no chosen blade — grants +45% Attack Speed, '
+        '+45% Global Strike, and +35% Boss Damage.',
+    brushDescription:
+        'Gleaming hero’s longsword & drifting blue moonweed petals',
+    skills: <PathSkillSpec>[
+      PathSkillSpec(
+        unlockLevel: 20,
+        name: 'Blinding Hero’s Step',
+        description: '+35% Attack Speed and +20% Crit Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 40,
+        name: 'What Himmel Would Do',
+        description: '+35% Strike Damage and +35% Boss Damage.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 60,
+        name: 'Ten-Year Journey Slash',
+        description:
+            'Every 6s unleashes a 9.0x guaranteed Crit flurry (2x vs Bosses).',
+      ),
+      PathSkillSpec(
+        unlockLevel: 80,
+        name: 'Hero’s Party Bond',
+        description: '+45% Crit Multiplier and +30% Echo Strike Chance.',
+      ),
+      PathSkillSpec(
+        unlockLevel: 100,
+        name: 'Hero Himmel',
+        description: '+55% Global Strike and +40% Boss Damage.',
+      ),
+    ],
+  ),
 };

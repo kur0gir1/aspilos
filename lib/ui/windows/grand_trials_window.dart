@@ -290,14 +290,10 @@ class _TrialMonolithCard extends StatelessWidget {
     final active = activeTrial;
     if (active != null) {
       final currentTier = grandTrialTierForDamage(active.totalDamageDealt);
-      final nextBracket = currentTier < kGrandTrialBrackets.length
-          ? kGrandTrialBrackets[currentTier]
-          : null;
-      final progress = nextBracket == null
-          ? 1.0
-          : active.totalDamageDealt
-                .ratioTo(nextBracket.damageThreshold)
-                .clamp(0.0, 1.0);
+      final nextBracket = grandTrialBracketForTier(currentTier + 1);
+      final progress = active.totalDamageDealt
+          .ratioTo(nextBracket.damageThreshold)
+          .clamp(0.0, 1.0);
       final urgent = active.timeRemaining < 10.0;
 
       return DryBrushFrame(
@@ -413,10 +409,8 @@ class _TrialMonolithCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              nextBracket == null
-                  ? 'MAX BRACKET REACHED (TIER X) — PUSH PERSONAL BEST!'
-                  : 'Next Bracket (${nextBracket.label}): '
-                        '${nextBracket.damageThreshold.formatCompact()} dmg',
+              'Next Bracket (${nextBracket.label}): '
+              '${nextBracket.damageThreshold.formatCompact()} dmg',
               style: TextStyle(fontSize: 10.5, color: colors.inkMuted),
             ),
             const SizedBox(height: 8),
@@ -435,9 +429,7 @@ class _TrialMonolithCard extends StatelessWidget {
       );
     }
 
-    final nextBracket = record.highestTierCleared < kGrandTrialBrackets.length
-        ? kGrandTrialBrackets[record.highestTierCleared]
-        : null;
+    final nextBracket = grandTrialBracketForTier(record.highestTierCleared + 1);
 
     return DryBrushFrame(
       backgroundColor: colors.canvasBg,
@@ -466,7 +458,7 @@ class _TrialMonolithCard extends StatelessWidget {
                     ? colors.inkPrimary
                     : colors.surfaceRecessed,
                 child: Text(
-                  'TIER ${record.highestTierCleared}/${kGrandTrialBrackets.length}',
+                  'TIER ${record.highestTierCleared}',
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
@@ -498,7 +490,7 @@ class _TrialMonolithCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Best 60s Damage: ${record.bestDamage.formatCompact()}'
-                  '${nextBracket != null ? "  •  Next: ${nextBracket.damageThreshold.formatCompact()} (+${nextBracket.oracleInkReward} Ink)" : "  •  ALL TIERS CLEARED"}',
+                  '  •  Next (${nextBracket.label}): ${nextBracket.damageThreshold.formatCompact()} (+${nextBracket.oracleInkReward} Ink)',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,

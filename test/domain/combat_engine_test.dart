@@ -460,10 +460,11 @@ void main() {
       expect(bs.armorShred, closeTo(0.05, 1e-9));
 
       // Floor 100 boss has 10% armor -> Blacksmith cracks 5% -> deals 15 * 0.95 = 14.25.
-      final spawned = CombatEngine.spawnEnemyForFloor(
-        bs,
-        resetFloorTimers: true,
-      );
+      final spawned =
+          CombatEngine.spawnEnemyForFloor(bs, resetFloorTimers: true).copyWith(
+            enemyMaxHp: BigNum.fromInt(10000),
+            enemyCurrentHp: BigNum.fromInt(10000),
+          );
       final afterHit = _runTicks(spawned, 20, critRoll: (_) => false);
       final dmg = (spawned.enemyMaxHp - afterHit.enemyCurrentHp).toDouble();
       expect(dmg, closeTo(14.25, 1e-5));

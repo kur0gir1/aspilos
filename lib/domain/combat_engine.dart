@@ -1674,6 +1674,158 @@ class CombatEngine {
         guaranteedCrit: true,
         doubleOnBoss: true,
       ),
+      PathId.nezha => (
+        name: 'Samadhi Lotus Spear',
+        cooldownSeconds: 6.0,
+        multiplier: 8.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.gilgamesh => (
+        name: 'Enuma Elish',
+        cooldownSeconds: 9.0,
+        multiplier: 9.5,
+        ignoreHalfArmor: true,
+        guaranteedCrit: false,
+        doubleOnBoss: true,
+      ),
+      PathId.susanoo => (
+        name: 'Eight-Fold Tempest',
+        cooldownSeconds: 7.0,
+        multiplier: 8.5,
+        ignoreHalfArmor: false,
+        guaranteedCrit: true,
+        doubleOnBoss: false,
+      ),
+      PathId.anubis => (
+        name: 'Verdict of the Scales',
+        cooldownSeconds: 8.0,
+        multiplier: 8.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: false,
+        doubleOnBoss: true,
+      ),
+      PathId.athena => (
+        name: 'Nike’s Lance',
+        cooldownSeconds: 7.0,
+        multiplier: 7.5,
+        ignoreHalfArmor: true,
+        guaranteedCrit: true,
+        doubleOnBoss: false,
+      ),
+      PathId.cuChulainn => (
+        name: 'Soaring Spear of Barbed Death',
+        cooldownSeconds: 7.0,
+        multiplier: 9.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: true,
+        doubleOnBoss: true,
+      ),
+      PathId.tesla => (
+        name: 'Death Ray Discharge',
+        cooldownSeconds: 7.0,
+        multiplier: 8.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: true,
+        doubleOnBoss: false,
+      ),
+      PathId.daVinci => (
+        name: 'Ornithopter Barrage',
+        cooldownSeconds: 8.0,
+        multiplier: 7.5,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: false,
+      ),
+      PathId.simoHayha => (
+        name: '505th Round',
+        cooldownSeconds: 8.0,
+        multiplier: 10.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: true,
+        doubleOnBoss: true,
+      ),
+      PathId.bruceLee => (
+        name: 'One-Inch Shockwave',
+        cooldownSeconds: 5.5,
+        multiplier: 7.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: true,
+        doubleOnBoss: false,
+      ),
+      PathId.huaMulan => (
+        name: 'Magnolia Crescent',
+        cooldownSeconds: 6.5,
+        multiplier: 7.5,
+        ignoreHalfArmor: false,
+        guaranteedCrit: true,
+        doubleOnBoss: true,
+      ),
+      PathId.genghisKhan => (
+        name: 'Sky-Darkening Volley',
+        cooldownSeconds: 7.0,
+        multiplier: 8.5,
+        ignoreHalfArmor: false,
+        guaranteedCrit: false,
+        doubleOnBoss: true,
+      ),
+      PathId.mahoraga => (
+        name: 'Adapted Dismantle',
+        cooldownSeconds: 6.5,
+        multiplier: 9.5,
+        ignoreHalfArmor: true,
+        guaranteedCrit: false,
+        doubleOnBoss: true,
+      ),
+      PathId.sukuna => (
+        name: 'World-Cutting Slash',
+        cooldownSeconds: 7.0,
+        multiplier: 11.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: true,
+        doubleOnBoss: true,
+      ),
+      PathId.gojo => (
+        name: 'Hollow Technique: Purple',
+        cooldownSeconds: 8.0,
+        multiplier: 12.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: true,
+        doubleOnBoss: true,
+      ),
+      PathId.nanami => (
+        name: 'Ratio: Black Flash',
+        cooldownSeconds: 6.5,
+        multiplier: 9.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: true,
+        doubleOnBoss: false,
+      ),
+      PathId.frieren => (
+        name: 'Zoltraak Barrage',
+        cooldownSeconds: 7.0,
+        multiplier: 10.0,
+        ignoreHalfArmor: true,
+        guaranteedCrit: false,
+        doubleOnBoss: true,
+      ),
+      PathId.stark => (
+        name: 'Lightning Strike Cleave',
+        cooldownSeconds: 7.0,
+        multiplier: 10.5,
+        ignoreHalfArmor: true,
+        guaranteedCrit: false,
+        doubleOnBoss: true,
+      ),
+      PathId.himmel => (
+        name: 'Ten-Year Journey Slash',
+        cooldownSeconds: 6.0,
+        multiplier: 9.0,
+        ignoreHalfArmor: false,
+        guaranteedCrit: true,
+        doubleOnBoss: true,
+      ),
     };
   }
 
@@ -1772,6 +1924,90 @@ class CombatEngine {
       paths: Map<PathId, PathProgressState>.unmodifiable(nextPaths),
       gachaBanners: Map<GachaBannerId, GachaBannerState>.unmodifiable(
         nextBanners,
+      ),
+    );
+    return (state: updated, result: batch);
+  }
+
+  /// Executes `1x` or `10x` pulls on the Standard Scroll (Standard Paths only).
+  static ({CombatState state, GachaPullBatchResult? result}) pullStandardBanner(
+    CombatState state,
+    int count, {
+    math.Random? random,
+  }) {
+    final safeCount = count == 10 ? 10 : 1;
+    final cost = safeCount == 10 ? kStandardTenPullCost : kStandardPullCost;
+    if (state.oracleInk < cost) {
+      return (state: state, result: null);
+    }
+
+    final banner =
+        state.gachaBanners[GachaBannerId.standardClass] ??
+        const GachaBannerState(bannerId: GachaBannerId.standardClass);
+    final rng =
+        random ??
+        math.Random(
+          state.lastEpochMs ^
+              (banner.totalPulls * 0x517CC1B7) ^
+              state.tickCount,
+        );
+    final batch = GachaEngine.rollStandardBanner(
+      count: safeCount,
+      bannerState: banner,
+      constellations: <PathId, int>{
+        for (final entry in state.paths.entries)
+          entry.key: entry.value.constellationLevel,
+      },
+      highestFloor: state.highestFloor,
+      random: rng,
+      nextArtifactSeq: state.nextArtifactSeq,
+    );
+
+    final nextPaths = Map<PathId, PathProgressState>.of(state.paths);
+    var nextInk = state.oracleInk - cost;
+    var nextGold = state.gold;
+    var nextDust = state.inkDust;
+    var nextStones = state.reforgeStones;
+
+    for (final entry in batch.entries) {
+      if (entry.pathId != null) {
+        final pid = entry.pathId!;
+        final existing =
+            nextPaths[pid] ??
+            PathProgressState(
+              pathId: pid,
+              level: 1,
+              exp: BigNum.zero,
+              statLevel: 0,
+              isMastered: false,
+            );
+        nextPaths[pid] = existing.copyWith(
+          isUnlocked: true,
+          constellationLevel: entry.newConstellationLevel,
+        );
+        nextInk += entry.overflowRefundInk;
+        nextStones += entry.overflowRefundReforgeStones;
+      } else {
+        nextGold = nextGold + entry.bonusGold;
+        nextDust = nextDust + entry.bonusInkDust;
+        nextStones += entry.bonusReforgeStones;
+      }
+    }
+
+    final nextBanners = Map<GachaBannerId, GachaBannerState>.of(
+      state.gachaBanners,
+    )..[GachaBannerId.standardClass] = batch.updatedBannerState;
+
+    final updated = evaluateScribeMilestones(
+      state.copyWith(
+        oracleInk: nextInk,
+        gold: nextGold,
+        inkDust: nextDust,
+        reforgeStones: nextStones,
+        paths: Map<PathId, PathProgressState>.unmodifiable(nextPaths),
+        gachaBanners: Map<GachaBannerId, GachaBannerState>.unmodifiable(
+          nextBanners,
+        ),
       ),
     );
     return (state: updated, result: batch);

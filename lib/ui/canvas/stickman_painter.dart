@@ -435,6 +435,35 @@ class StickmanPainter extends CustomPainter {
           _drawWukongPlumes(canvas, rig, heroPaint, accentStrokePaint, j);
         case PathId.joan:
           _drawJoanStandard(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.nezha:
+          _drawNezhaFlameWheels(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.mahoraga:
+          _drawMahoragaWheel(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.gojo:
+          _drawGojoInfinity(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.sukuna:
+          _drawSukunaShrine(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.gilgamesh:
+        case PathId.athena:
+        case PathId.daVinci:
+          _drawAstronomerRing(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.susanoo:
+        case PathId.huaMulan:
+        case PathId.himmel:
+        case PathId.nanami:
+          _drawMusashiTwinBlades(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.anubis:
+        case PathId.frieren:
+        case PathId.tesla:
+          _drawMageInkOrbs(canvas, rig, inkFillPaint, accentStrokePaint, j);
+        case PathId.cuChulainn:
+        case PathId.genghisKhan:
+        case PathId.simoHayha:
+          _drawArcherLongbow(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.bruceLee:
+          _drawWukongPlumes(canvas, rig, heroPaint, accentStrokePaint, j);
+        case PathId.stark:
+          _drawWarriorGreatsword(canvas, rig, heroPaint, accentStrokePaint, j);
       }
     }
 
@@ -645,7 +674,13 @@ class StickmanPainter extends CustomPainter {
       case PathId.warrior:
       case PathId.arthur:
       case PathId.joan:
-        // Sumi-e katana / broadsword with crossguard + class-ink fuller.
+      case PathId.susanoo:
+      case PathId.huaMulan:
+      case PathId.himmel:
+      case PathId.gilgamesh:
+      case PathId.mahoraga:
+      case PathId.stark:
+        // Sumi-e katana / broadsword / greataxe with crossguard + class-ink fuller.
         final pommel = grip - dir * (u * 0.08);
         final guardL = grip + dir * (u * 0.04) + perp * (u * 0.09);
         final guardR = grip + dir * (u * 0.04) - perp * (u * 0.09);
@@ -656,9 +691,32 @@ class StickmanPainter extends CustomPainter {
           classStroke,
         );
         canvas.drawLine(j(guardL), j(guardR), classStroke);
+      case PathId.nezha:
+      case PathId.athena:
+      case PathId.cuChulainn:
+      case PathId.anubis:
+      case PathId.frieren:
+      case PathId.tesla:
+        // Long spear / mage staff / jackal staff with glowing class-ink tip.
+        final butt = grip - dir * (u * 0.24);
+        final spearTip = tip + dir * (u * 0.14);
+        canvas.drawLine(j(butt), j(spearTip), bladePaint);
+        canvas.drawCircle(j(spearTip), u * 0.05, classStroke);
+        canvas.drawLine(
+          j(spearTip - dir * (u * 0.10) + perp * (u * 0.06)),
+          j(spearTip - dir * (u * 0.10) - perp * (u * 0.06)),
+          classStroke,
+        );
       case PathId.rogue:
       case PathId.musashi:
-        // Twin blades: forward wakizashi + off-hand reverse tanto.
+      case PathId.sukuna:
+      case PathId.nanami:
+      case PathId.bruceLee:
+      case PathId.daVinci:
+      case PathId.gojo:
+      case PathId.simoHayha:
+      case PathId.genghisKhan:
+        // Twin blades / cleaver / focused strike silhouette.
         canvas.drawLine(j(grip - dir * (u * 0.05)), j(tip), bladePaint);
         canvas.drawLine(
           j(grip + perp * (u * 0.06)),
@@ -1793,7 +1851,12 @@ class StickmanPainter extends CustomPainter {
         );
         canvas.drawCircle(j(impactCenter), unit * 0.14, accentPaint);
       case PathId.joan:
-        // Piercing lance thrust + fluttering standard crest.
+      case PathId.nezha:
+      case PathId.cuChulainn:
+      case PathId.athena:
+      case PathId.simoHayha:
+      case PathId.genghisKhan:
+        // Piercing lance / spear / volley thrust + class crest.
         canvas.drawLine(
           j(impactCenter + Offset(-unit * 0.32, unit * 0.08)),
           j(impactCenter + Offset(unit * 0.30, -unit * 0.08)),
@@ -1804,6 +1867,34 @@ class StickmanPainter extends CustomPainter {
           unit * 0.09,
           accentPaint,
         );
+      case PathId.sukuna:
+      case PathId.nanami:
+      case PathId.mahoraga:
+      case PathId.susanoo:
+      case PathId.huaMulan:
+      case PathId.stark:
+      case PathId.himmel:
+        // Crisscrossing domain / heavy blade slashes.
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.34, -unit * 0.24)),
+          j(impactCenter + Offset(unit * 0.34, unit * 0.24)),
+          primaryPaint,
+        );
+        canvas.drawLine(
+          j(impactCenter + Offset(-unit * 0.30, unit * 0.24)),
+          j(impactCenter + Offset(unit * 0.30, -unit * 0.24)),
+          accentPaint,
+        );
+      case PathId.gojo:
+      case PathId.frieren:
+      case PathId.tesla:
+      case PathId.anubis:
+      case PathId.gilgamesh:
+      case PathId.daVinci:
+      case PathId.bruceLee:
+        // Arcane / energy / shockwave pulse rings.
+        canvas.drawCircle(j(impactCenter), unit * 0.22, primaryPaint);
+        canvas.drawCircle(j(impactCenter), unit * 0.11, accentPaint);
     }
   }
 
@@ -2147,13 +2238,37 @@ class StickmanPainter extends CustomPainter {
         canvas.drawCircle(j(impactCenter), unit * 0.32, boldPaint);
         canvas.drawCircle(j(impactCenter), unit * 0.18, corePaint);
       case PathId.joan:
-        // Radiant war-banner starburst.
+      case PathId.nezha:
+      case PathId.gilgamesh:
+      case PathId.susanoo:
+      case PathId.anubis:
+      case PathId.athena:
+      case PathId.cuChulainn:
+      case PathId.tesla:
+      case PathId.daVinci:
+      case PathId.simoHayha:
+      case PathId.bruceLee:
+      case PathId.huaMulan:
+      case PathId.genghisKhan:
+      case PathId.mahoraga:
+      case PathId.sukuna:
+      case PathId.gojo:
+      case PathId.nanami:
+      case PathId.frieren:
+      case PathId.stark:
+      case PathId.himmel:
+        // Radiant Mythic crit starburst & shockwave ring.
         canvas.drawLine(
-          j(impactCenter + Offset(-unit * 0.40, 0)),
-          j(impactCenter + Offset(unit * 0.40, 0)),
+          j(impactCenter + Offset(-unit * 0.42, 0)),
+          j(impactCenter + Offset(unit * 0.42, 0)),
           boldPaint,
         );
-        canvas.drawCircle(j(impactCenter), unit * 0.24, accentPaint);
+        canvas.drawLine(
+          j(impactCenter + Offset(0, -unit * 0.36)),
+          j(impactCenter + Offset(0, unit * 0.36)),
+          corePaint,
+        );
+        canvas.drawCircle(j(impactCenter), unit * 0.26, accentPaint);
     }
   }
 
@@ -2371,18 +2486,124 @@ class StickmanPainter extends CustomPainter {
           bold,
         );
       case PathId.joan:
-        // Orléans Rally: planted radiant war-banner behind enemy.
+      case PathId.nezha:
+      case PathId.gilgamesh:
+      case PathId.susanoo:
+      case PathId.anubis:
+      case PathId.athena:
+      case PathId.cuChulainn:
+      case PathId.tesla:
+      case PathId.daVinci:
+      case PathId.simoHayha:
+      case PathId.bruceLee:
+      case PathId.huaMulan:
+      case PathId.genghisKhan:
+      case PathId.mahoraga:
+      case PathId.sukuna:
+      case PathId.gojo:
+      case PathId.nanami:
+      case PathId.frieren:
+      case PathId.stark:
+      case PathId.himmel:
+        // Mythic ultimate domain burst.
         canvas.drawLine(
           j(center + Offset(0, -unit * 0.55)),
           j(center + Offset(0, unit * 0.45)),
           bold,
         );
         canvas.drawCircle(
-          j(center + Offset(0, -unit * 0.30)),
-          unit * 0.22,
+          j(center + Offset(0, -unit * 0.15)),
+          unit * (0.20 + 0.18 * t),
           thin,
         );
     }
+  }
+
+  void _drawNezhaFlameWheels(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    final u = rig.unit;
+    // Twin spinning Wind-Fire Wheels under both feet.
+    final wheelR = u * 0.11;
+    for (final foot in <Offset>[rig.frontFoot, rig.backFoot]) {
+      final c = foot + Offset(0, -wheelR * 0.4);
+      canvas.drawCircle(j(c), wheelR, accentPaint);
+      canvas.drawCircle(j(c), wheelR * 0.45, strokePaint);
+    }
+    // Flowing Red Armillary Sash arching behind shoulders.
+    final sash = Path()
+      ..moveTo(j(rig.shoulder + Offset(-u * 0.10, 0)).dx, j(rig.shoulder).dy)
+      ..quadraticBezierTo(
+        j(rig.shoulder + Offset(-u * 0.36, -u * 0.22)).dx,
+        j(rig.shoulder + Offset(-u * 0.36, -u * 0.22)).dy,
+        j(rig.hip + Offset(-u * 0.32, u * 0.08)).dx,
+        j(rig.hip + Offset(-u * 0.32, u * 0.08)).dy,
+      );
+    canvas.drawPath(sash, accentPaint);
+  }
+
+  void _drawMahoragaWheel(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    final u = rig.unit;
+    final center = rig.headCenter + Offset(-u * 0.08, -u * 0.26);
+    final r = u * 0.16;
+    canvas.drawCircle(j(center), r, accentPaint);
+    for (var i = 0; i < 8; i++) {
+      final a = (i * math.pi / 4.0) + (tickCount * 0.02);
+      final p1 = center + Offset(math.cos(a) * r * 0.4, math.sin(a) * r * 0.4);
+      final p2 =
+          center + Offset(math.cos(a) * r * 1.35, math.sin(a) * r * 1.35);
+      canvas.drawLine(j(p1), j(p2), strokePaint);
+    }
+  }
+
+  void _drawGojoInfinity(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    final u = rig.unit;
+    final center = rig.headCenter + Offset(0, -u * 0.20);
+    canvas.drawCircle(j(center + Offset(-u * 0.18, 0)), u * 0.07, accentPaint);
+    canvas.drawCircle(j(center + Offset(u * 0.18, 0)), u * 0.07, strokePaint);
+    canvas.drawCircle(j(center), u * 0.24, accentPaint);
+  }
+
+  void _drawSukunaShrine(
+    Canvas canvas,
+    _StickmanRig rig,
+    Paint strokePaint,
+    Paint accentPaint,
+    Offset Function(Offset) j,
+  ) {
+    final u = rig.unit;
+    final top = rig.headCenter + Offset(-u * 0.24, -u * 0.24);
+    canvas.drawLine(
+      j(top + Offset(-u * 0.18, 0)),
+      j(top + Offset(u * 0.18, 0)),
+      accentPaint,
+    );
+    canvas.drawLine(
+      j(top + Offset(-u * 0.10, 0)),
+      j(top + Offset(-u * 0.10, u * 0.34)),
+      strokePaint,
+    );
+    canvas.drawLine(
+      j(top + Offset(u * 0.10, 0)),
+      j(top + Offset(u * 0.10, u * 0.34)),
+      strokePaint,
+    );
   }
 
   void _drawArcherLongbow(

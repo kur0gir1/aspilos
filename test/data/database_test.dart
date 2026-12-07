@@ -168,7 +168,7 @@ void main() {
       expect(mage.statLevel, 12);
 
       expect((await migrated.getAllBaseStats()).length, 5);
-      expect((await migrated.getAllShrines()).length, 5);
+      expect((await migrated.getAllShrines()).length, ShrineType.values.length);
       expect(await migrated.getAllArtifactRows(), isEmpty);
     });
 

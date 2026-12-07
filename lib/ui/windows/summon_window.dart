@@ -25,9 +25,11 @@ class _SummonWindowState extends ConsumerState<SummonWindow> {
   void _triggerPull(int count) {
     final combat = ref.read(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
-    final result = _selectedBanner == GachaBannerId.mythClass
-        ? controller.pullMythBanner(count)
-        : controller.pullArtifactBanner(count);
+    final result = switch (_selectedBanner) {
+      GachaBannerId.mythClass => controller.pullMythBanner(count),
+      GachaBannerId.standardClass => controller.pullStandardBanner(count),
+      GachaBannerId.artifactSummon => controller.pullArtifactBanner(count),
+    };
     if (result == null) return;
     if (combat.hapticsEnabled) {
       HapticFeedback.mediumImpact();
@@ -68,11 +70,13 @@ class _SummonWindowState extends ConsumerState<SummonWindow> {
               Text(
                 '• Soft Pity starts at pull $kGachaSoftPityStart (+6.5% / pull).\n'
                 '• Hard Pity guarantees top tier at pull $kGachaHardPity.\n'
-                '• Mythic Altar: 2% base Class rate. 50/50 between 4 Myth Classes '
-                'and 12 Standard Classes. Losing 50/50 guarantees a Myth Class on '
-                'the next Class hit. Dupes upgrade Ink Imprints I0 → I6.\n'
-                '• Relic Forge: Drops Active Path artifacts gated by Highest Floor. '
-                '10x guarantees at least 1 top-2 unlocked rarity.\n'
+                '• Mythic Altar (100 Ink): 2% base Class rate. 50/50 between Myth '
+                'Legends and 12 Standard Classes. Losing 50/50 guarantees a Myth '
+                'Legend on the next Class hit. Dupes upgrade Ink Imprints I0 → I6.\n'
+                '• Standard Scroll (50 Ink): Pulls exclusively from the 12 Standard '
+                'Paths to level Standard Ink Imprints I0 → I6.\n'
+                '• Relic Forge (25 Shards): Drops Active Path artifacts gated by '
+                'Highest Floor. 10x guarantees at least 1 top-2 unlocked rarity.\n'
                 '• Oracle Ink: +1 per mob kill, +10 per boss kill.\n'
                 '• Relic Shards: +(tier+1) on drop, +2×(tier+1) on salvage.',
                 style: TextStyle(fontSize: 11, color: colors.inkBody),
@@ -113,14 +117,20 @@ class _SummonWindowState extends ConsumerState<SummonWindow> {
     final controller = ref.read(gameControllerProvider.notifier);
 
     final isMyth = _selectedBanner == GachaBannerId.mythClass;
+    final isStandard = _selectedBanner == GachaBannerId.standardClass;
+    final isRelic = _selectedBanner == GachaBannerId.artifactSummon;
     final bannerState =
         combat.gachaBanners[_selectedBanner] ??
         GachaBannerState(bannerId: _selectedBanner);
 
-    final singleCost = isMyth ? kMythPullCost : kArtifactPullCost;
-    final tenCost = isMyth ? kMythTenPullCost : kArtifactTenPullCost;
-    final balance = isMyth ? combat.oracleInk : combat.relicShards;
-    final currencyLabel = isMyth ? 'ORACLE INK' : 'RELIC SHARDS';
+    final singleCost = isMyth
+        ? kMythPullCost
+        : (isStandard ? kStandardPullCost : kArtifactPullCost);
+    final tenCost = isMyth
+        ? kMythTenPullCost
+        : (isStandard ? kStandardTenPullCost : kArtifactTenPullCost);
+    final balance = isRelic ? combat.relicShards : combat.oracleInk;
+    final currencyLabel = isRelic ? 'RELIC SHARDS' : 'ORACLE INK';
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(10),
@@ -208,19 +218,42 @@ class _SummonWindowState extends ConsumerState<SummonWindow> {
             children: [
               Expanded(
                 child: BrushButton(
-                  label: 'MYTHIC ALTAR',
+                  label: 'MYTHIC',
                   icon: BrushIconType.scroll,
                   isPrimary: isMyth,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
+                  ),
                   onPressed: () =>
                       setState(() => _selectedBanner = GachaBannerId.mythClass),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Expanded(
                 child: BrushButton(
-                  label: 'RELIC FORGE',
+                  label: 'STANDARD',
+                  icon: BrushIconType.paths,
+                  isPrimary: isStandard,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
+                  ),
+                  onPressed: () => setState(
+                    () => _selectedBanner = GachaBannerId.standardClass,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: BrushButton(
+                  label: 'RELICS',
                   icon: BrushIconType.artifact,
-                  isPrimary: !isMyth,
+                  isPrimary: isRelic,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 8,
+                  ),
                   onPressed: () => setState(
                     () => _selectedBanner = GachaBannerId.artifactSummon,
                   ),
@@ -241,8 +274,10 @@ class _SummonWindowState extends ConsumerState<SummonWindow> {
                     Expanded(
                       child: Text(
                         isMyth
-                            ? 'MYTHIC ALTAR · 4 MYTH / 12 STD'
-                            : 'RELIC FORGE · ${combat.activePath.displayName.toUpperCase()}',
+                            ? 'MYTHIC ALTAR · MYTH LEGENDS & HEROES'
+                            : (isStandard
+                                  ? 'STANDARD SCROLL · 12 STANDARD PATHS ONLY'
+                                  : 'RELIC FORGE · ${combat.activePath.displayName.toUpperCase()}'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -263,10 +298,14 @@ class _SummonWindowState extends ConsumerState<SummonWindow> {
                 const SizedBox(height: 6),
                 Text(
                   isMyth
-                      ? 'Featured Myth Heroes: Musashi, Arthur, Sun Wukong, Joan. '
-                            '50/50 with 12 Standard Classes; dupes raise Ink Imprints (I0–I6).'
-                      : 'Summons ${combat.activePath.displayName} artifacts scaled to '
-                            'Highest Floor (F${combat.highestFloor}).',
+                      ? 'Summon Myths, Legendary Humans, and Anime Legends (Nezha, '
+                            'Gilgamesh, Tesla, Mahoraga, Sukuna, Gojo, Frieren & more). '
+                            '50/50 with 12 Standard Paths; dupes raise Ink Imprints (I0–I6).'
+                      : (isStandard
+                            ? 'Half-cost Oracle Ink banner pulling exclusively from the '
+                                  '12 Standard Paths to raise Standard Ink Imprints (I0–I6).'
+                            : 'Summons ${combat.activePath.displayName} artifacts scaled to '
+                                  'Highest Floor (F${combat.highestFloor}).'),
                   style: TextStyle(fontSize: 11, color: colors.inkBody),
                 ),
                 const SizedBox(height: 8),

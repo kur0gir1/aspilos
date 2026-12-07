@@ -145,6 +145,32 @@ void main() {
         expect(namedProfile.characterLevelLabel, 'kur0gir1');
       },
     );
+
+    test('Standard Scroll banner pulls only Standard Paths, 35 Paths wired, and Grand Trials scale endlessly', () {
+      expect(PathId.standardPaths.length, 12);
+      expect(PathId.mythicPaths.length, 23);
+      expect(PathId.values.length, 35);
+
+      // Endless Grand Trial tiers beyond Tier 10 (1e45 -> +10 orders per tier)
+      expect(grandTrialTierForDamage(BigNum.normalize(1.0, 45)), 10);
+      expect(grandTrialTierForDamage(BigNum.normalize(1.0, 55)), 11);
+      expect(grandTrialTierForDamage(BigNum.normalize(1.0, 65)), 12);
+      expect(grandTrialBracketForTier(12).damageExponent, 65);
+
+      var state = CombatState.initial(nowEpochMs: 1000000)
+          .copyWith(oracleInk: 5000);
+      for (var i = 0; i < 6; i++) {
+        final outcome = CombatEngine.pullStandardBanner(state, 10);
+        expect(outcome.result, isNotNull);
+        state = outcome.state;
+        for (final entry in outcome.result!.entries) {
+          if (entry.pathId != null) {
+            expect(entry.pathId!.isMythic, isFalse);
+          }
+        }
+      }
+      expect(state.oracleInk, lessThanOrEqualTo(5000 - 3000 + 300));
+    });
   });
 
   group('Unlimited Offline 60s Grand Trials', () {

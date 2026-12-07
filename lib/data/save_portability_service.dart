@@ -1088,12 +1088,6 @@ class SavePortabilityService {
   static List<BossShrineUpgradesCompanion> _validateShrines(
     List<dynamic> list,
   ) {
-    if (list.length != ShrineType.values.length) {
-      throw const SaveImportException(
-        'invalid_shrines_count',
-        'shrines must contain all 5 entries.',
-      );
-    }
     final seen = <String>{};
     final companions = <BossShrineUpgradesCompanion>[];
     for (final item in list) {
@@ -1124,6 +1118,16 @@ class SavePortabilityService {
           level: Value(level),
         ),
       );
+    }
+    for (final shrine in ShrineType.values) {
+      if (!seen.contains(shrine.id)) {
+        companions.add(
+          BossShrineUpgradesCompanion.insert(
+            shrineId: shrine.id,
+            level: const Value(0),
+          ),
+        );
+      }
     }
     return companions;
   }

@@ -748,7 +748,7 @@ class _CanvasSection extends StatelessWidget {
             ),
           ),
           Positioned(
-            bottom: 8,
+            top: 32,
             left: 10,
             child: IgnorePointer(
               child: _ActiveSkillCooldownPill(combat: combat, colors: colors),
