@@ -54,8 +54,9 @@ void main() {
 
       expect(goldDrop(1).toDouble(), closeTo(25.0, 1e-9));
       expect(goldDrop(1, isBoss: true).toDouble(), closeTo(125.0, 1e-9));
-      expect(mobExpDrop(1).toDouble(), closeTo(35.0, 1e-9));
-      expect(mobExpDrop(1, isBoss: true).toDouble(), closeTo(175.0, 1e-9));
+      expect(mobExpDrop(1).toDouble(), closeTo(50.0, 1e-9));
+      expect(mobExpDrop(1, isBoss: true).toDouble(), closeTo(250.0, 1e-9));
+      expect(mobExpDrop(100) > mobExpDrop(50).scale(10.0), isTrue);
 
       expect(statUpgradeCost(0).toDouble(), closeTo(5.0, 1e-9));
       expect(
@@ -64,8 +65,8 @@ void main() {
       );
 
       expect(globalResonance(0).toDouble(), closeTo(1.0, 1e-9));
-      expect(globalResonance(1).toDouble(), closeTo(1.25, 1e-9));
-      expect(globalResonance(6).toDouble(), closeTo(3.814697, 1e-4));
+      expect(globalResonance(1).toDouble(), closeTo(1.45, 1e-9));
+      expect(globalResonance(6).toDouble(), closeTo(9.294114, 1e-4));
     });
 
     test('Discipline Sockets unlock automatically per maxed class with no 5-slot cap', () {

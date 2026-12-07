@@ -53,11 +53,13 @@ BigNum characterExpRequired(int level) {
   return BigNum.powBase(1.07, safeLevel).scale(60.0);
 }
 
-/// EXP dropped per kill on [floor]: $35 \times F^{1.20}$ ($5\times$ for bosses).
+/// EXP dropped per kill on [floor]: $50 \times F^{1.35} \times 1.055^{F - 1}$ ($5\times$ for bosses).
 BigNum mobExpDrop(int floor, {bool isBoss = false}) {
   assert(floor >= 1, 'Floor must be >= 1');
   final f = math.max(1, floor);
-  return BigNum.powBase(f.toDouble(), 1.20).scale(isBoss ? 175.0 : 35.0);
+  final base =
+      BigNum.powBase(f.toDouble(), 1.35) * BigNum.powBase(1.055, f - 1);
+  return base.scale(isBoss ? 250.0 : 50.0);
 }
 
 /// Active Path level scaling for dedicated material drops: $1 + 0.05 \times (L - 1)$.
@@ -149,10 +151,10 @@ BigNum statUpgradeCost(int statLevel, {double costMultiplier = 1.0}) {
   return BigNum.powBase(1.12, n).scale(kBaseCost * costMultiplier);
 }
 
-/// Account-wide Global Resonance multiplier: $1.25^M$.
+/// Account-wide Global Resonance multiplier: $1.45^M$.
 BigNum globalResonance(int masteredPathCount) {
   final m = masteredPathCount.clamp(0, PathId.values.length);
-  return BigNum.powBase(1.25, m);
+  return BigNum.powBase(1.45, m);
 }
 
 /// Estimates seconds needed to kill the boss on [floor] given [baseDps] and Ultimates.

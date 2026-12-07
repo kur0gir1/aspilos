@@ -2,13 +2,16 @@
 
 > *ἄσπιλος* — spotless, unblemished, stainless.
 
-**ÁSPILOS** is an offline-first incremental mobile RPG built with **Flutter (Dart 3.x)**, **Drift (SQLite)**, and **Riverpod**. Combat runs on a decoupled 20 Hz fixed-timestep simulation loop rendered as procedural sumi-e ink strokes (`CustomPainter`) on digital parchment with per-class accent colors, unique class attack & crit animations, and enemy-only yellow crit flashes — no raster character sprites, no prestige resets, and no Gold bloat.
+**ÁSPILOS** is an incremental mobile RPG built with **Flutter (Dart 3.x)**, **Drift (SQLite)**, and **Riverpod**. Combat runs on a decoupled 20 Hz fixed-timestep simulation loop rendered as procedural sumi-e ink strokes (`CustomPainter`) on digital parchment with per-class accent colors, unique class attack & crit animations, live receding skill/socket cooldown bars, and enemy-only yellow crit flashes — no raster character sprites and no prestige resets.
 
 ## Core Pillars
-- **Modular Path Mastery:** Level any of the 6 launch Paths (*Warrior, Mage, Rogue, Scribe, Cook, Blacksmith*) to Level 100 using its dedicated floor-dropped material (scaling with active Path level). Switch Paths freely at any time with permanent stat levels and persistent UI buy-mode state; mastered Paths unlock **Global Resonance** (`1.25^M`), an equippable **Ultimate Skill**, and a toggleable **Signature Brush Stroke**.
+- **16 Modular Paths & Ink Imprints (`I0`–`I6`):** Master 12 Standard Paths (*Warrior, Mage, Rogue, Scribe, Cook, Blacksmith, Archer, Monk, Alchemist, Puppeteer, Merchant, Astronomer*) and 4 Mythic Paths (*Musashi, Arthur, Sun Wukong, Joan*) to Level 100 using each Path's dedicated floor-dropped material. Switch Paths freely at any time; mastered Paths unlock **Global Resonance** (`1.45^M`), an equippable **Ultimate Skill**, and a toggleable **Signature Brush Stroke**. Duplicate summons raise **Ink Imprints (`I0`–`I6`)** for massive Specialty, DPS, Skill, and Ultimate scaling.
+- **Exponential Progression & Global Character Level:** Uncapped Global Character Level (displaying your custom Scribe moniker when set), Universal Gold Base Stats, Account Shrines, Path EXP, and Artifacts all scale smoothly from Floor 1 into deep endgame floors.
 - **Class-Locked 5-Piece Equipment:** Independent 5-slot loadouts per class with class-locked drops, **Equip Best**, **Auto Upgrade**, **Auto Salvage**, per-slot sumi-e piece icons, and separated main-stat / substat card layout.
-- **Discipline Socket Matrix:** Unlock up to 5 free-to-swap Ultimate slots at **Floors 100, 200, 300, 400, and 500**.
-- **Offline Boss Progression:** Algebraic resume projection (12h–24h Shrine cap, UTC rollback protection) advances through regular floors and 30s bosses while cached DPS passes the check, then camps before the first unbeatable boss wall to farm until login.
+- **Discipline Socket Matrix:** Unlock 1 Discipline Socket automatically for every mastered Path (up to 16 total). Timed Ultimates display a receding cooldown bar with a live seconds indicator; passive Ultimates render cleanly in their Path's accent color.
+- **Background 60s Monolith Grand Trials:** Challenge 4 unlimited infinite-HP DPS Monoliths (*Slate of Ash, Carved Golem, Fluttering Page*, and *Inkwell Vortex* for repeatable Path & Relic pulls) right in-place while main floor combat keeps running in the background. Abandoning early still settles full damage-scaled rewards.
+- **Scribe Profile & Save Portability:** Customize your Scribe moniker, vermilion **Hanko Seal Doctrine**, and milestone titles, with full JSON v6 + SHA-256 export/import.
+- **Away Boss Progression:** Algebraic resume projection (12h–24h Shrine cap, UTC rollback protection) advances through regular floors and 30s bosses while cached DPS passes the check, then camps before the first unbeatable boss wall to farm until return.
 - **Hybrid In-App Updates:** Routine Dart/UI updates deliver seamlessly via **Shorebird OTA** patches, with in-app **GitHub Releases** APK download + `SHA256SUMS.txt` verification + Android installer handoff for native upgrades.
 
 ## Documentation Map

@@ -489,7 +489,7 @@ void main() {
 
     test('ShrineType scales Boss Seal costs and respects max caps', () {
       expect(ShrineType.bossTimer.maxLevel, 15);
-      expect(ShrineType.bossTimer.bonusAtLevel(15), closeTo(15.0, 1e-9));
+      expect(ShrineType.bossTimer.bonusAtLevel(15), closeTo(30.0, 1e-9));
       expect(ShrineType.offlineCap.maxLevel, 12);
       expect(ShrineType.offlineCap.bonusAtLevel(12), closeTo(43200.0, 1e-9));
       expect(ShrineType.bossTimer.sealCostForLevel(0), greaterThan(0));
@@ -582,27 +582,88 @@ void main() {
         activePathStatLevel: 0,
       );
 
-      // Base 15 + Gold 20 + Warrior Lv0 (0) + Weapon (+100 * 1.8 = 180) = 215
-      expect(summary.totalFlatStrike.toDouble(), closeTo(215.0, 1e-6));
-      // Inkstone 40% + Warrior 2pc 25% + Prismatic Surge Rainbow(M=4 -> 95%) = 1.60
-      expect(summary.strikePercentBonus, closeTo(1.60, 1e-6));
-      // Base 1.0 + Gold 0.10 + Seal 0.20 = 1.30
-      expect(summary.attackSpeed, closeTo(1.30, 1e-6));
-      // Base 0.10 + Gold 0.05 + Sub 0.05 = 0.20
-      expect(summary.critChance, closeTo(0.20, 1e-6));
-      // Base 2.0 + Gold 0.20 + Warrior 4pc 0.15 = 2.35
-      expect(summary.critMultiplier, closeTo(2.35, 1e-6));
-      // 1.0 + Scroll 0.25 + Warrior 4pc 0.40 + Boss Bane Black 0.45 = 2.10
-      expect(summary.bossDamageMult, closeTo(2.10, 1e-6));
-      // 1.0 + Gold 0.50 + Shrine 0.60 + Mantle 0.30 + Gilded Seal White 0.25 = 2.65
-      expect(summary.goldMultiplier, closeTo(2.65, 1e-6));
-      // 1.0 + Gilded Seal White 0.25 = 1.25
-      expect(summary.materialMultiplier, closeTo(1.25, 1e-6));
-      // 0.12 base + 0.05 shrine = 0.17
-      expect(summary.artifactDropChance, closeTo(0.17, 1e-6));
-      expect(summary.bossTimerSeconds, closeTo(40.0, 1e-9));
+      final expectedWeaponFlat = 100.0 * 1.8 * kArtifactStatScaleBoost;
+      final expectedFlat =
+          kBaseStrike +
+          BaseStatType.strike.bigBonusAtLevel(4).toDouble() +
+          expectedWeaponFlat;
+      expect(summary.totalFlatStrike.toDouble(), closeTo(expectedFlat, 1e-4));
+      // Inkstone (40% * 2.5 = 1.00) + Warrior 2pc 25% + Prismatic Surge Rainbow(M=4 -> 95% * 2.5 = 2.375)
+      expect(
+        summary.strikePercentBonus,
+        closeTo(
+          0.40 * kArtifactStatScaleBoost +
+              0.25 +
+              0.95 * kArtifactStatScaleBoost,
+          1e-6,
+        ),
+      );
+      // Base 1.0 + Gold (5 * 0.05 = 0.25) + Seal (0.20 * 2.5 = 0.50) = 1.75
+      expect(
+        summary.attackSpeed,
+        closeTo(
+          1.0 +
+              BaseStatType.attackSpeed.bonusAtLevel(5) +
+              0.20 * kArtifactStatScaleBoost,
+          1e-6,
+        ),
+      );
+      // Base 0.10 + Gold (5 * 0.02 = 0.10) + Sub (0.05 * 2.5 = 0.125) = 0.325
+      expect(
+        summary.critChance,
+        closeTo(
+          0.10 +
+              BaseStatType.critChance.bonusAtLevel(5) +
+              0.05 * kArtifactStatScaleBoost,
+          1e-6,
+        ),
+      );
+      // Base 2.0 + Gold critMult(4) + Warrior 4pc 0.15
+      expect(
+        summary.critMultiplier,
+        closeTo(2.0 + BaseStatType.critMultiplier.bonusAtLevel(4) + 0.15, 1e-6),
+      );
+      // 1.0 + Scroll (0.25 * 2.5) + Warrior 4pc 0.40 + Boss Bane Black (0.45 * 2.5)
+      expect(
+        summary.bossDamageMult,
+        closeTo(
+          1.0 +
+              0.25 * kArtifactStatScaleBoost +
+              0.40 +
+              0.45 * kArtifactStatScaleBoost,
+          1e-6,
+        ),
+      );
+      // 1.0 + Gold + Shrine + Mantle + Gilded Seal White
+      expect(
+        summary.goldMultiplier,
+        closeTo(
+          1.0 +
+              BaseStatType.goldGain.bonusAtLevel(5) +
+              ShrineType.goldMultiplier.bonusAtLevel(4) +
+              (0.30 + 0.25) * kArtifactStatScaleBoost,
+          1e-6,
+        ),
+      );
+      // 1.0 + Gilded Seal White (0.25 * 2.5)
+      expect(
+        summary.materialMultiplier,
+        closeTo(1.0 + 0.25 * kArtifactStatScaleBoost, 1e-6),
+      );
+      // 0.12 base + 5 * 0.02 shrine = 0.22
+      expect(
+        summary.artifactDropChance,
+        closeTo(0.12 + ShrineType.artifactDrop.bonusAtLevel(5), 1e-6),
+      );
+      expect(
+        summary.bossTimerSeconds,
+        closeTo(30.0 + ShrineType.bossTimer.bonusAtLevel(10), 1e-9),
+      );
       expect(summary.offlineCapSeconds, 86400);
-      expect(summary.salvageYieldMultiplier, closeTo(1.30, 1e-6));
+      expect(
+        summary.salvageYieldMultiplier,
+        closeTo(1.0 + ShrineType.salvageYield.bonusAtLevel(6), 1e-6),
+      );
       expect(
         summary.globalResonance.toDouble(),
         closeTo(globalResonance(4).toDouble(), 1e-6),
@@ -619,20 +680,39 @@ void main() {
         final leveled = PlayerStatSummary.compute(totalPathLevelUps: 10);
 
         expect(leveled.totalPathLevelUps, 10);
-        expect(leveled.pathLevelUpStrikeBonus, closeTo(30.0, 1e-9));
-        expect(leveled.pathLevelUpApsBonus, closeTo(0.05, 1e-9));
-        expect(leveled.pathLevelUpCritChanceBonus, closeTo(0.005, 1e-9));
-        expect(leveled.pathLevelUpCritMultBonus, closeTo(0.10, 1e-9));
+        final expectedStrikeBonus = characterLevelStrikeBonus(10).toDouble();
+        expect(
+          leveled.pathLevelUpStrikeBonus.toDouble(),
+          closeTo(expectedStrikeBonus, 1e-6),
+        );
+        expect(
+          leveled.pathLevelUpApsBonus,
+          closeTo(10 * kPathLevelUpApsBonus, 1e-9),
+        );
+        expect(
+          leveled.pathLevelUpCritChanceBonus,
+          closeTo(10 * kPathLevelUpCritChanceBonus, 1e-9),
+        );
+        expect(
+          leveled.pathLevelUpCritMultBonus,
+          closeTo(10 * kPathLevelUpCritMultBonus, 1e-9),
+        );
         expect(
           leveled.totalFlatStrike.toDouble() -
               baseline.totalFlatStrike.toDouble(),
-          closeTo(30.0, 1e-9),
+          closeTo(expectedStrikeBonus, 1e-6),
         );
-        expect(leveled.attackSpeed - baseline.attackSpeed, closeTo(0.05, 1e-9));
-        expect(leveled.critChance - baseline.critChance, closeTo(0.005, 1e-9));
+        expect(
+          leveled.attackSpeed - baseline.attackSpeed,
+          closeTo(10 * kPathLevelUpApsBonus, 1e-9),
+        );
+        expect(
+          leveled.critChance - baseline.critChance,
+          closeTo(10 * kPathLevelUpCritChanceBonus, 1e-9),
+        );
         expect(
           leveled.critMultiplier - baseline.critMultiplier,
-          closeTo(0.10, 1e-9),
+          closeTo(10 * kPathLevelUpCritMultBonus, 1e-9),
         );
         expect(leveled.effectiveDps > baseline.effectiveDps, isTrue);
       },

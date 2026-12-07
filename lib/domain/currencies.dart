@@ -8,10 +8,27 @@ import 'path_id.dart';
 import 'scribe_profile.dart';
 
 const double kBaseArtifactDropChance = 0.12;
-const double kPathLevelUpStrikeBonus = 3.0;
-const double kPathLevelUpApsBonus = 0.005;
-const double kPathLevelUpCritChanceBonus = 0.0005;
-const double kPathLevelUpCritMultBonus = 0.01;
+const double kPathLevelUpStrikeBonus = 15.0;
+const double kPathLevelUpStrikePercentBonus = 0.05;
+const double kPathLevelUpApsBonus = 0.015;
+const double kPathLevelUpCritChanceBonus = 0.0025;
+const double kPathLevelUpCritMultBonus = 0.05;
+const double kArtifactStatScaleBoost = 2.5;
+
+/// Exponential flat Strike bonus granted by Global Character Level-Ups.
+BigNum characterLevelStrikeBonus(int levelUps) {
+  final n = math.max(0, levelUps);
+  if (n == 0) return BigNum.zero;
+  return (BigNum.powBase(1.08, n) - BigNum.one).scale(80.0) +
+      BigNum.fromDouble(kPathLevelUpStrikeBonus * n);
+}
+
+/// Account-wide power multiplier granted by Global Character Level-Ups.
+BigNum characterLevelPowerMultiplier(int levelUps) {
+  final n = math.max(0, levelUps);
+  if (n == 0) return BigNum.one;
+  return BigNum.powBase(1.025, n);
+}
 
 /// Universal base stats purchasable with Gold (`specs.md §5.10`).
 enum BaseStatType {
@@ -21,7 +38,7 @@ enum BaseStatType {
     maxLevel: null,
     baseCost: 10.0,
     costGrowth: 1.15,
-    bonusPerLevel: 5.0,
+    bonusPerLevel: 25.0,
   ),
   attackSpeed(
     id: 'attack_speed',
@@ -29,7 +46,7 @@ enum BaseStatType {
     maxLevel: 100,
     baseCost: 25.0,
     costGrowth: 1.22,
-    bonusPerLevel: 0.02,
+    bonusPerLevel: 0.05,
   ),
   critChance(
     id: 'crit_chance',
@@ -37,7 +54,7 @@ enum BaseStatType {
     maxLevel: 50,
     baseCost: 40.0,
     costGrowth: 1.25,
-    bonusPerLevel: 0.01,
+    bonusPerLevel: 0.02,
   ),
   critMultiplier(
     id: 'crit_multiplier',
@@ -45,7 +62,7 @@ enum BaseStatType {
     maxLevel: 100,
     baseCost: 30.0,
     costGrowth: 1.20,
-    bonusPerLevel: 0.05,
+    bonusPerLevel: 0.15,
   ),
   goldGain(
     id: 'gold_gain',
@@ -53,7 +70,7 @@ enum BaseStatType {
     maxLevel: null,
     baseCost: 15.0,
     costGrowth: 1.18,
-    bonusPerLevel: 0.10,
+    bonusPerLevel: 0.25,
   );
 
   const BaseStatType({
@@ -85,12 +102,34 @@ enum BaseStatType {
     return cost < BigNum.one ? BigNum.one : cost;
   }
 
+  /// Exponential BigNum bonus for [BaseStatType.strike] (or exact bonus for others).
+  BigNum bigBonusAtLevel(int level) {
+    final safeLevel = math.max(0, level);
+    final cap = maxLevel;
+    final effective = cap == null ? safeLevel : math.min(safeLevel, cap);
+    if (effective == 0) return BigNum.zero;
+    if (this == BaseStatType.strike) {
+      return (BigNum.powBase(1.09, effective) - BigNum.one).scale(120.0) +
+          BigNum.fromDouble(effective * bonusPerLevel);
+    }
+    return BigNum.fromDouble(bonusAtLevel(effective));
+  }
+
   /// Total cumulative bonus granted at [level].
   double bonusAtLevel(int level) {
     final safeLevel = math.max(0, level);
     final cap = maxLevel;
     final effective = cap == null ? safeLevel : math.min(safeLevel, cap);
-    return effective * bonusPerLevel;
+    if (effective == 0) return 0.0;
+    return switch (this) {
+      BaseStatType.strike => bigBonusAtLevel(effective).toDouble(),
+      BaseStatType.critMultiplier =>
+        effective * bonusPerLevel * (1.0 + effective / 50.0),
+      BaseStatType.goldGain =>
+        effective * bonusPerLevel * (1.0 + effective / 40.0),
+      BaseStatType.attackSpeed ||
+      BaseStatType.critChance => effective * bonusPerLevel,
+    };
   }
 }
 
@@ -110,7 +149,7 @@ enum ShrineType {
     maxLevel: 20,
     baseSealCost: 2,
     sealCostStep: 2,
-    bonusPerLevel: 0.01,
+    bonusPerLevel: 0.02,
   ),
   bossTimer(
     id: 'boss_timer',
@@ -118,7 +157,7 @@ enum ShrineType {
     maxLevel: 15,
     baseSealCost: 2,
     sealCostStep: 2,
-    bonusPerLevel: 1.0,
+    bonusPerLevel: 2.0,
   ),
   offlineCap(
     id: 'offline_cap',
@@ -134,7 +173,7 @@ enum ShrineType {
     maxLevel: 20,
     baseSealCost: 1,
     sealCostStep: 2,
-    bonusPerLevel: 0.15,
+    bonusPerLevel: 0.35,
   ),
   salvageYield(
     id: 'salvage_yield',
@@ -142,7 +181,7 @@ enum ShrineType {
     maxLevel: 20,
     baseSealCost: 1,
     sealCostStep: 2,
-    bonusPerLevel: 0.05,
+    bonusPerLevel: 0.15,
   );
 
   const ShrineType({
@@ -209,6 +248,8 @@ class PlayerStatSummary {
     required this.globalResonance,
     required this.effectiveDps,
     required this.activeSetBonuses,
+    this.pathLevelUpStrikePercentBonus = 0.0,
+    this.characterPowerMultiplier = BigNum.one,
     this.superCritChance = 0.0,
     this.echoStrikeChance = 0.0,
     this.corrosionDamageMult = 1.0,
@@ -216,7 +257,9 @@ class PlayerStatSummary {
   });
 
   final int totalPathLevelUps;
-  final double pathLevelUpStrikeBonus;
+  final BigNum pathLevelUpStrikeBonus;
+  final double pathLevelUpStrikePercentBonus;
+  final BigNum characterPowerMultiplier;
   final double pathLevelUpApsBonus;
   final double pathLevelUpCritChanceBonus;
   final double pathLevelUpCritMultBonus;
@@ -300,26 +343,28 @@ class PlayerStatSummary {
       return mastered;
     }
 
-    final lvlUpStrike = safeLevelUps * kPathLevelUpStrikeBonus;
+    final lvlUpStrike = characterLevelStrikeBonus(safeLevelUps);
+    final lvlUpStrikePercent = safeLevelUps * kPathLevelUpStrikePercentBonus;
+    final charPowerMult = characterLevelPowerMultiplier(safeLevelUps);
     final lvlUpAps = safeLevelUps * kPathLevelUpApsBonus;
     final lvlUpCritChance = safeLevelUps * kPathLevelUpCritChanceBonus;
     final lvlUpCritMult = safeLevelUps * kPathLevelUpCritMultBonus;
 
-    var flatStrike = BigNum.fromDouble(
-      formulas.kBaseStrike +
-          lvlUpStrike +
-          BaseStatType.strike.bonusAtLevel(
-            baseStatLevels[BaseStatType.strike] ?? 0,
-          ),
-    );
+    var flatStrike =
+        BigNum.fromDouble(formulas.kBaseStrike) +
+        lvlUpStrike +
+        BaseStatType.strike.bigBonusAtLevel(
+          baseStatLevels[BaseStatType.strike] ?? 0,
+        );
     final warriorN = effectiveSpecialty(PathId.warrior);
     if (warriorN > 0) {
       flatStrike =
           flatStrike +
-          (BigNum.powBase(1.04, warriorN) - BigNum.one).scale(200.0);
+          (BigNum.powBase(1.055, warriorN) - BigNum.one).scale(300.0);
     }
 
-    var strikePercentBonus = hankoDoctrine?.strikePercentBonus ?? 0.0;
+    var strikePercentBonus =
+        lvlUpStrikePercent + (hankoDoctrine?.strikePercentBonus ?? 0.0);
     var apsBonus =
         lvlUpAps +
         BaseStatType.attackSpeed.bonusAtLevel(
@@ -332,7 +377,7 @@ class PlayerStatSummary {
         BaseStatType.critChance.bonusAtLevel(
           baseStatLevels[BaseStatType.critChance] ?? 0,
         ) +
-        0.01 * effectiveSpecialty(PathId.archer) +
+        0.015 * effectiveSpecialty(PathId.archer) +
         (equippedUltimates.contains(PathId.archer)
             ? 0.15 * ultMult(PathId.archer)
             : 0.0) +
@@ -343,7 +388,7 @@ class PlayerStatSummary {
         BaseStatType.critMultiplier.bonusAtLevel(
           baseStatLevels[BaseStatType.critMultiplier] ?? 0,
         ) +
-        0.15 * effectiveSpecialty(PathId.rogue) +
+        0.25 * effectiveSpecialty(PathId.rogue) +
         (hankoDoctrine?.critMultBonus ?? 0.0);
 
     var bossDamageBonus = hankoDoctrine?.bossDamageBonus ?? 0.0;
@@ -354,10 +399,10 @@ class PlayerStatSummary {
         ShrineType.goldMultiplier.bonusAtLevel(
           shrineLevels[ShrineType.goldMultiplier] ?? 0,
         ) +
-        0.05 * effectiveSpecialty(PathId.merchant) +
+        0.12 * effectiveSpecialty(PathId.merchant) +
         (hankoDoctrine?.goldBonus ?? 0.0);
     var materialBonus =
-        0.04 * effectiveSpecialty(PathId.blacksmith) +
+        0.08 * effectiveSpecialty(PathId.blacksmith) +
         (equippedUltimates.contains(PathId.blacksmith)
             ? 0.35 * ultMult(PathId.blacksmith)
             : 0.0) +
@@ -367,16 +412,16 @@ class PlayerStatSummary {
         ShrineType.artifactDrop.bonusAtLevel(
           shrineLevels[ShrineType.artifactDrop] ?? 0,
         ) +
-        0.003 * effectiveSpecialty(PathId.merchant) +
+        0.005 * effectiveSpecialty(PathId.merchant) +
         (hankoDoctrine?.artifactDropBonus ?? 0.0);
 
-    var echoStrikeChance = (0.015 * effectiveSpecialty(PathId.monk)).clamp(
+    var echoStrikeChance = (0.02 * effectiveSpecialty(PathId.monk)).clamp(
       0.0,
       0.95,
     );
-    var corrosionBonus = (0.02 * effectiveSpecialty(PathId.alchemist)).clamp(
+    var corrosionBonus = (0.035 * effectiveSpecialty(PathId.alchemist)).clamp(
       0.0,
-      1.20,
+      3.0,
     );
     var skillCdReduction = (0.01 * effectiveSpecialty(PathId.astronomer)).clamp(
       0.0,
@@ -542,25 +587,26 @@ class PlayerStatSummary {
     }
 
     void applyRoll(ArtifactStatType type, double value) {
+      final boosted = value * kArtifactStatScaleBoost;
       switch (type) {
         case ArtifactStatType.flatStrike:
-          flatStrike = flatStrike + BigNum.fromDouble(value);
+          flatStrike = flatStrike + BigNum.fromDouble(boosted);
         case ArtifactStatType.strikePercent:
-          strikePercentBonus += value / 100.0;
+          strikePercentBonus += boosted / 100.0;
         case ArtifactStatType.attackSpeedPercent:
-          apsBonus += value / 100.0;
+          apsBonus += boosted / 100.0;
         case ArtifactStatType.critChancePercent:
-          critChanceRaw += value / 100.0;
+          critChanceRaw += boosted / 100.0;
         case ArtifactStatType.critMultiplierPercent:
-          critMultiplierRaw += value / 100.0;
+          critMultiplierRaw += boosted / 100.0;
         case ArtifactStatType.bossDamagePercent:
-          bossDamageBonus += value / 100.0;
+          bossDamageBonus += boosted / 100.0;
         case ArtifactStatType.goldPercent:
-          goldBonus += value / 100.0;
+          goldBonus += boosted / 100.0;
         case ArtifactStatType.materialDropPercent:
-          materialBonus += value / 100.0;
+          materialBonus += boosted / 100.0;
         case ArtifactStatType.artifactDropPercent:
-          artifactDropRaw += value / 100.0;
+          artifactDropRaw += boosted / 100.0;
       }
     }
 
@@ -760,7 +806,7 @@ class PlayerStatSummary {
     final salvageYieldMultiplier = 1.0 + salvageBonus;
 
     final resonance = formulas.globalResonance(safeM);
-    final scaledStrike = flatStrike.scale(
+    final scaledStrike = (flatStrike * charPowerMult).scale(
       (1.0 + strikePercentBonus) * constDpsMult * socketConstellationOverdrive,
     );
 
@@ -789,10 +835,10 @@ class PlayerStatSummary {
     final BigNum dotDps;
     final mageN = effectiveSpecialty(PathId.mage);
     if (activePath == PathId.mage) {
-      final dotRate = (1.0 + 0.15 * mageN) * constSkillMult;
+      final dotRate = (1.0 + 0.30 * mageN) * constSkillMult;
       dotDps = (scaledStrike * resonance).scale(dotRate * corrosionDamageMult);
     } else if (equippedUltimates.contains(PathId.mage)) {
-      final dotRate = (1.0 + 0.15 * mageN) * ultMult(PathId.mage);
+      final dotRate = (1.0 + 0.30 * mageN) * ultMult(PathId.mage);
       dotDps = (scaledStrike * resonance).scale(
         0.10 * dotRate * corrosionDamageMult,
       );
@@ -802,7 +848,7 @@ class PlayerStatSummary {
 
     final BigNum summonDps;
     final puppeteerN = effectiveSpecialty(PathId.puppeteer);
-    final craneRate = 1.0 + 0.20 * puppeteerN;
+    final craneRate = 1.0 + 0.35 * puppeteerN;
     var craneFactor = 0.0;
     if (activePath == PathId.puppeteer && activePathLevel >= 20) {
       craneFactor += (activePathLevel >= 100 ? 0.875 : 0.35) * constSkillMult;
@@ -819,6 +865,8 @@ class PlayerStatSummary {
     return PlayerStatSummary(
       totalPathLevelUps: safeLevelUps,
       pathLevelUpStrikeBonus: lvlUpStrike,
+      pathLevelUpStrikePercentBonus: lvlUpStrikePercent,
+      characterPowerMultiplier: charPowerMult,
       pathLevelUpApsBonus: lvlUpAps,
       pathLevelUpCritChanceBonus: lvlUpCritChance,
       pathLevelUpCritMultBonus: lvlUpCritMult,

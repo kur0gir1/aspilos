@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/combat_engine.dart';
 import '../../domain/formulas.dart';
 import '../../domain/path_catalog.dart';
 import '../../domain/path_id.dart';
@@ -20,7 +21,14 @@ class SocketsWindow extends ConsumerWidget {
     ref.watch(
       gameControllerProvider.select((s) {
         final c = s.combat;
-        return (c.paths, c.sockets, c.hapticsEnabled);
+        return (
+          c.paths,
+          c.sockets,
+          c.hapticsEnabled,
+          c.ultimateTimerAccumulator,
+          c.bossElapsedSeconds,
+          c.isBossEncounter,
+        );
       }),
     );
     final combat = ref.read(gameControllerProvider).combat;
@@ -73,6 +81,9 @@ class SocketsWindow extends ConsumerWidget {
                 bonusSockets: combat.bonusSocketCount,
               ),
               equipped: combat.sockets[i],
+              cooldownInfo: combat.sockets[i] != null
+                  ? CombatEngine.socketCooldownInfo(combat, combat.sockets[i]!)
+                  : null,
               onTap: () => showSocketPickerSheet(context, i),
             ),
             const SizedBox(height: 8),
@@ -89,6 +100,7 @@ class _SocketRowCard extends StatelessWidget {
     required this.requiredMastered,
     required this.unlocked,
     required this.equipped,
+    required this.cooldownInfo,
     required this.onTap,
   });
 
@@ -96,13 +108,20 @@ class _SocketRowCard extends StatelessWidget {
   final int requiredMastered;
   final bool unlocked;
   final PathId? equipped;
+  final ({double totalSeconds, double remainingSeconds})? cooldownInfo;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).extension<AspilosColors>()!;
     final spec = equipped != null ? kPathCatalog[equipped!] : null;
+    final pathColor = equipped != null ? colors.pathColorFor(equipped!) : null;
     final classNoun = requiredMastered == 1 ? 'CLASS' : 'CLASSES';
+    final cd = cooldownInfo;
+    final isReady = cd != null && cd.remainingSeconds <= 0.05;
+    final remainingFraction = cd == null || cd.totalSeconds <= 0.0 || isReady
+        ? 0.0
+        : (cd.remainingSeconds / cd.totalSeconds).clamp(0.0, 1.0);
 
     return Semantics(
       button: true,
@@ -115,50 +134,95 @@ class _SocketRowCard extends StatelessWidget {
         onTap: onTap,
         child: DryBrushFrame(
           backgroundColor: equipped != null
-              ? colors.inkPrimary
+              ? pathColor!.withValues(alpha: 0.14)
               : (unlocked ? colors.canvasBg : colors.surfaceRecessed),
-          borderColor: equipped != null
-              ? colors.inkPrimary
-              : colors.borderControl,
+          borderColor: equipped != null ? pathColor! : colors.borderControl,
           isSelected: equipped != null,
-          padding: const EdgeInsets.all(10),
-          child: Row(
+          padding: EdgeInsets.zero,
+          child: Stack(
             children: [
-              BrushIcon(
-                type: unlocked ? BrushIconType.socket : BrushIconType.lock,
-                size: 18,
-                color: equipped != null
-                    ? colors.onInkPrimary
-                    : colors.inkPrimary,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // Timed ultimates: bar fills full on trigger and recedes to 0 until refreshed.
+              if (equipped != null && remainingFraction > 0.0)
+                Positioned.fill(
+                  child: FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: remainingFraction,
+                    child: ColoredBox(
+                      color: pathColor!.withValues(alpha: 0.28),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(
                   children: [
-                    Text(
-                      !unlocked
-                          ? 'SOCKET ${socketIndex + 1} [LOCKED — MAX $requiredMastered $classNoun]'
-                          : (spec == null
-                                ? 'SOCKET ${socketIndex + 1} [EMPTY — TAP TO EQUIP]'
-                                : 'SOCKET ${socketIndex + 1}: '
-                                      '${spec.ultimateName.toUpperCase()}'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: equipped != null
-                            ? colors.onInkPrimary
-                            : colors.inkPrimary,
+                    BrushIcon(
+                      type: unlocked
+                          ? BrushIconType.socket
+                          : BrushIconType.lock,
+                      size: 18,
+                      color: equipped != null ? pathColor! : colors.inkPrimary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  !unlocked
+                                      ? 'SOCKET ${socketIndex + 1} [LOCKED — MAX $requiredMastered $classNoun]'
+                                      : (spec == null
+                                            ? 'SOCKET ${socketIndex + 1} [EMPTY — TAP TO EQUIP]'
+                                            : 'SOCKET ${socketIndex + 1}: '
+                                                  '${spec.ultimateName.toUpperCase()}'),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: equipped != null
+                                        ? pathColor!
+                                        : colors.inkPrimary,
+                                  ),
+                                ),
+                              ),
+                              if (equipped != null && cd != null)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  color: isReady
+                                      ? colors.statusSuccess
+                                      : pathColor!,
+                                  child: Text(
+                                    isReady
+                                        ? 'READY'
+                                        : '${cd.remainingSeconds.toStringAsFixed(1)}s',
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                      color: Color(0xFFFFFFFF),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (spec != null)
+                            Text(
+                              '${equipped!.displayName}: ${spec.ultimateDescription}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: colors.inkBody,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    if (spec != null)
-                      Text(
-                        '${equipped!.displayName}: ${spec.ultimateDescription}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: colors.onInkPrimary,
-                        ),
-                      ),
                   ],
                 ),
               ),

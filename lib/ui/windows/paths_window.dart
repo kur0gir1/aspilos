@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/bignum.dart';
+import '../../domain/combat_engine.dart';
 import '../../domain/formulas.dart';
 import '../../domain/path_catalog.dart';
 import '../../domain/path_id.dart';
@@ -42,11 +43,18 @@ class PathsWindow extends ConsumerWidget {
     ref.watch(
       gameControllerProvider.select((s) {
         final c = s.combat;
-        return (c.activePath, c.paths, c.materials, c.hapticsEnabled);
+        return (
+          c.activePath,
+          c.paths,
+          c.materials,
+          c.hapticsEnabled,
+          c.skillCooldownRemaining,
+        );
       }),
     );
     final combat = ref.read(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
+    final activeBurstInfo = CombatEngine.activeBurstSkillInfo(combat);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(10),
@@ -70,6 +78,9 @@ class PathsWindow extends ConsumerWidget {
               progress: combat.paths[pathId]!,
               materialStock: combat.materials[pathId.materialId] ?? BigNum.zero,
               isActive: combat.activePath == pathId,
+              activeBurstInfo: combat.activePath == pathId
+                  ? activeBurstInfo
+                  : null,
               onSelect: () {
                 if (combat.hapticsEnabled) {
                   HapticFeedback.selectionClick();
@@ -94,6 +105,7 @@ class _PathCard extends StatelessWidget {
     required this.materialStock,
     required this.isActive,
     required this.onSelect,
+    this.activeBurstInfo,
   });
 
   final PathId pathId;
@@ -102,6 +114,8 @@ class _PathCard extends StatelessWidget {
   final dynamic progress;
   final BigNum materialStock;
   final bool isActive;
+  final ({String name, double totalCooldownSeconds, double remainingSeconds})?
+  activeBurstInfo;
   final VoidCallback onSelect;
 
   @override
@@ -162,7 +176,7 @@ class _PathCard extends StatelessWidget {
                             ),
                             color: colors.surfaceRecessed,
                             child: Text(
-                              'C$cLevel',
+                              'I$cLevel',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
@@ -209,15 +223,16 @@ class _PathCard extends StatelessWidget {
                     if (isActive) ...[
                       const SizedBox(height: 6),
                       for (final skill in spec.skills)
-                        Text(
-                          '${progress.level >= skill.unlockLevel ? '[ON]' : '[Lv.${skill.unlockLevel}]'} '
-                          '${skill.name}: ${skill.description}',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: progress.level >= skill.unlockLevel
-                                ? colors.inkBody
-                                : colors.inkMuted,
-                          ),
+                        _SkillCooldownLine(
+                          skill: skill,
+                          unlocked: progress.level >= skill.unlockLevel,
+                          burstInfo:
+                              activeBurstInfo != null &&
+                                  activeBurstInfo!.name == skill.name
+                              ? activeBurstInfo
+                              : null,
+                          pathColor: pathColor,
+                          colors: colors,
                         ),
                     ],
                   ],
@@ -225,6 +240,74 @@ class _PathCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SkillCooldownLine extends StatelessWidget {
+  const _SkillCooldownLine({
+    required this.skill,
+    required this.unlocked,
+    required this.burstInfo,
+    required this.pathColor,
+    required this.colors,
+  });
+
+  final PathSkillSpec skill;
+  final bool unlocked;
+  final ({String name, double totalCooldownSeconds, double remainingSeconds})?
+  burstInfo;
+  final Color pathColor;
+  final AspilosColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final cd = burstInfo;
+    if (cd != null && unlocked) {
+      final isReady = cd.remainingSeconds <= 0.05;
+      final remainingFraction = cd.totalCooldownSeconds <= 0.0 || isReady
+          ? 0.0
+          : (cd.remainingSeconds / cd.totalCooldownSeconds).clamp(0.0, 1.0);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 3),
+        child: Stack(
+          children: [
+            if (remainingFraction > 0.0)
+              Positioned.fill(
+                child: FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: remainingFraction,
+                  child: ColoredBox(color: pathColor.withValues(alpha: 0.22)),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Text(
+                '${isReady ? "[READY]" : "[${cd.remainingSeconds.toStringAsFixed(1)}s]"} '
+                '${skill.name}: ${skill.description}',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: colors.inkPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final statusTag = unlocked ? '[ON]' : '[Lv.${skill.unlockLevel}]';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Text(
+        '$statusTag ${skill.name}: ${skill.description}',
+        style: TextStyle(
+          fontSize: 10,
+          color: unlocked ? colors.inkBody : colors.inkMuted,
         ),
       ),
     );

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/ota_update_service.dart';
 import '../domain/artifact.dart';
 import '../domain/bignum.dart';
+import '../domain/combat_engine.dart';
 import '../domain/combat_state.dart';
 import '../domain/formulas.dart';
 import '../domain/offline_projection.dart';
@@ -653,7 +654,7 @@ class _CanvasSection extends StatelessWidget {
                 Text(
                   'F${combat.currentFloor} • '
                   '${combat.isBossEncounter ? "BOSS" : "${combat.floorKills}/$kKillsPerFloor"} '
-                  '• CHAR Lv.${combat.characterLevel} • '
+                  '• ${combat.scribeProfile.characterLevelLabel} Lv.${combat.characterLevel} • '
                   '${combat.activePath.displayName.toUpperCase()} Lv.${activeProgress.level}',
                   style: TextStyle(
                     fontSize: 12,
@@ -744,6 +745,86 @@ class _CanvasSection extends StatelessWidget {
                   },
                 ),
               ),
+            ),
+          ),
+          Positioned(
+            bottom: 8,
+            left: 10,
+            child: IgnorePointer(
+              child: _ActiveSkillCooldownPill(combat: combat, colors: colors),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActiveSkillCooldownPill extends StatelessWidget {
+  const _ActiveSkillCooldownPill({required this.combat, required this.colors});
+
+  final CombatState combat;
+  final AspilosColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final info = CombatEngine.activeBurstSkillInfo(combat);
+    if (info == null) return const SizedBox.shrink();
+    final isReady = info.remainingSeconds <= 0.05;
+    // Bar fills full when triggered and recedes down to 0 until refreshed.
+    final remainingFraction = info.totalCooldownSeconds <= 0.0 || isReady
+        ? 0.0
+        : (info.remainingSeconds / info.totalCooldownSeconds).clamp(0.0, 1.0);
+    final pathColor = colors.pathColorFor(combat.activePath);
+
+    return Container(
+      constraints: const BoxConstraints(minWidth: 128, maxWidth: 210),
+      decoration: BoxDecoration(
+        color: colors.canvasBg.withValues(alpha: 0.92),
+        border: Border.all(
+          color: isReady ? pathColor : colors.borderControl,
+          width: isReady ? 1.5 : 1.0,
+        ),
+      ),
+      child: Stack(
+        children: [
+          if (remainingFraction > 0.0)
+            Positioned.fill(
+              child: FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: remainingFraction,
+                child: ColoredBox(color: pathColor.withValues(alpha: 0.24)),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    info.name.toUpperCase(),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: isReady ? pathColor : colors.inkPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  isReady
+                      ? 'READY'
+                      : '${info.remainingSeconds.toStringAsFixed(1)}s',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                    color: isReady ? colors.statusSuccess : colors.inkPrimary,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

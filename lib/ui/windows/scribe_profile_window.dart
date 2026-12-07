@@ -315,7 +315,7 @@ class _ScribeProfileWindowState extends ConsumerState<ScribeProfileWindow> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'SCRIBE MONIKER (1–24 CHARS · OFFLINE)',
+                  'SCRIBE MONIKER (1–24 CHARS)',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -619,7 +619,7 @@ class _ScribeProfileWindowState extends ConsumerState<ScribeProfileWindow> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '100% offline. Auto-cleans clipboard whitespace, quotes, and code fences.',
+                  'Auto-cleans clipboard whitespace, quotes, and code fences.',
                   style: TextStyle(fontSize: 10.5, color: colors.inkMuted),
                 ),
                 const SizedBox(height: 8),

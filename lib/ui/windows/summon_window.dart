@@ -70,7 +70,7 @@ class _SummonWindowState extends ConsumerState<SummonWindow> {
                 '• Hard Pity guarantees top tier at pull $kGachaHardPity.\n'
                 '• Mythic Altar: 2% base Class rate. 50/50 between 4 Myth Classes '
                 'and 12 Standard Classes. Losing 50/50 guarantees a Myth Class on '
-                'the next Class hit. Dupes upgrade Constellations C0 → C6.\n'
+                'the next Class hit. Dupes upgrade Ink Imprints I0 → I6.\n'
                 '• Relic Forge: Drops Active Path artifacts gated by Highest Floor. '
                 '10x guarantees at least 1 top-2 unlocked rarity.\n'
                 '• Oracle Ink: +1 per mob kill, +10 per boss kill.\n'
@@ -264,7 +264,7 @@ class _SummonWindowState extends ConsumerState<SummonWindow> {
                 Text(
                   isMyth
                       ? 'Featured Myth Heroes: Musashi, Arthur, Sun Wukong, Joan. '
-                            '50/50 with 12 Standard Classes; dupes raise Constellations (C0–C6).'
+                            '50/50 with 12 Standard Classes; dupes raise Ink Imprints (I0–I6).'
                       : 'Summons ${combat.activePath.displayName} artifacts scaled to '
                             'Highest Floor (F${combat.highestFloor}).',
                   style: TextStyle(fontSize: 11, color: colors.inkBody),

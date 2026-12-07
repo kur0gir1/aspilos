@@ -74,44 +74,29 @@ double constellationUltimateMultiplier(
   return 1.0;
 }
 
-/// Bonus Discipline Sockets unlocked by reaching C6 Constellations:
-/// - `+1` bonus socket per C6 Mythic Path
-/// - `+1` bonus socket per 3 C6 Standard Paths
-int constellationBonusSockets(Map<PathId, int> constellations) {
-  var mythC6 = 0;
-  var stdC6 = 0;
-  for (final entry in constellations.entries) {
-    if (entry.value >= kMaxConstellationLevel) {
-      if (entry.key.isMythic) {
-        mythC6 += 1;
-      } else {
-        stdC6 += 1;
-      }
-    }
-  }
-  return mythC6 + (stdC6 ~/ 3);
-}
+/// Bonus Discipline Sockets from Imprints (disabled: sockets unlock strictly 1 per mastered Path).
+int constellationBonusSockets(Map<PathId, int> constellations) => 0;
 
-/// Human-readable summary of each Constellation tier (`1..6`) for UI cards.
+/// Human-readable summary of each Ink Imprint tier (`1..6`) for UI cards.
 String constellationTierSummary(int tier, {bool isMythic = false}) {
   final spec = constellationSpecialtyMultiplier(tier, isMythic: isMythic);
   final dps = constellationDpsMultiplier(tier, isMythic: isMythic);
   return switch (tier) {
     1 =>
-      'C1 · Awakening: ${spec.toStringAsFixed(1)}× Specialty, ${dps.toStringAsFixed(2)}× Path DPS',
+      'I1 · First Stroke: ${spec.toStringAsFixed(1)}× Specialty, ${dps.toStringAsFixed(2)}× Path DPS',
     2 =>
-      'C2 · Skill Overdrive: Path Skills ${isMythic ? "2.25×" : "1.75×"} potency + ${dps.toStringAsFixed(2)}× DPS',
+      'I2 · Ink Overdrive: Path Skills ${isMythic ? "2.25×" : "1.75×"} potency + ${dps.toStringAsFixed(2)}× DPS',
     3 =>
-      'C3 · Resonance Surge: ${spec.toStringAsFixed(1)}× Specialty, ${dps.toStringAsFixed(2)}× Path DPS',
+      'I3 · Deep Resonance: ${spec.toStringAsFixed(1)}× Specialty, ${dps.toStringAsFixed(2)}× Path DPS',
     4 =>
-      'C4 · Socket Ascension: Socketed Ultimate ${isMythic ? "2.25×" : "1.75×"} potency (global!)',
+      'I4 · Seal Ascension: Socketed Ultimate ${isMythic ? "2.25×" : "1.75×"} potency (global!)',
     5 =>
-      'C5 · Apex Conduit: ${spec.toStringAsFixed(1)}× Specialty, ${dps.toStringAsFixed(2)}× Path DPS',
+      'I5 · Apex Conduit: ${spec.toStringAsFixed(1)}× Specialty, ${dps.toStringAsFixed(2)}× Path DPS',
     6 =>
       isMythic
-          ? 'C6 · MYTHIC SOVEREIGN: 14× Specialty, 15× DPS, 4× Skills, 3.5× Ultimate +1 Bonus Socket!'
-          : 'C6 · GRAND SOVEREIGN: 8.5× Specialty, 8× DPS, 3× Skills, 2.5× Ultimate (+1 Socket per 3 C6)!',
-    _ => 'C0 · Base',
+          ? 'I6 · MYTHIC IMPRINT: 14× Specialty, 15× DPS, 4× Skills, 3.5× Ultimate!'
+          : 'I6 · GRAND IMPRINT: 8.5× Specialty, 8× DPS, 3× Skills, 2.5× Ultimate!',
+    _ => 'I0 · Base',
   };
 }
 
@@ -339,12 +324,12 @@ class GachaEngine {
         }
 
         final subtitle = wasNew
-            ? 'MYTH UNLOCKED · C0'
+            ? 'MYTH UNLOCKED · I0'
             : (refundInk > 0
-                  ? 'MAX C6 · +$refundStones Reforge, +$refundInk Ink'
+                  ? 'MAX I6 · +$refundStones Reforge, +$refundInk Ink'
                   : (winMyth
-                        ? 'MYTH CONSTELLATION · C$nextC'
-                        : '50/50 STANDARD · C$nextC'));
+                        ? 'MYTH IMPRINT · I$nextC'
+                        : '50/50 STANDARD · I$nextC'));
 
         entries.add(
           GachaPullEntry(

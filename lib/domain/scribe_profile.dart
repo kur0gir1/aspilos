@@ -206,8 +206,8 @@ const List<ScribeTitleSpec> kScribeTitleCatalog = <ScribeTitleSpec>[
   ),
   ScribeTitleSpec(
     titleKey: 'title_c6',
-    displayTitle: 'Constellation Sovereign',
-    unlockRequirement: 'Reach Constellation C6 on any Path.',
+    displayTitle: 'Imprint Sovereign',
+    unlockRequirement: 'Reach Imprint I6 on any Path.',
   ),
   ScribeTitleSpec(
     titleKey: 'title_trial_ash',
@@ -225,9 +225,14 @@ const List<ScribeTitleSpec> kScribeTitleCatalog = <ScribeTitleSpec>[
     unlockRequirement: 'Clear Tier I+ in Fluttering Page Grand Trial.',
   ),
   ScribeTitleSpec(
+    titleKey: 'title_trial_vortex',
+    displayTitle: 'Vortex Weaver',
+    unlockRequirement: 'Clear Tier I+ in Inkwell Vortex Grand Trial.',
+  ),
+  ScribeTitleSpec(
     titleKey: 'title_trial_master',
     displayTitle: 'Unbound Archivist',
-    unlockRequirement: 'Reach Tier V+ in all three Grand Trials.',
+    unlockRequirement: 'Reach Tier V+ in all Grand Trials.',
   ),
 ];
 
@@ -285,6 +290,12 @@ class ScribeProfileState {
   final Map<String, ScribeTitleState> titles;
 
   HankoDoctrine get doctrine => hankoDoctrineFor(hankoRadical);
+
+  bool get hasCustomUsername =>
+      username.trim().isNotEmpty && username.trim() != 'Scribe';
+
+  String get characterLevelLabel =>
+      hasCustomUsername ? username.trim() : 'CHAR';
 
   int get unlockedTitleCount => titles.values.where((t) => t.isUnlocked).length;
 

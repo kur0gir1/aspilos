@@ -219,9 +219,10 @@ class _BaseStatCard extends StatelessWidget {
   final bool hapticsEnabled;
   final VoidCallback onUpgrade;
 
-  String _formatBonus(BaseStatType type, double bonus) {
+  String _formatBonus(BaseStatType type, int level) {
+    final bonus = type.bonusAtLevel(level);
     return switch (type) {
-      BaseStatType.strike => '+${bonus.toStringAsFixed(0)}',
+      BaseStatType.strike => '+${type.bigBonusAtLevel(level).formatCompact()}',
       BaseStatType.attackSpeed => '+${bonus.toStringAsFixed(2)}/s',
       BaseStatType.critChance => '+${(bonus * 100).toStringAsFixed(1)}%',
       BaseStatType.critMultiplier => '+${bonus.toStringAsFixed(2)}x',
@@ -235,7 +236,6 @@ class _BaseStatCard extends StatelessWidget {
     final cost = stat.costForLevel(level);
     final isMaxed = stat.maxLevel != null && level >= stat.maxLevel!;
     final canAfford = !isMaxed && gold >= cost;
-    final bonus = stat.bonusAtLevel(level);
 
     return DryBrushFrame(
       padding: const EdgeInsets.all(8),
@@ -255,7 +255,7 @@ class _BaseStatCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Bonus: ${_formatBonus(stat, bonus)}',
+                  'Bonus: ${_formatBonus(stat, level)}',
                   style: TextStyle(fontSize: 11, color: colors.inkBody),
                 ),
               ],

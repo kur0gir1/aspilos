@@ -7,7 +7,7 @@ import '../../state/game_controller.dart';
 import '../../theme/aspilos_colors.dart';
 import '../widgets/brush_frame.dart';
 
-/// Unlimited 100% offline 60-second infinite-HP Monolith Grand Trials window.
+/// Unlimited 60-second background Monolith Grand Trials window.
 class GrandTrialsWindow extends ConsumerWidget {
   const GrandTrialsWindow({super.key});
 
@@ -35,7 +35,7 @@ class GrandTrialsWindow extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'GRAND TRIALS · 60s INFINITE-HP MONOLITHS',
+                        'GRAND TRIALS · 60s MONOLITHS',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -45,8 +45,8 @@ class GrandTrialsWindow extends ConsumerWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Zero stamina, zero daily gates, 100% offline. '
-                        'Rewards scale with total damage dealt in 60s.',
+                        'Runs in the background while floor combat continues. '
+                        'Rewards scale with total damage dealt (even if abandoned early).',
                         style: TextStyle(fontSize: 11, color: colors.inkMuted),
                       ),
                     ],
@@ -56,17 +56,6 @@ class GrandTrialsWindow extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 8),
-          if (active != null) ...[
-            _ActiveTrialPanel(
-              active: active,
-              colors: colors,
-              onAbandon: () {
-                if (combat.hapticsEnabled) HapticFeedback.mediumImpact();
-                controller.abandonGrandTrial();
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
           if (lastResult != null) ...[
             _TrialResultCard(
               result: lastResult,
@@ -85,172 +74,20 @@ class GrandTrialsWindow extends ConsumerWidget {
               record:
                   combat.grandTrials[trialId] ??
                   GrandTrialRecordState(trialId: trialId),
-              isCurrentlyActive: active?.trialId == trialId,
+              activeTrial: active?.trialId == trialId ? active : null,
               anyTrialActive: active != null,
               colors: colors,
               onStart: () {
                 if (combat.hapticsEnabled) HapticFeedback.selectionClick();
                 controller.startGrandTrial(trialId);
               },
+              onAbandon: () {
+                if (combat.hapticsEnabled) HapticFeedback.mediumImpact();
+                controller.abandonGrandTrial();
+              },
             ),
             const SizedBox(height: 8),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ActiveTrialPanel extends StatelessWidget {
-  const _ActiveTrialPanel({
-    required this.active,
-    required this.colors,
-    required this.onAbandon,
-  });
-
-  final ActiveGrandTrialState active;
-  final AspilosColors colors;
-  final VoidCallback onAbandon;
-
-  @override
-  Widget build(BuildContext context) {
-    final currentTier = grandTrialTierForDamage(active.totalDamageDealt);
-    final nextBracket = currentTier < kGrandTrialBrackets.length
-        ? kGrandTrialBrackets[currentTier]
-        : null;
-    final progress = nextBracket == null
-        ? 1.0
-        : active.totalDamageDealt
-              .ratioTo(nextBracket.damageThreshold)
-              .clamp(0.0, 1.0);
-    final urgent = active.timeRemaining < 10.0;
-
-    return DryBrushFrame(
-      backgroundColor: colors.surfaceRecessed,
-      borderColor: urgent ? colors.statusDanger : colors.inkPrimary,
-      isSelected: true,
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'LIVE: ${active.trialId.displayName.toUpperCase()}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: colors.inkPrimary,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                color: urgent ? colors.statusDanger : colors.inkPrimary,
-                child: Text(
-                  '${active.timeRemaining.toStringAsFixed(1)}s',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                    color: urgent
-                        ? const Color(0xFFFFFFFF)
-                        : colors.onInkPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (active.trialId.hasAlternatingBarrier) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              color: active.isBarrierActive
-                  ? colors.statusWarning.withValues(alpha: 0.16)
-                  : colors.statusSuccess.withValues(alpha: 0.16),
-              child: Text(
-                active.isBarrierActive
-                    ? '[INK BARRIER · -90% DMG] Switches in ${active.cycleTimeRemaining.toStringAsFixed(1)}s'
-                    : '[EXPOSED PARCHMENT · 2.25× BURST!] Switches in ${active.cycleTimeRemaining.toStringAsFixed(1)}s',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: active.isBarrierActive
-                      ? colors.statusWarning
-                      : colors.statusSuccess,
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'TOTAL DAMAGE',
-                    style: TextStyle(fontSize: 10, color: colors.inkMuted),
-                  ),
-                  Text(
-                    active.totalDamageDealt.formatCompact(),
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: colors.inkPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'AVG DPS · TIER $currentTier',
-                    style: TextStyle(fontSize: 10, color: colors.inkMuted),
-                  ),
-                  Text(
-                    '${active.currentAverageDps.formatCompact()}/s',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: colors.inkBody,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-            value: progress,
-            minHeight: 7,
-            backgroundColor: colors.canvasBg,
-            color: colors.inkPrimary,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            nextBracket == null
-                ? 'MAX BRACKET REACHED (TIER X) — PUSH PERSONAL BEST!'
-                : 'Next Bracket (${nextBracket.label}): '
-                      '${nextBracket.damageThreshold.formatCompact()} dmg',
-            style: TextStyle(fontSize: 10.5, color: colors.inkMuted),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(48, 40),
-              foregroundColor: colors.statusDanger,
-              side: BorderSide(color: colors.statusDanger, width: 1.5),
-              shape: const RoundedRectangleBorder(),
-            ),
-            onPressed: onAbandon,
-            child: const Text('ABANDON TRIAL & RETURN TO FLOOR'),
-          ),
         ],
       ),
     );
@@ -284,7 +121,7 @@ class _TrialResultCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'TRIAL COMPLETE · ${result.trialId.displayName.toUpperCase()}',
+                  '${result.wasAbandoned ? "TRIAL SETTLED" : "TRIAL COMPLETE"} · ${result.trialId.displayName.toUpperCase()}',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -344,13 +181,19 @@ class _TrialResultCard extends StatelessWidget {
               ),
               if (result.gainedOracleInk > 0)
                 _RewardChip(
-                  label: '+${result.gainedOracleInk} Oracle Ink (Milestone)',
+                  label: '+${result.gainedOracleInk} Oracle Ink',
+                  colors: colors,
+                  highlight: true,
+                ),
+              if (result.gainedRelicShards > 0)
+                _RewardChip(
+                  label: '+${result.gainedRelicShards} Relic Shards',
                   colors: colors,
                   highlight: true,
                 ),
               if (result.gainedBossSeals > 0)
                 _RewardChip(
-                  label: '+${result.gainedBossSeals} Boss Seals (Milestone)',
+                  label: '+${result.gainedBossSeals} Boss Seals',
                   colors: colors,
                   highlight: true,
                 ),
@@ -427,31 +270,179 @@ class _TrialMonolithCard extends StatelessWidget {
   const _TrialMonolithCard({
     required this.trialId,
     required this.record,
-    required this.isCurrentlyActive,
+    required this.activeTrial,
     required this.anyTrialActive,
     required this.colors,
     required this.onStart,
+    required this.onAbandon,
   });
 
   final GrandTrialId trialId;
   final GrandTrialRecordState record;
-  final bool isCurrentlyActive;
+  final ActiveGrandTrialState? activeTrial;
   final bool anyTrialActive;
   final AspilosColors colors;
   final VoidCallback onStart;
+  final VoidCallback onAbandon;
 
   @override
   Widget build(BuildContext context) {
+    final active = activeTrial;
+    if (active != null) {
+      final currentTier = grandTrialTierForDamage(active.totalDamageDealt);
+      final nextBracket = currentTier < kGrandTrialBrackets.length
+          ? kGrandTrialBrackets[currentTier]
+          : null;
+      final progress = nextBracket == null
+          ? 1.0
+          : active.totalDamageDealt
+                .ratioTo(nextBracket.damageThreshold)
+                .clamp(0.0, 1.0);
+      final urgent = active.timeRemaining < 10.0;
+
+      return DryBrushFrame(
+        backgroundColor: colors.surfaceRecessed,
+        borderColor: urgent ? colors.statusDanger : colors.inkPrimary,
+        isSelected: true,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'LIVE · ${trialId.displayName.toUpperCase()}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: colors.inkPrimary,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  color: urgent ? colors.statusDanger : colors.inkPrimary,
+                  child: Text(
+                    '${active.timeRemaining.toStringAsFixed(1)}s',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: urgent
+                          ? const Color(0xFFFFFFFF)
+                          : colors.onInkPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (trialId.hasAlternatingBarrier) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                color: active.isBarrierActive
+                    ? colors.statusWarning.withValues(alpha: 0.16)
+                    : colors.statusSuccess.withValues(alpha: 0.16),
+                child: Text(
+                  active.isBarrierActive
+                      ? '[INK BARRIER · -90% DMG] Switches in ${active.cycleTimeRemaining.toStringAsFixed(1)}s'
+                      : '[EXPOSED PARCHMENT · 2.25× BURST!] Switches in ${active.cycleTimeRemaining.toStringAsFixed(1)}s',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: active.isBarrierActive
+                        ? colors.statusWarning
+                        : colors.statusSuccess,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'TOTAL DAMAGE (RUNNING IN BACKGROUND)',
+                      style: TextStyle(fontSize: 10, color: colors.inkMuted),
+                    ),
+                    Text(
+                      active.totalDamageDealt.formatCompact(),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: colors.inkPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'AVG DPS · TIER $currentTier',
+                      style: TextStyle(fontSize: 10, color: colors.inkMuted),
+                    ),
+                    Text(
+                      '${active.currentAverageDps.formatCompact()}/s',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: colors.inkBody,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            LinearProgressIndicator(
+              value: progress,
+              minHeight: 7,
+              backgroundColor: colors.canvasBg,
+              color: colors.inkPrimary,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              nextBracket == null
+                  ? 'MAX BRACKET REACHED (TIER X) — PUSH PERSONAL BEST!'
+                  : 'Next Bracket (${nextBracket.label}): '
+                        '${nextBracket.damageThreshold.formatCompact()} dmg',
+              style: TextStyle(fontSize: 10.5, color: colors.inkMuted),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(48, 40),
+                foregroundColor: colors.statusDanger,
+                side: BorderSide(color: colors.statusDanger, width: 1.5),
+                shape: const RoundedRectangleBorder(),
+              ),
+              onPressed: onAbandon,
+              child: const Text('ABANDON & CLAIM REWARDS'),
+            ),
+          ],
+        ),
+      );
+    }
+
     final nextBracket = record.highestTierCleared < kGrandTrialBrackets.length
         ? kGrandTrialBrackets[record.highestTierCleared]
         : null;
 
     return DryBrushFrame(
-      backgroundColor: isCurrentlyActive
-          ? colors.surfaceRecessed
-          : colors.canvasBg,
-      borderColor: isCurrentlyActive ? colors.inkPrimary : colors.borderControl,
-      isSelected: isCurrentlyActive,
+      backgroundColor: colors.canvasBg,
+      borderColor: colors.borderControl,
+      isSelected: false,
       padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -528,11 +519,7 @@ class _TrialMonolithCard extends StatelessWidget {
                 shape: const RoundedRectangleBorder(),
               ),
               onPressed: anyTrialActive ? null : onStart,
-              child: Text(
-                isCurrentlyActive
-                    ? 'IN PROGRESS...'
-                    : 'CHALLENGE MONOLITH (60s · UNLIMITED)',
-              ),
+              child: const Text('CHALLENGE MONOLITH (60s · BACKGROUND)'),
             ),
           ),
         ],

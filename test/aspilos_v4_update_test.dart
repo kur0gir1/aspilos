@@ -73,7 +73,7 @@ void main() {
         PathId.mage: 6,
         PathId.rogue: 6,
       });
-      expect(bonus, 2); // +1 from C6 Mythic +1 from 3 C6 Standard
+      expect(bonus, 0); // Sockets unlock strictly 1 per mastered Path
 
       final c0Stats = PlayerStatSummary.compute(
         activePath: mythPath,
@@ -88,6 +88,63 @@ void main() {
       );
       expect(c6Stats.effectiveDps > c0Stats.effectiveDps.scale(10.0), isTrue);
     });
+  });
+
+  group('Background Grand Trials, Abandon Rewards & Inkwell Vortex', () {
+    test(
+      'Grand Trial runs in background while main floor combat continues',
+      () {
+        var state = CombatState.initial(nowEpochMs: 1000000)
+            .copyWith(currentFloor: 20, highestFloor: 20);
+        state = CombatEngine.spawnEnemyForFloor(state, resetFloorTimers: true);
+        final enemyHpBefore = state.enemyCurrentHp;
+
+        state = CombatEngine.startGrandTrial(state, GrandTrialId.inkwellVortex);
+        expect(state.activeGrandTrial, isNotNull);
+
+        for (var i = 0; i < 40; i++) {
+          state = CombatEngine.tick(
+            state,
+            dtSeconds: 0.05,
+            nowEpochMs: 1000000 + (i + 1) * 50,
+          ).state;
+        }
+
+        // Main floor combat kept advancing AND background trial dealt damage.
+        expect(state.enemyCurrentHp < enemyHpBefore, isTrue);
+        expect(state.activeGrandTrial!.totalDamageDealt > BigNum.zero, isTrue);
+        expect(state.activeGrandTrial!.elapsedSeconds, closeTo(2.0, 1e-6));
+
+        // Abandoning early still grants damage-scaled rewards including pulls!
+        final inkBefore = state.oracleInk;
+        final shardsBefore = state.relicShards;
+        state = CombatEngine.abandonGrandTrial(state, nowEpochMs: 1002000);
+        expect(state.activeGrandTrial, isNull);
+        expect(state.lastGrandTrialResult, isNotNull);
+        expect(state.lastGrandTrialResult!.wasAbandoned, isTrue);
+        expect(
+          state.lastGrandTrialResult!.gainedMaterials > BigNum.zero,
+          isTrue,
+        );
+        expect(state.lastGrandTrialResult!.gainedOracleInk, greaterThan(0));
+        expect(state.lastGrandTrialResult!.gainedRelicShards, greaterThan(0));
+        expect(state.oracleInk, greaterThan(inkBefore));
+        expect(state.relicShards, greaterThan(shardsBefore));
+      },
+    );
+
+    test(
+      'ScribeProfileState uses custom username for character level label',
+      () {
+        final defaultProfile = ScribeProfileState.initial();
+        expect(defaultProfile.hasCustomUsername, isFalse);
+        expect(defaultProfile.characterLevelLabel, 'CHAR');
+
+        final namedProfile = defaultProfile.copyWith(username: 'kur0gir1');
+        expect(namedProfile.hasCustomUsername, isTrue);
+        expect(namedProfile.characterLevelLabel, 'kur0gir1');
+      },
+    );
   });
 
   group('Unlimited Offline 60s Grand Trials', () {

@@ -21,6 +21,7 @@ class StatsWindow extends ConsumerWidget {
         final c = s.combat;
         return (
           c.characterLevel,
+          c.scribeProfile.username,
           c.activePath,
           c.activePathProgress,
           c.currentFloor,
@@ -123,7 +124,8 @@ class StatsWindow extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'GLOBAL CHARACTER LEVEL (LV. ${combat.characterLevel} • ${s.totalPathLevelUps} LVL UPS)',
+                  '${combat.scribeProfile.hasCustomUsername ? combat.scribeProfile.username.toUpperCase() : "GLOBAL CHARACTER LEVEL"} '
+                  '(LV. ${combat.characterLevel} • ${s.totalPathLevelUps} LVL UPS)',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
@@ -133,7 +135,17 @@ class StatsWindow extends ConsumerWidget {
                 const SizedBox(height: 4),
                 _StatRow(
                   'Base Strike Bonus',
-                  '+${s.pathLevelUpStrikeBonus.toStringAsFixed(0)}',
+                  '+${s.pathLevelUpStrikeBonus.formatCompact()}',
+                  colors,
+                ),
+                _StatRow(
+                  'Strike % Bonus',
+                  '+${(s.pathLevelUpStrikePercentBonus * 100).toStringAsFixed(0)}%',
+                  colors,
+                ),
+                _StatRow(
+                  'Level Power Multiplier',
+                  '${s.characterPowerMultiplier.formatCompact()}x',
                   colors,
                 ),
                 _StatRow(

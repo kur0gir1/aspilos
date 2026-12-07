@@ -8,7 +8,7 @@ const double kGrandTrialDurationSeconds = 60.0;
 /// Fluttering Page alternates barrier state every 5 seconds.
 const double kFlutteringPageCycleSeconds = 5.0;
 
-/// The 3 permanent, zero-gate, 100% offline Monolith Grand Trials.
+/// The 4 permanent, zero-gate Monolith Grand Trials.
 enum GrandTrialId {
   slateOfAsh(
     id: 'trial_slate_of_ash',
@@ -23,6 +23,7 @@ enum GrandTrialId {
     dotImmune: false,
     armorMitigation: 0.0,
     hasAlternatingBarrier: false,
+    grantsPullRewards: false,
     titleKey: 'title_trial_ash',
   ),
   carvedGolem(
@@ -37,6 +38,7 @@ enum GrandTrialId {
     dotImmune: true,
     armorMitigation: 0.85,
     hasAlternatingBarrier: false,
+    grantsPullRewards: false,
     titleKey: 'title_trial_golem',
   ),
   flutteringPage(
@@ -52,7 +54,24 @@ enum GrandTrialId {
     dotImmune: false,
     armorMitigation: 0.0,
     hasAlternatingBarrier: true,
+    grantsPullRewards: false,
     titleKey: 'title_trial_page',
+  ),
+  inkwellVortex(
+    id: 'trial_inkwell_vortex',
+    displayName: 'Inkwell Vortex',
+    subtitle: 'Mastery & Synergy Check · Repeatable Path & Relic Pulls',
+    ruleSummary:
+        'No damage penalties. Damage scales by +15% per Mastered Path and +20% '
+        'per socketed Ultimate. Grants repeatable Oracle Ink (Path pulls) and '
+        'Relic Shards (Relic pulls) based on damage dealt.',
+    directDamageMult: 1.0,
+    dotDamageMult: 1.0,
+    dotImmune: false,
+    armorMitigation: 0.0,
+    hasAlternatingBarrier: false,
+    grantsPullRewards: true,
+    titleKey: 'title_trial_vortex',
   );
 
   const GrandTrialId({
@@ -65,6 +84,7 @@ enum GrandTrialId {
     required this.dotImmune,
     required this.armorMitigation,
     required this.hasAlternatingBarrier,
+    required this.grantsPullRewards,
     required this.titleKey,
   });
 
@@ -77,6 +97,7 @@ enum GrandTrialId {
   final bool dotImmune;
   final double armorMitigation;
   final bool hasAlternatingBarrier;
+  final bool grantsPullRewards;
   final String titleKey;
 
   /// Whether the Fluttering Page barrier is currently active at [elapsedSeconds].
@@ -231,7 +252,7 @@ class GrandTrialRecordState {
   }
 }
 
-/// Result summary emitted when a 60s Grand Trial run finishes.
+/// Result summary emitted when a 60s Grand Trial run finishes or is abandoned.
 class GrandTrialRunResult {
   const GrandTrialRunResult({
     required this.trialId,
@@ -246,6 +267,8 @@ class GrandTrialRunResult {
     required this.gainedOracleInk,
     required this.gainedBossSeals,
     required this.newlyClearedTiers,
+    this.gainedRelicShards = 0,
+    this.wasAbandoned = false,
   });
 
   final GrandTrialId trialId;
@@ -258,8 +281,10 @@ class GrandTrialRunResult {
   final BigNum gainedInkDust;
   final int gainedReforgeStones;
   final int gainedOracleInk;
+  final int gainedRelicShards;
   final int gainedBossSeals;
   final int newlyClearedTiers;
+  final bool wasAbandoned;
 }
 
 /// Live state for an in-progress 60s Grand Trial DPS check.
@@ -315,7 +340,7 @@ class ActiveGrandTrialState {
   }
 }
 
-/// Computes repeatable + one-time milestone rewards for a completed 60s trial run.
+/// Computes repeatable + one-time milestone rewards for a completed or abandoned trial run.
 GrandTrialRunResult computeGrandTrialRewards({
   required GrandTrialId trialId,
   required BigNum totalDamage,
@@ -324,12 +349,14 @@ GrandTrialRunResult computeGrandTrialRewards({
   required int highestFloor,
   required double materialMultiplier,
   required double goldMultiplier,
+  double elapsedSeconds = kGrandTrialDurationSeconds,
+  bool wasAbandoned = false,
 }) {
   final tierReached = grandTrialTierForDamage(totalDamage);
   final newBest = totalDamage > previousBestDamage;
 
-  // Repeatable rewards scale with log10(damage) + floor baseline so every 60s
-  // run feels rewarding without breaking the main progression economy.
+  // Repeatable rewards scale with log10(damage) + floor baseline so every run
+  // feels rewarding without breaking the main progression economy.
   final logDmg = totalDamage.isZero
       ? 0.0
       : math.max(
@@ -365,8 +392,20 @@ GrandTrialRunResult computeGrandTrialRewards({
       : math.max(1, tierReached * 2 + (logDmg ~/ 5));
 
   var gainedOracleInk = 0;
+  var gainedRelicShards = 0;
   var gainedBossSeals = 0;
   var newlyCleared = 0;
+
+  if (trialId.grantsPullRewards && !totalDamage.isZero) {
+    gainedOracleInk += math.max(
+      100,
+      ((1.0 + logDmg * 1.5) * (1 + tierReached) * 50.0).round(),
+    );
+    gainedRelicShards += math.max(
+      25,
+      ((1.0 + logDmg * 1.2) * (1 + tierReached) * 15.0).round(),
+    );
+  }
 
   if (tierReached > previousHighestTier) {
     for (final bracket in kGrandTrialBrackets) {
@@ -378,10 +417,12 @@ GrandTrialRunResult computeGrandTrialRewards({
     }
   }
 
+  final safeElapsed = math.max(0.05, elapsedSeconds);
+
   return GrandTrialRunResult(
     trialId: trialId,
     totalDamage: totalDamage,
-    averageDps: totalDamage.scale(1.0 / kGrandTrialDurationSeconds),
+    averageDps: totalDamage.scale(1.0 / safeElapsed),
     tierReached: tierReached,
     newPersonalBest: newBest,
     gainedMaterials: gainedMaterials,
@@ -389,7 +430,9 @@ GrandTrialRunResult computeGrandTrialRewards({
     gainedInkDust: gainedInkDust,
     gainedReforgeStones: gainedReforgeStones,
     gainedOracleInk: gainedOracleInk,
+    gainedRelicShards: gainedRelicShards,
     gainedBossSeals: gainedBossSeals,
     newlyClearedTiers: newlyCleared,
+    wasAbandoned: wasAbandoned,
   );
 }

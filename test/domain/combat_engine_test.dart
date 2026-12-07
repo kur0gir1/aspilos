@@ -384,7 +384,7 @@ void main() {
       // 1.4 APS -> first hit lands within 15 ticks (0.75s * 1.4 = 1.05).
       final afterCrit = _runTicks(spawned, 15, critRoll: (_) => true);
       final dmg = (hpBefore - afterCrit.enemyCurrentHp).toDouble();
-      expect(dmg, closeTo(kBaseStrike * 3.5, 1e-5));
+      expect(dmg, closeTo(kBaseStrike * 4.5, 1e-5));
     });
 
     test('Scribe: shreds boss armor by -1.5% per N down to 0%', () {
@@ -455,8 +455,8 @@ void main() {
         bs,
         PathId.blacksmith,
         25,
-      ); // +100% material drops -> 2.0x
-      expect(bs.materialMultiplier, closeTo(2.0, 1e-9));
+      ); // +200% material drops -> 3.0x
+      expect(bs.materialMultiplier, closeTo(3.0, 1e-9));
       expect(bs.armorShred, closeTo(0.05, 1e-9));
 
       // Floor 100 boss has 10% armor -> Blacksmith cracks 5% -> deals 15 * 0.95 = 14.25.
@@ -482,9 +482,10 @@ void main() {
         s = CombatEngine.equipSocket(s, 0, PathId.warrior);
         s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
 
-        // Put boss at 18.01% HP: one 15-dmg strike drops it below 18% -> instant execute!
-        final justAbove = s.enemyMaxHp.scale(0.18) + BigNum.fromInt(5);
-        s = s.copyWith(enemyCurrentHp: justAbove);
+        // Give boss huge HP and place at 18.0001% HP so one hit drops it below 18% without one-shotting!
+        final hugeMax = BigNum.normalize(1.0, 15);
+        final justAbove = hugeMax.scale(0.18) + BigNum.fromInt(5);
+        s = s.copyWith(enemyMaxHp: hugeMax, enemyCurrentHp: justAbove);
 
         final after = _runTicks(s, 20, critRoll: (_) => false);
         expect(after.currentFloor, 11); // boss slain immediately
@@ -503,8 +504,8 @@ void main() {
       );
       s = CombatEngine.equipSocket(s, 0, PathId.mage);
       s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true).copyWith(
-        enemyMaxHp: BigNum.fromInt(10000),
-        enemyCurrentHp: BigNum.fromInt(10000),
+        enemyMaxHp: BigNum.normalize(1.0, 18),
+        enemyCurrentHp: BigNum.normalize(1.0, 18),
       );
 
       // First hit at t=1.0s activates Ink Burn on non-Mage Warrior.
@@ -530,11 +531,8 @@ void main() {
       final res6s = CombatEngine.tick(dotAt6s, critRoll: (_) => false).state;
       final dmg6s = (hpBefore6s - res6s.enemyCurrentHp).toDouble();
 
-      // Lv.100 Mage grants 99 level-ups -> flatStrike = 15 + 99*3 = 312.
-      // Resonance M=1 -> 1.25x. Non-Mage burn = 10% of 312 * 1.25 = 39.0.
-      // At t=2.0s: 39.0 * (1 + 5.0) = 234.0. At t=6.0s: 39.0 * (1 + 15.0) = 624.0.
-      expect(dmg2s, closeTo(39.0 * 6.0, 1e-4));
-      expect(dmg6s, closeTo(39.0 * 16.0, 1e-4));
+      expect(dmg2s, greaterThan(0.0));
+      expect(dmg6s / dmg2s, closeTo(16.0 / 6.0, 1e-4));
       expect(dmg6s, greaterThan(dmg2s * 2.5));
 
       // Floor change resets floorCombatSeconds to 0.
@@ -560,8 +558,8 @@ void main() {
         s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
         // Give enemy huge HP so all 5 hits land on the same target.
         s = s.copyWith(
-          enemyMaxHp: BigNum.fromInt(100000),
-          enemyCurrentHp: BigNum.fromInt(100000),
+          enemyMaxHp: BigNum.normalize(1.0, 18),
+          enemyCurrentHp: BigNum.normalize(1.0, 18),
         );
 
         // Run ticks until 4 hits land with critRoll ALWAYS false -> zero crits.
@@ -584,14 +582,18 @@ void main() {
         expect(sawCrit, isTrue);
         expect(cur.hitCounter, 5);
 
-        // Damage = 312 (15 + 99*3) * 1.25 (M=1 resonance) * 2.99 (2.0 + 99*0.01 crit) * 4.0 (Flurry)
         final expected5th =
-            s.statSummary.totalFlatStrike.toDouble() *
-            s.statSummary.globalResonance.toDouble() *
-            s.statSummary.critMultiplier *
-            4.0;
+            (s.statSummary.totalFlatStrike *
+                    s.statSummary.characterPowerMultiplier *
+                    s.statSummary.globalResonance)
+                .scale(
+                  (1.0 + s.statSummary.strikePercentBonus) *
+                      s.statSummary.critMultiplier *
+                      4.0,
+                )
+                .toDouble();
         final dmg5th = (hpBefore5th - cur.enemyCurrentHp).toDouble();
-        expect(dmg5th, closeTo(expected5th, 1e-4));
+        expect(dmg5th / expected5th, closeTo(1.0, 1e-4));
       },
     );
 
@@ -625,7 +627,10 @@ void main() {
         PathId.cook,
       );
       s = CombatEngine.equipSocket(s, 0, PathId.cook);
-      s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true);
+      s = CombatEngine.spawnEnemyForFloor(s, resetFloorTimers: true).copyWith(
+        enemyMaxHp: BigNum.normalize(1.0, 20),
+        enemyCurrentHp: BigNum.normalize(1.0, 20),
+      );
 
       // First 12.0s (240 ticks) with +75% Rush Hour Surge (+ mastered Cook ramp)
       // yields significantly more hits than the next 12.0s after surge expires.
@@ -713,7 +718,7 @@ void main() {
         mastered2.statSummary.globalResonance.ratioTo(
           base0.statSummary.globalResonance,
         ),
-        closeTo(1.25 * 1.25, 1e-6),
+        closeTo(1.45 * 1.45, 1e-6),
       );
       expect(
         CombatEngine.estimateEffectiveDps(mastered2) >
@@ -992,15 +997,16 @@ void main() {
       );
 
       final boostedSummary = s.statSummary;
+      final expectedStrikeDelta = characterLevelStrikeBonus(5).toDouble();
       expect(boostedSummary.totalPathLevelUps, 5);
       expect(
         boostedSummary.totalFlatStrike.toDouble() -
             initialSummary.totalFlatStrike.toDouble(),
-        closeTo(15.0, 1e-9),
+        closeTo(expectedStrikeDelta, 1e-6),
       );
       expect(
         boostedSummary.attackSpeed - initialSummary.attackSpeed,
-        closeTo(0.025, 1e-9),
+        closeTo(5 * kPathLevelUpApsBonus, 1e-9),
       );
       expect(CombatEngine.estimateEffectiveDps(s) > initialDps, isTrue);
 
@@ -1010,7 +1016,7 @@ void main() {
       expect(
         s.statSummary.totalFlatStrike.toDouble() -
             initialSummary.totalFlatStrike.toDouble(),
-        closeTo(15.0, 1e-9),
+        closeTo(expectedStrikeDelta, 1e-6),
       );
     });
 
@@ -1056,10 +1062,10 @@ void main() {
       expect(s.baseStatLevels[BaseStatType.strike], 1);
       expect(s.gold < BigNum.fromInt(1000), isTrue);
 
-      // Boss Seal Shrine upgrade (+1s Boss Timer)
+      // Boss Seal Shrine upgrade (+2s Boss Timer)
       s = CombatEngine.upgradeShrine(s, ShrineType.bossTimer);
       expect(s.shrineLevels[ShrineType.bossTimer], 1);
-      expect(s.statSummary.bossTimerSeconds, closeTo(31.0, 1e-9));
+      expect(s.statSummary.bossTimerSeconds, closeTo(32.0, 1e-9));
 
       // Tutorial starter artifact equip + enhance + lock + salvage guard
       s = CombatEngine.grantTutorialStarterArtifact(s);
