@@ -138,6 +138,46 @@ void main() {
       },
     );
 
+    test('falls back to CDN release-manifest.json when GitHub API returns 403 rate limit', () async {
+      final client = MockClient((request) async {
+        if (request.url.toString() == UpdateService.latestReleaseEndpoint) {
+          return http.Response('rate limit exceeded', 403);
+        }
+        if (request.url.toString() ==
+            UpdateService.latestManifestFallbackEndpoint) {
+          return http.Response(
+            jsonEncode(<String, Object?>{
+              'version': '4.0.0',
+              'tag': 'v4.0.0',
+              'apk': 'aspilos-v4.0.0-release.apk',
+              'sha256': 'a' * 64,
+            }),
+            200,
+          );
+        }
+        return http.Response('not found', 404);
+      });
+
+      final service = UpdateService(
+        client: client,
+        currentVersionReader: () async => '3.7.0+10',
+      );
+
+      final result = await service.checkForUpdates();
+      expect(result.errorMessage, isNull);
+      expect(result.updateAvailable, isTrue);
+      expect(result.latestRelease?.tag, 'v4.0.0');
+      expect(result.latestRelease?.version, '4.0.0');
+      expect(
+        result.latestRelease?.apkDownloadUrl,
+        'https://github.com/kur0gir1/aspilos/releases/download/v4.0.0/aspilos-v4.0.0-release.apk',
+      );
+      expect(
+        result.latestRelease?.checksumsUrl,
+        'https://github.com/kur0gir1/aspilos/releases/download/v4.0.0/SHA256SUMS.txt',
+      );
+    });
+
     test('handles HTTP 403 rate limit gracefully without throwing', () async {
       final client = MockClient((request) async {
         return http.Response('{"message":"API rate limit exceeded"}', 403);

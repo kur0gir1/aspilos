@@ -86,6 +86,10 @@ class UpdateService {
 
   static const String latestReleaseEndpoint =
       'https://api.github.com/repos/kur0gir1/aspilos/releases/latest';
+  static const String latestManifestFallbackEndpoint =
+      'https://github.com/kur0gir1/aspilos/releases/latest/download/release-manifest.json';
+  static const String _releaseBaseUrl =
+      'https://github.com/kur0gir1/aspilos/releases';
   static const String updaterChannelName = 'dev.kurogiri.aspilos/updater';
   static const Duration defaultCacheTtl = Duration(hours: 6);
   static const Duration _requestTimeout = Duration(seconds: 10);
@@ -157,6 +161,12 @@ class UpdateService {
           .timeout(_requestTimeout);
 
       if (response.statusCode == 403 || response.statusCode == 429) {
+        final fallback = await _tryManifestFallback(currentVersion);
+        if (fallback != null) {
+          _cachedResult = fallback;
+          _cachedAt = _clock();
+          return fallback;
+        }
         return UpdateCheckResult(
           updateAvailable: false,
           currentVersion: currentVersion,
@@ -271,6 +281,59 @@ class UpdateService {
         currentVersion: currentVersion,
         errorMessage: 'Unexpected error while checking for updates.',
       );
+    }
+  }
+
+  /// Rate-limit-free fallback reading `release-manifest.json` directly from
+  /// GitHub Releases CDN (`releases/latest/download/release-manifest.json`).
+  Future<UpdateCheckResult?> _tryManifestFallback(String currentVersion) async {
+    try {
+      final response = await _client
+          .get(
+            Uri.parse(latestManifestFallbackEndpoint),
+            headers: const <String, String>{
+              'Accept': 'application/json',
+              'User-Agent': 'aspilos-updater',
+            },
+          )
+          .timeout(_requestTimeout);
+      if (response.statusCode != 200) return null;
+
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) return null;
+
+      final rawTag = decoded['tag'];
+      if (rawTag is! String || rawTag.trim().isEmpty) return null;
+      final tag = rawTag.trim();
+      final rawVersion = decoded['version'];
+      final version = rawVersion is String && rawVersion.trim().isNotEmpty
+          ? _stripVersionPrefix(rawVersion.trim())
+          : _stripVersionPrefix(tag);
+
+      final rawApk = decoded['apk'];
+      final apkFileName = rawApk is String && rawApk.trim().isNotEmpty
+          ? rawApk.trim()
+          : null;
+      final apkDownloadUrl = apkFileName != null
+          ? '$_releaseBaseUrl/download/$tag/$apkFileName'
+          : null;
+      final checksumsUrl = '$_releaseBaseUrl/download/$tag/SHA256SUMS.txt';
+      final releasePageUrl = '$_releaseBaseUrl/tag/$tag';
+
+      return UpdateCheckResult(
+        updateAvailable: isNewerVersion(currentVersion, tag),
+        currentVersion: currentVersion,
+        latestRelease: ReleaseInfo(
+          version: version,
+          tag: tag,
+          apkFileName: apkFileName,
+          apkDownloadUrl: apkDownloadUrl,
+          checksumsUrl: checksumsUrl,
+          releasePageUrl: releasePageUrl,
+        ),
+      );
+    } catch (_) {
+      return null;
     }
   }
 
