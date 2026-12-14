@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/path_id.dart';
 import '../../theme/aspilos_colors.dart';
+import 'chapter_landscape.dart';
 import 'combat_animation_state.dart';
 import 'floating_damage.dart';
 
@@ -29,6 +30,9 @@ class StickmanPainter extends CustomPainter {
     this.hitShakeIntensity = 0.0,
     this.lastTriggeredUltimate,
     this.lastUltimateTick = -1,
+    this.elite = false,
+    this.rare = false,
+    this.floor = 1,
     this.enemyVariant = 0,
     this.animationState,
     this.inkTension = 0.0,
@@ -57,6 +61,8 @@ class StickmanPainter extends CustomPainter {
   final double hitShakeIntensity;
   final PathId? lastTriggeredUltimate;
   final int lastUltimateTick;
+  final bool elite, rare;
+  final int floor;
   final int enemyVariant;
   final CombatAnimationState? animationState;
   final double inkTension;
@@ -114,6 +120,7 @@ class StickmanPainter extends CustomPainter {
         ..color = bgColor
         ..style = PaintingStyle.fill,
     );
+    paintChapter(canvas, size, floor, accentStrokeColor, colors.statusDanger);
     final horizonBand = Rect.fromLTWH(
       0,
       groundY - unit * 0.22,
@@ -1216,6 +1223,25 @@ class StickmanPainter extends CustomPainter {
       canvas.translate(-enemyX, -groundY);
     }
 
+    if (elite && !isBossEncounter) {
+      final halo = Paint()
+        ..color = (rare ? const Color(0xffbd872d) : colors.statusDanger)
+            .withValues(alpha: .62 * enemyAlpha)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = unit * .026;
+      final center = Offset(enemyX, groundY - unit * .43);
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: unit * .46),
+        -.9,
+        5.9,
+        false,
+        halo,
+      );
+      if (rare) {
+        halo.strokeWidth = unit * .009;
+        canvas.drawCircle(center, unit * .52, halo);
+      }
+    }
     late final double silhouetteTopY;
 
     if (isBossEncounter) {
@@ -1246,6 +1272,18 @@ class StickmanPainter extends CustomPainter {
         );
         canvas.drawPath(bossBody, enemyFill);
         canvas.drawPath(bossBody, enemyStroke);
+        if (!disableAnimations && deathClamped > 0) {
+          final t = math.min(1.0, deathClamped * 3);
+          final slash = Path()
+            ..moveTo(enemyX - unit * .65, groundY)
+            ..lineTo(enemyX + unit * (.65 * (2 * t - 1)), groundY - height * t)
+            ..lineTo(enemyX - unit * .18, groundY - height * .43)
+            ..close();
+          canvas.drawPath(
+            slash,
+            Paint()..color = colors.statusDanger.withValues(alpha: enemyAlpha),
+          );
+        }
 
         final eyeY = topY + height * 0.24;
         canvas.drawLine(
@@ -2831,6 +2869,9 @@ class StickmanPainter extends CustomPainter {
         hitShakeIntensity != oldDelegate.hitShakeIntensity ||
         lastTriggeredUltimate != oldDelegate.lastTriggeredUltimate ||
         lastUltimateTick != oldDelegate.lastUltimateTick ||
+        elite != oldDelegate.elite ||
+        rare != oldDelegate.rare ||
+        floor != oldDelegate.floor ||
         enemyVariant != oldDelegate.enemyVariant ||
         !identical(animationState, oldDelegate.animationState) ||
         !_strokesEqual(

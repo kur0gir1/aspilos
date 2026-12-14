@@ -13,6 +13,7 @@
 - **Away Progression:** Continue earning progress while away from the app, resuming seamlessly where you left off.
 
 ## Documentation
+- [Progression and build guide](docs/PROGRESSION.md) — Saved builds, training, challenge rewards and balance simulations.
 - [CONTRIBUTION.md](CONTRIBUTION.md) — How to set up, test, and contribute to the project.
 - [specs.md](specs.md) — Technical specification and design reference.
 - [docs/PALETTE.md](docs/PALETTE.md) — Color system and contrast tokens.

@@ -11,6 +11,8 @@ import '../domain/gacha.dart';
 import '../domain/grand_trial.dart';
 import '../domain/path_id.dart';
 import '../domain/scribe_profile.dart';
+import '../domain/journal.dart';
+import 'journal_store.dart';
 import 'app_database.dart';
 
 class SaveImportException implements Exception {
@@ -85,6 +87,7 @@ class SavePortabilityService {
       final scribeTitles = await db.getAllScribeTitles();
 
       return <String, Object?>{
+        'journal': (await JournalStore.read(db)).toJson(),
         'profile': <String, Object?>{
           'id': profile.id,
           'currentFloor': profile.currentFloor,
@@ -247,8 +250,25 @@ class SavePortabilityService {
     return const JsonEncoder.withIndent('  ').convert(envelope);
   }
 
+  static Future<void> _ensureRecoveryTable(AppDatabase db) =>
+      db.customStatement(
+        'CREATE TABLE IF NOT EXISTS local_recovery (id INTEGER PRIMARY KEY, snapshot TEXT NOT NULL)',
+      );
+
+  static Future<List<String>> recoverySaves(AppDatabase db) async {
+    await _ensureRecoveryTable(db);
+    final rows = await db
+        .customSelect('SELECT snapshot FROM local_recovery ORDER BY id DESC')
+        .get();
+    return rows.map((row) => row.read<String>('snapshot')).toList();
+  }
+
   /// Validates [rawJson] completely before opening a database write transaction.
-  static Future<void> importSave(AppDatabase db, String rawJson) async {
+  static Future<void> importSave(
+    AppDatabase db,
+    String rawJson, {
+    bool keepBackup = false,
+  }) async {
     final sanitized = sanitizeRawJson(rawJson);
     if (sanitized.isEmpty) {
       throw const SaveImportException(
@@ -311,6 +331,15 @@ class SavePortabilityService {
       );
     }
 
+    final Journal journal;
+    try {
+      journal = Journal.fromJson(payload['journal']);
+    } on FormatException {
+      throw const SaveImportException(
+        'invalid_journal',
+        'Invalid journal or build preset.',
+      );
+    }
     final profileMap = _requireMap(payload, 'profile');
     final pathsList = _requireList(payload, 'paths');
     final materialsList = _requireList(payload, 'materials');
@@ -384,6 +413,24 @@ class SavePortabilityService {
           ];
 
     await db.transaction(() async {
+      if (keepBackup) {
+        final snapshot = await exportSave(db);
+        if (utf8.encode(snapshot).length > maxImportBytes) {
+          throw const SaveImportException(
+            'backup_size',
+            'Current save exceeds the recovery limit.',
+          );
+        }
+        await _ensureRecoveryTable(db);
+        await db.customStatement(
+          'INSERT INTO local_recovery (snapshot) VALUES (?)',
+          [snapshot],
+        );
+        await db.customStatement(
+          'DELETE FROM local_recovery WHERE id NOT IN (SELECT id FROM local_recovery ORDER BY id DESC LIMIT 3)',
+        );
+      }
+      await JournalStore.write(db, journal);
       await db.delete(db.disciplineSockets).go();
       await db.delete(db.equippedStrokes).go();
       await db.delete(db.inventoryMaterials).go();

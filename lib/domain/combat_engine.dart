@@ -9,6 +9,7 @@ import 'formulas.dart';
 import 'gacha.dart';
 import 'grand_trial.dart';
 import 'path_catalog.dart';
+import 'journal.dart';
 import 'path_id.dart';
 import 'scribe_profile.dart';
 
@@ -63,6 +64,7 @@ class CombatEngine {
     var maxHp = boss
         ? bossHealth(state.currentFloor)
         : mobHealth(state.currentFloor);
+    if (!boss && state.isElite) maxHp = maxHp.scale(1.75);
     if (boss && state.equippedUltimates.contains(PathId.scribe)) {
       maxHp = maxHp.scale(_scribeBossHpFactor);
     }
@@ -172,6 +174,52 @@ class CombatEngine {
     }
   }
 
+  static const maxBurstCharge = 8;
+
+  /// Shared by live play, training and the balance simulator.
+  static ({CombatState state, int charge, bool milestone}) step(
+    CombatState state,
+    int charge, {
+    double dtSeconds = .05,
+    int? nowEpochMs,
+    void Function(String source, BigNum damage)? recordDamage,
+  }) {
+    final result = tick(
+      state,
+      dtSeconds: dtSeconds,
+      nowEpochMs: nowEpochMs,
+      recordDamage: recordDamage,
+    );
+    var next = result.state;
+    var milestone = result.didMilestone;
+    if (next.hitCounter != state.hitCounter) {
+      charge += result.didCrit ? 2 : 1;
+    }
+    if (charge >= maxBurstCharge && next.enemyDeathProgress <= 0) {
+      final burst = tick(
+        next.copyWith(attackAccumulator: 1),
+        dtSeconds: .001,
+        nowEpochMs: nowEpochMs,
+        critRoll: (_) => true,
+        recordDamage: recordDamage == null
+            ? null
+            : (_, v) => recordDamage('Ink Burst', v),
+      );
+      next = burst.state.copyWith(
+        lastTriggeredUltimate: burst.state.activePath,
+        lastUltimateTick: burst.state.tickCount,
+        hitShakeIntensity: 1,
+      );
+      milestone = milestone || burst.didMilestone;
+      charge = 0;
+    }
+    return (
+      state: next,
+      charge: charge.clamp(0, maxBurstCharge),
+      milestone: milestone,
+    );
+  }
+
   /// Advances combat simulation by one fixed step (`dtSeconds` clamped to `[0, 0.25]`).
   static TickResult tick(
     CombatState state, {
@@ -179,6 +227,7 @@ class CombatEngine {
     int? nowEpochMs,
     bool Function(double chance)? critRoll,
     double Function()? dropRoll,
+    void Function(String source, BigNum damage)? recordDamage,
   }) {
     final dt = dtSeconds.isFinite ? dtSeconds.clamp(0.0, _maxTickDt) : 0.0;
     if (dt <= 0.0) {
@@ -446,6 +495,7 @@ class CombatEngine {
             bossBonusFactor *
             corrosionFactor,
       );
+      recordDamage?.call(isCrit ? 'Critical' : 'Strikes', damage);
       enemyCurrentHp = enemyCurrentHp - damage;
 
       if (isCrit) {
@@ -523,6 +573,7 @@ class CombatEngine {
               bossBonusFactor *
               corrosionFactor,
         );
+        recordDamage?.call('Skills', burstDamage);
         enemyCurrentHp = enemyCurrentHp - burstDamage;
         skillCooldownRemaining =
             burst.cooldownSeconds * summary.skillCooldownMult;
@@ -550,6 +601,7 @@ class CombatEngine {
         final blast = (scaledStrike * resonance).scale(
           8.0 * bossBonusFactor * corrosionFactor,
         );
+        recordDamage?.call('Skills', blast);
         enemyCurrentHp = enemyCurrentHp - blast;
         markUltimateVfx(PathId.alchemist);
         addFloatingDamage('${blast.formatCompact()}!', isDot: true);
@@ -584,6 +636,7 @@ class CombatEngine {
                 bossBonusFactor *
                 corrosionFactor,
           );
+          recordDamage?.call('Summons', craneDmg);
           enemyCurrentHp = enemyCurrentHp - craneDmg;
           if (ultimates.contains(PathId.puppeteer)) {
             markUltimateVfx(PathId.puppeteer);
@@ -634,6 +687,7 @@ class CombatEngine {
         final dotDamage = (scaledStrike * resonance).scale(
           baseRatio * dotRamp * bossBonusFactor * corrosionFactor,
         );
+        recordDamage?.call('Status', dotDamage);
         enemyCurrentHp = enemyCurrentHp - dotDamage;
         addFloatingDamage(dotDamage.formatCompact(), isDot: true);
         appendLog(LogTag.dot, 'Ink Burn ${dotDamage.formatCompact()}');
@@ -677,6 +731,7 @@ class CombatEngine {
       lastCritTick: lastCritTick,
       combatLog: List<CombatLogEntry>.unmodifiable(log),
       floatingDamages: List<FloatingDamageNumber>.unmodifiable(damages),
+      defeatedBoss: state.defeatedBoss && deathProgress > 0,
       enemyDeathProgress: deathProgress,
       hitShakeIntensity: hitShake,
       nextDamageSeq: nextDamageSeq,
@@ -703,7 +758,15 @@ class CombatEngine {
         isBoss: wasBoss,
         goldMultiplier: summary.goldMultiplier,
       );
-      var updatedGold = state.gold + earnedGold;
+      var updatedGold =
+          state.gold +
+          earnedGold.scale(
+            state.isRareElite
+                ? 8
+                : state.isElite
+                ? 3
+                : 1,
+          );
       var updatedDust = state.inkDust;
       var updatedSeals = state.bossSeals;
       var updatedReforge = state.reforgeStones;
@@ -882,6 +945,7 @@ class CombatEngine {
         relicShards: updatedRelicShards,
         artifactBag: List<ArtifactItem>.unmodifiable(updatedBag),
         nextArtifactSeq: nextArtifactSeq,
+        defeatedBoss: wasBoss,
         enemyDeathProgress: 0.01,
         combatLog: List<CombatLogEntry>.unmodifiable(log),
       );
@@ -935,6 +999,29 @@ class CombatEngine {
       );
       nextState = trialStep.state;
       didMilestone = didMilestone || trialStep.didMilestone;
+    }
+    final before = state.journal;
+    final journal = nextState.journal.advance(
+      epochMs,
+      kill: enemyKilled,
+      crit: didCrit,
+      elite: enemyKilled && state.isElite,
+      boss: enemyKilled && state.isBossEncounter,
+      path: enemyKilled ? state.activePath : null,
+    );
+    if (!identical(journal, nextState.journal)) {
+      final earned =
+          journal.completed -
+          (before.day == journal.day ? before.completed : 0);
+      nextState = nextState.copyWith(
+        journal: journal,
+        oracleInk: nextState.oracleInk + earned * 10,
+      );
+      if (earned > 0 ||
+          journal.eliteReward != before.eliteReward ||
+          journal.bossReward != before.bossReward) {
+        didMilestone = true;
+      }
     }
     nextState = evaluateScribeMilestones(nextState, nowEpochMs: epochMs);
 
@@ -991,6 +1078,48 @@ class CombatEngine {
     );
   }
 
+  /// Compares one affordable level at a time, including existing set bonuses.
+  static BaseStatType? bestDamageUpgrade(CombatState state) {
+    BaseStatType? best;
+    var efficiency = BigNum.zero;
+    final current = state.statSummary.effectiveDps;
+    for (final stat in BaseStatType.values) {
+      final upgraded = upgradeBaseStat(state, stat);
+      if (identical(upgraded, state)) continue;
+      final projected = upgraded.statSummary.effectiveDps;
+      if (projected <= current) continue;
+      final gain =
+          (projected - current) /
+          stat.costForLevel(state.baseStatLevels[stat] ?? 0);
+      if (gain > efficiency) {
+        best = stat;
+        efficiency = gain;
+      }
+    }
+    return best;
+  }
+
+  static double nextBossSeconds(CombatState state) => estimateBossKillSeconds(
+    floor: state.currentFloor + 1,
+    baseDps: state.statSummary.effectiveDps,
+    equippedUltimates: state.equippedUltimates,
+    armorShred: state.armorShred,
+  );
+
+  static bool canRetryNextBoss(CombatState state) =>
+      !state.autoAdvance &&
+      isBossFloor(state.currentFloor + 1) &&
+      state.highestFloor > state.currentFloor;
+
+  static CombatState retryIfReady(CombatState state) {
+    if (!canRetryNextBoss(state) ||
+        state.isInGrandTrial ||
+        nextBossSeconds(state) > state.statSummary.bossTimerSeconds) {
+      return state;
+    }
+    return retryBoss(state);
+  }
+
   /// Upgrades a universal Gold Base Stat (`BaseStatType`).
   static CombatState upgradeBaseStat(CombatState state, BaseStatType stat) {
     final currentLevel = state.baseStatLevels[stat] ?? 0;
@@ -1021,8 +1150,61 @@ class CombatEngine {
     );
   }
 
-  /// Equips a class-matching artifact from the bag into its slot on the active Path
-  /// (swapping any displaced piece back to bag). Off-class items are rejected.
+  /// Save equipment references and socket order for this Path.
+  static CombatState saveBuild(CombatState state, String name) {
+    if (!buildNames.contains(name)) return state;
+    final preset = BuildPreset({
+      for (final e in state.equippedArtifacts.entries)
+        if (e.value != null) e.key: e.value!.id,
+    }, state.sockets);
+    return state.copyWith(
+      journal: state.journal.settings(
+        builds: {
+          ...state.journal.builds,
+          '${state.activePath.id}:$name': preset,
+        },
+      ),
+    );
+  }
+
+  /// Validate the entire swap before applying it, including the final bag size.
+  static CombatState? restoreBuild(CombatState state, String name) {
+    final preset = state.journal.builds['${state.activePath.id}:$name'];
+    if (preset == null) return null;
+    final pool = [
+      ...state.artifactBag,
+      for (final item
+          in state.equippedArtifacts.values.whereType<ArtifactItem>())
+        item.copyWith(clearEquippedSlot: true),
+    ];
+    final gear = <ArtifactSlot, ArtifactItem?>{...kEmptyArtifactLoadout};
+    for (final e in preset.items.entries) {
+      final index = pool.indexWhere(
+        (item) =>
+            item.id == e.value &&
+            item.setPath == state.activePath &&
+            item.slot == e.key,
+      );
+      if (index < 0) return null;
+      gear[e.key] = pool.removeAt(index).copyWith(equippedSlot: e.key);
+    }
+    if (pool.where((a) => a.setPath == state.activePath).length >
+        kMaxArtifactBagCapacity) {
+      return null;
+    }
+    var next = state.copyWith(
+      artifactBag: List.unmodifiable(pool),
+      equippedArtifactsByPath: _withPathLoadout(state, state.activePath, gear),
+      sockets: List<PathId?>.filled(state.sockets.length, null),
+    );
+    for (final (i, p) in preset.sockets.indexed) {
+      if (p == null) continue;
+      next = equipSocket(next, i, p);
+      if (next.sockets[i] != p) return null;
+    }
+    return next;
+  }
+
   static CombatState equipArtifact(CombatState state, String artifactId) {
     final bagIdx = state.artifactBag.indexWhere((a) => a.id == artifactId);
     if (bagIdx < 0) return state;
@@ -2306,7 +2488,13 @@ class CombatEngine {
       );
     if (log.length > 50) log.removeRange(0, log.length - 50);
 
+    final journal = state.journal.advance(
+      nowEpochMs,
+      victory: !wasAbandoned && result.tierReached >= 1 ? trial : null,
+    );
+    final weekly = journal.weekWon > state.journal.weekWon;
     var finished = state.copyWith(
+      journal: journal,
       lastEpochMs: nowEpochMs,
       clearActiveGrandTrial: true,
       lastGrandTrialResult: result,
@@ -2318,14 +2506,16 @@ class CombatEngine {
       inkDust: state.inkDust + result.gainedInkDust,
       reforgeStones: state.reforgeStones + result.gainedReforgeStones,
       oracleInk: state.oracleInk + result.gainedOracleInk,
-      relicShards: state.relicShards + result.gainedRelicShards,
+      relicShards:
+          state.relicShards + result.gainedRelicShards + (weekly ? 25 : 0),
       bossSeals: state.bossSeals + result.gainedBossSeals,
       combatLog: List<CombatLogEntry>.unmodifiable(log),
     );
     finished = evaluateScribeMilestones(finished, nowEpochMs: nowEpochMs);
     return (
       state: finished,
-      didMilestone: result.newlyClearedTiers > 0 || result.newPersonalBest,
+      didMilestone:
+          weekly || result.newlyClearedTiers > 0 || result.newPersonalBest,
     );
   }
 

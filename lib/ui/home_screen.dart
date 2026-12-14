@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -228,6 +229,12 @@ class _CombatArenaHostState extends ConsumerState<_CombatArenaHost>
     }
   }
 
+  String _bossForecast(CombatState combat) {
+    final seconds = CombatEngine.nextBossSeconds(combat);
+    if (seconds > 999) return 'UPGRADE';
+    return '~${seconds.toStringAsFixed(1)}s / ${combat.statSummary.bossTimerSeconds.round()}s';
+  }
+
   void _syncTickerState(bool disableAnimations) {
     if (disableAnimations) {
       if (_ticker.isActive) {
@@ -262,6 +269,14 @@ class _CombatArenaHostState extends ConsumerState<_CombatArenaHost>
     _animState.syncEnemyHp(nextHp);
 
     _handleCritFlash(next, disableAnimations);
+    if (previous != null &&
+        previous.isBossEncounter &&
+        next.currentFloor == previous.currentFloor + 1) {
+      if (next.hapticsEnabled) unawaited(HapticFeedback.heavyImpact());
+      if (next.journal.sound) {
+        unawaited(SystemSound.play(SystemSoundType.click));
+      }
+    }
 
     if (disableAnimations || previous == null) return;
 
@@ -333,10 +348,10 @@ class _CombatArenaHostState extends ConsumerState<_CombatArenaHost>
         : combat.enemyCurrentHp.ratioTo(combat.enemyMaxHp).clamp(0.0, 1.0);
     _latestEnemyHpFraction = hpFraction;
     final bossLimit = combat.statSummary.bossTimerSeconds;
-    final showRetryBoss =
-        !combat.autoAdvance &&
-        isBossFloor(combat.currentFloor + 1) &&
-        combat.highestFloor >= combat.currentFloor + 1;
+    final showRetryBoss = CombatEngine.canRetryNextBoss(combat);
+    final retryQueued = ref.watch(
+      gameControllerProvider.select((s) => s.retryWhenReady),
+    );
 
     return Stack(
       fit: StackFit.expand,
@@ -387,7 +402,8 @@ class _CombatArenaHostState extends ConsumerState<_CombatArenaHost>
                 ),
                 if (showRetryBoss)
                   BrushButton(
-                    label: 'BOSS F${combat.currentFloor + 1}',
+                    label:
+                        'BOSS F${combat.currentFloor + 1} · ${_bossForecast(combat)}',
                     icon: BrushIconType.boss,
                     isPrimary: true,
                     padding: const EdgeInsets.symmetric(
@@ -396,6 +412,16 @@ class _CombatArenaHostState extends ConsumerState<_CombatArenaHost>
                     ),
                     enableHaptics: combat.hapticsEnabled,
                     onPressed: controller.retryBoss,
+                  ),
+                if (showRetryBoss)
+                  BrushButton(
+                    label: retryQueued ? 'CANCEL RETRY' : 'RETRY WHEN READY',
+                    onPressed: controller.toggleReadyRetry,
+                    enableHaptics: combat.hapticsEnabled,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
                   ),
               ],
             ],
@@ -616,7 +642,12 @@ class _CanvasSection extends StatelessWidget {
                 painter: StickmanPainter(
                   colors: colors,
                   activePathLevel: activeProgress.level,
-                  isBossEncounter: combat.isBossEncounter,
+                  isBossEncounter:
+                      combat.defeatedBoss ||
+                      (combat.isBossEncounter &&
+                          combat.enemyDeathProgress == 0),
+                  elite: combat.isElite,
+                  rare: combat.isRareElite,
                   enemyHpFraction: hpFraction,
                   attackPhase: combat.attackAccumulator.clamp(0.0, 1.0),
                   tickCount: combat.tickCount,
@@ -629,6 +660,7 @@ class _CanvasSection extends StatelessWidget {
                   hitShakeIntensity: combat.hitShakeIntensity,
                   lastTriggeredUltimate: combat.lastTriggeredUltimate,
                   lastUltimateTick: combat.lastUltimateTick,
+                  floor: combat.currentFloor,
                   enemyVariant: combat.currentFloor * 3 + combat.floorKills,
                   animationState: animationState,
                   inkTension: combat.inkTension,
@@ -653,7 +685,13 @@ class _CanvasSection extends StatelessWidget {
               children: [
                 Text(
                   'F${combat.currentFloor} • '
-                  '${combat.isBossEncounter ? "BOSS" : "${combat.floorKills}/$kKillsPerFloor"} '
+                  '${combat.isBossEncounter
+                      ? "BOSS"
+                      : combat.isRareElite
+                      ? "GILDED · 8× GOLD"
+                      : combat.isElite
+                      ? "ELITE · 3× GOLD"
+                      : "${combat.floorKills}/$kKillsPerFloor"} '
                   '• ${combat.scribeProfile.characterLevelLabel} Lv.${combat.characterLevel} • '
                   '${combat.activePath.displayName.toUpperCase()} Lv.${activeProgress.level}',
                   style: TextStyle(

@@ -337,6 +337,8 @@ class PlayerStatSummary {
     int activeConstellationLevel = 0,
     Map<PathId, int> constellations = const <PathId, int>{},
     HankoDoctrine? hankoDoctrine,
+    double codexGoldBonus = 0,
+    double codexMaterialBonus = 0,
   }) {
     final safeM = masteredCount.clamp(0, PathId.values.length);
     final safePathStatLevel = math.max(0, activePathStatLevel);
@@ -443,7 +445,8 @@ class PlayerStatSummary {
           shrineLevels[ShrineType.goldMultiplier] ?? 0,
         ) +
         0.12 * effectiveSpecialty(PathId.merchant) +
-        (hankoDoctrine?.goldBonus ?? 0.0);
+        (hankoDoctrine?.goldBonus ?? 0.0) +
+        codexGoldBonus;
     var materialBonus =
         0.08 * effectiveSpecialty(PathId.blacksmith) +
         ShrineType.materialHarvest.bonusAtLevel(
@@ -452,7 +455,8 @@ class PlayerStatSummary {
         (equippedUltimates.contains(PathId.blacksmith)
             ? 0.35 * ultMult(PathId.blacksmith)
             : 0.0) +
-        (hankoDoctrine?.materialDropBonus ?? 0.0);
+        (hankoDoctrine?.materialDropBonus ?? 0.0) +
+        codexMaterialBonus;
     var artifactDropRaw =
         kBaseArtifactDropChance +
         ShrineType.artifactDrop.bonusAtLevel(

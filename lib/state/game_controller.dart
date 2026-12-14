@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/android_game_service.dart';
 import '../data/app_database.dart';
+import '../data/journal_store.dart';
+import '../data/save_portability_service.dart';
 import '../domain/artifact.dart';
 import '../domain/bignum.dart';
 import '../domain/combat_engine.dart';
@@ -46,16 +48,18 @@ class GameUiState {
     this.pendingOfflineSummary,
     this.anomalyLog = const <String>[],
     this.lastTickDurationMs = 0,
+    this.retryWhenReady = false,
     this.burstCharge = 0,
   });
 
-  static const int maxBurstCharge = 8;
+  static const int maxBurstCharge = CombatEngine.maxBurstCharge;
 
   final bool isLoaded;
   final CombatState combat;
   final OfflineProjectionResult? pendingOfflineSummary;
   final List<String> anomalyLog;
   final int lastTickDurationMs;
+  final bool retryWhenReady;
   final int burstCharge;
 
   bool get isBurstReady => burstCharge >= maxBurstCharge;
@@ -67,6 +71,7 @@ class GameUiState {
     bool clearOfflineSummary = false,
     List<String>? anomalyLog,
     int? lastTickDurationMs,
+    bool? retryWhenReady,
     int? burstCharge,
   }) {
     return GameUiState(
@@ -77,6 +82,9 @@ class GameUiState {
           : (pendingOfflineSummary ?? this.pendingOfflineSummary),
       anomalyLog: anomalyLog ?? this.anomalyLog,
       lastTickDurationMs: lastTickDurationMs ?? this.lastTickDurationMs,
+      retryWhenReady:
+          (retryWhenReady ?? this.retryWhenReady) &&
+          CombatEngine.canRetryNextBoss(combat ?? this.combat),
       burstCharge: burstCharge ?? this.burstCharge,
     );
   }
@@ -161,6 +169,23 @@ class GameController extends Notifier<GameUiState> {
     );
   }
 
+  Future<void> importWithRecovery(String json) async {
+    final running = _tickTimer != null;
+    _stopTimers();
+    try {
+      await flushToDatabase();
+      if (_disposed) return;
+      await SavePortabilityService.importSave(
+        ref.read(appDatabaseProvider),
+        json,
+        keepBackup: true,
+      );
+      if (!_disposed) await reloadFromDatabase();
+    } finally {
+      if (running) _startTimersIfEnabled();
+    }
+  }
+
   /// Reloads state directly from Drift (e.g. after JSON save import) without
   /// re-applying offline progression deltas.
   Future<void> reloadFromDatabase() async {
@@ -173,6 +198,8 @@ class GameController extends Notifier<GameUiState> {
       isLoaded: true,
       combat: hydrated.combat,
       clearOfflineSummary: true,
+      retryWhenReady: false,
+      burstCharge: 0,
       lastTickDurationMs: 0,
     );
     _startTimersIfEnabled();
@@ -221,6 +248,7 @@ class GameController extends Notifier<GameUiState> {
         : DateTime.now().toUtc().millisecondsSinceEpoch;
 
     await db.transaction(() async {
+      await JournalStore.write(db, combat.journal);
       await (db.update(db.playerProfiles)..where((t) => t.id.equals(1))).write(
         PlayerProfilesCompanion(
           currentFloor: Value(combat.currentFloor),
@@ -503,6 +531,22 @@ class GameController extends Notifier<GameUiState> {
     _commitPlayerAction(next);
   }
 
+  void saveBuild(String name) =>
+      _commitPlayerAction(CombatEngine.saveBuild(state.combat, name));
+  bool restoreBuild(String name) {
+    final next = CombatEngine.restoreBuild(state.combat, name);
+    if (next == null) return false;
+    _commitPlayerAction(next);
+    return true;
+  }
+
+  void toggleSound() {
+    final c = state.combat;
+    _commitPlayerAction(
+      c.copyWith(journal: c.journal.settings(sound: !c.journal.sound)),
+    );
+  }
+
   void equipArtifact(String artifactId) {
     final next = CombatEngine.equipArtifact(state.combat, artifactId);
     if (identical(next, state.combat)) return;
@@ -583,6 +627,10 @@ class GameController extends Notifier<GameUiState> {
 
   void toggleAutoAdvance() {
     _commitPlayerAction(CombatEngine.toggleAutoAdvance(state.combat));
+  }
+
+  void toggleReadyRetry() {
+    state = state.copyWith(retryWhenReady: !state.retryWhenReady);
   }
 
   void retryBoss() {
@@ -774,11 +822,15 @@ class GameController extends Notifier<GameUiState> {
   void _onTick() {
     if (_disposed || !state.isLoaded) return;
     final sw = Stopwatch()..start();
-    final result = CombatEngine.tick(
+    final step = CombatEngine.step(
       state.combat,
+      state.burstCharge,
       dtSeconds: _performanceProfile.simulationTickDtSeconds,
       nowEpochMs: DateTime.now().toUtc().millisecondsSinceEpoch,
     );
+    var nextCombat = step.state;
+    var didMilestone = step.milestone;
+    final nextBurst = step.charge;
     sw.stop();
 
     final tickMs = sw.elapsedMilliseconds;
@@ -787,32 +839,11 @@ class GameController extends Notifier<GameUiState> {
       anomalies = _appendAnomaly(anomalies, 'tick_overrun:${tickMs}ms');
     }
 
-    var nextCombat = result.state;
-    var didMilestone = result.didMilestone;
-    final didHit = nextCombat.hitCounter != state.combat.hitCounter;
-    var nextBurst = didHit
-        ? state.burstCharge + (result.didCrit ? 2 : 1)
-        : state.burstCharge;
-
-    // Automatically unleash Ink Burst (bonus guaranteed-crit strike + Ultimate VFX)
-    // every 8 charge points!
-    if (nextBurst >= GameUiState.maxBurstCharge &&
-        nextCombat.enemyDeathProgress <= 0.0) {
-      final burstRes = CombatEngine.tick(
-        nextCombat.copyWith(attackAccumulator: 1.0),
-        dtSeconds: 0.001,
-        nowEpochMs: DateTime.now().toUtc().millisecondsSinceEpoch,
-        critRoll: (_) => true,
-      );
-      nextCombat = burstRes.state.copyWith(
-        lastTriggeredUltimate: burstRes.state.activePath,
-        lastUltimateTick: burstRes.state.tickCount,
-        hitShakeIntensity: 1.0,
-      );
-      didMilestone = didMilestone || burstRes.didMilestone;
-      nextBurst = 0;
+    if (state.retryWhenReady && nextCombat.tickCount % 10 == 0) {
+      final retried = CombatEngine.retryIfReady(nextCombat);
+      if (!identical(retried, nextCombat)) didMilestone = true;
+      nextCombat = retried;
     }
-
     state = state.copyWith(
       combat: nextCombat,
       anomalyLog: anomalies,
@@ -1112,6 +1143,7 @@ class GameController extends Notifier<GameUiState> {
           grandTrials: Map<GrandTrialId, GrandTrialRecordState>.unmodifiable(
             grandTrials,
           ),
+          journal: await JournalStore.read(db),
           scribeProfile: scribeProfile,
         );
 

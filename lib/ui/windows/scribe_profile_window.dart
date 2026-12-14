@@ -155,6 +155,38 @@ class _ScribeProfileWindowState extends ConsumerState<ScribeProfileWindow> {
     await _confirmAndImport(pasted);
   }
 
+  Future<void> _recover() async {
+    final saves = await SavePortabilityService.recoverySaves(
+      ref.read(appDatabaseProvider),
+    );
+    if (!mounted) return;
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Before recent imports'),
+        children: [
+          if (saves.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text(
+                'No backups yet. The last three pre-import saves will appear here.',
+              ),
+            ),
+          for (var i = 0; i < saves.length; i++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, saves[i]),
+              child: Text(
+                i == 0
+                    ? 'Most recent backup'
+                    : 'Backup from ${i + 1} imports ago',
+              ),
+            ),
+        ],
+      ),
+    );
+    if (selected != null && mounted) await _confirmAndImport(selected);
+  }
+
   Future<void> _confirmAndImport(String rawJson) async {
     final colors = Theme.of(context).extension<AspilosColors>()!;
     final confirmed = await showDialog<bool>(
@@ -205,9 +237,9 @@ class _ScribeProfileWindowState extends ConsumerState<ScribeProfileWindow> {
       _portabilityStatus = null;
     });
     try {
-      final db = ref.read(appDatabaseProvider);
-      await SavePortabilityService.importSave(db, rawJson);
-      await ref.read(gameControllerProvider.notifier).reloadFromDatabase();
+      await ref
+          .read(gameControllerProvider.notifier)
+          .importWithRecovery(rawJson);
       if (!mounted) return;
       final refreshed = ref.read(gameControllerProvider).combat.scribeProfile;
       _nameController.text = refreshed.username;
@@ -648,6 +680,10 @@ class _ScribeProfileWindowState extends ConsumerState<ScribeProfileWindow> {
                           ? null
                           : _importFromClipboardDirect,
                       child: const Text('PASTE FROM CLIPBOARD'),
+                    ),
+                    OutlinedButton(
+                      onPressed: _busyPortability ? null : _recover,
+                      child: const Text('RESTORE BACKUP'),
                     ),
                     OutlinedButton(
                       style: OutlinedButton.styleFrom(

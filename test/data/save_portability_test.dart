@@ -37,6 +37,33 @@ void main() {
     await db.close();
   });
 
+  test(
+    'recovery retains three valid pre-import snapshots newest first',
+    () async {
+      final initial = await SavePortabilityService.exportSave(db);
+      for (var floor = 2; floor <= 5; floor++) {
+        await db
+            .update(db.playerProfiles)
+            .write(
+              PlayerProfilesCompanion(
+                currentFloor: Value(floor),
+                highestFloor: Value(floor),
+              ),
+            );
+        await SavePortabilityService.importSave(db, initial, keepBackup: true);
+      }
+      final saves = await SavePortabilityService.recoverySaves(db);
+      expect(saves, hasLength(3));
+      for (var i = 0; i < 3; i++) {
+        await SavePortabilityService.importSave(db, saves[i]);
+        expect(
+          (await db.select(db.playerProfiles).getSingle()).currentFloor,
+          5 - i,
+        );
+      }
+    },
+  );
+
   group('SavePortabilityService', () {
     test('exports and re-imports full database state losslessly', () async {
       await db.transaction(() async {

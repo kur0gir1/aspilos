@@ -5,6 +5,7 @@ import 'floating_damage_number.dart';
 import 'formulas.dart';
 import 'gacha.dart';
 import 'grand_trial.dart';
+import 'journal.dart';
 import 'path_id.dart';
 import 'scribe_profile.dart';
 
@@ -233,6 +234,8 @@ class CombatState {
     this.grandTrials = const <GrandTrialId, GrandTrialRecordState>{},
     this.activeGrandTrial,
     this.lastGrandTrialResult,
+    this.defeatedBoss = false,
+    this.journal = const Journal(),
     this.scribeProfile = const ScribeProfileState(),
     this.nextArtifactSeq = 1,
     this.nextDamageSeq = 1,
@@ -362,6 +365,14 @@ class CombatState {
   final Map<GrandTrialId, GrandTrialRecordState> grandTrials;
   final ActiveGrandTrialState? activeGrandTrial;
   final GrandTrialRunResult? lastGrandTrialResult;
+  final bool defeatedBoss;
+  final Journal journal;
+  bool get isRareElite => isElite && currentFloor % 21 == 0;
+  bool get isElite =>
+      !isBossEncounter &&
+      currentFloor >= 3 &&
+      currentFloor % 3 == 0 &&
+      floorKills == 7;
   final ScribeProfileState scribeProfile;
   final int nextArtifactSeq;
   final int nextDamageSeq;
@@ -445,6 +456,8 @@ class CombatState {
         gold: gold,
         activeConstellationLevel: activePathProgress.constellationLevel,
         constellations: constellationLevels,
+        codexGoldBonus: journal.eliteReward ? 0.05 : 0,
+        codexMaterialBonus: journal.bossReward ? 0.05 : 0,
         hankoDoctrine: scribeProfile.doctrine,
       );
 
@@ -567,11 +580,16 @@ class CombatState {
     bool clearActiveGrandTrial = false,
     GrandTrialRunResult? lastGrandTrialResult,
     bool clearLastGrandTrialResult = false,
+    bool? defeatedBoss,
+    Journal? journal,
     ScribeProfileState? scribeProfile,
     int? nextArtifactSeq,
     int? nextDamageSeq,
   }) {
     final statsUnchanged =
+        (journal == null ||
+            (journal.eliteReward == this.journal.eliteReward &&
+                journal.bossReward == this.journal.bossReward)) &&
         activePath == null &&
         paths == null &&
         sockets == null &&
@@ -651,6 +669,8 @@ class CombatState {
       lastGrandTrialResult: clearLastGrandTrialResult
           ? null
           : (lastGrandTrialResult ?? this.lastGrandTrialResult),
+      defeatedBoss: defeatedBoss ?? this.defeatedBoss,
+      journal: journal ?? this.journal,
       scribeProfile: scribeProfile ?? this.scribeProfile,
       nextArtifactSeq: nextArtifactSeq ?? this.nextArtifactSeq,
       nextDamageSeq: nextDamageSeq ?? this.nextDamageSeq,

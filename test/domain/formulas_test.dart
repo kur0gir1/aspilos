@@ -4,6 +4,14 @@ import 'package:aspilos/domain/path_id.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('health ramps smoothly and seal drops saturate', () {
+    expect(mobHealth(51).ratioTo(mobHealth(50)), inInclusiveRange(1.14, 1.18));
+    expect(
+      mobHealth(101).ratioTo(mobHealth(100)),
+      inInclusiveRange(1.22, 1.24),
+    );
+    expect(bossSealDrop(100000), 500000);
+  });
   group('Progression formulas', () {
     test('isBossFloor triggers strictly on positive multiples of 10', () {
       expect(isBossFloor(0), isFalse);

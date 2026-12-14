@@ -66,6 +66,33 @@ CombatState _runTicks(
 }
 
 void main() {
+  test('queued retry waits for enough damage and consumes the queue once', () {
+    final farm = CombatState.initial().copyWith(
+      currentFloor: 9,
+      highestFloor: 10,
+      autoAdvance: false,
+    );
+    expect(CombatEngine.retryIfReady(farm), same(farm));
+    final ready = farm.copyWith(baseStatLevels: {BaseStatType.strike: 10000});
+    final next = CombatEngine.retryIfReady(ready);
+    expect(next.currentFloor, 10);
+    expect(
+      GameUiState(
+        isLoaded: true,
+        combat: ready,
+        retryWhenReady: true,
+      ).copyWith(combat: next).retryWhenReady,
+      isFalse,
+    );
+  });
+  test('damage suggestion respects available gold', () {
+    final state = CombatState.initial().copyWith(gold: BigNum.zero);
+    expect(CombatEngine.bestDamageUpgrade(state), isNull);
+    expect(
+      CombatEngine.bestDamageUpgrade(state.copyWith(gold: BigNum.fromInt(10))),
+      BaseStatType.strike,
+    );
+  });
   const baseEpoch = 1764681600000;
 
   group('PathCatalog & CombatState', () {

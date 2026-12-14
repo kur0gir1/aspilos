@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/artifact.dart';
+import '../../domain/journal.dart';
+import '../../domain/combat_engine.dart';
 import '../../state/game_controller.dart';
 import '../../theme/aspilos_colors.dart';
 import '../widgets/brush_frame.dart';
@@ -54,6 +56,7 @@ class EquipmentWindow extends ConsumerWidget {
         final c = s.combat;
         return (
           c.activePath,
+          c.journal.builds,
           c.equippedArtifacts,
           c.artifactBag,
           c.autoSalvageRarity,
@@ -119,6 +122,71 @@ class EquipmentWindow extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
 
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text(
+              'SAVED BUILDS · ${activeClassName.toUpperCase()}',
+              style: TextStyle(fontSize: 12, color: classAccent),
+            ),
+            children: [
+              const Text(
+                'Saves equipped gear and Ultimate sockets. Lock saved gear to protect it from salvage.',
+                style: TextStyle(fontSize: 11),
+              ),
+              for (final name in buildNames)
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(name),
+                    TextButton(
+                      onPressed: () async {
+                        if (combat.journal.builds.containsKey(
+                          '${combat.activePath.id}:$name',
+                        )) {
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              title: Text('Replace $name build?'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: const Text('Replace'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok != true || !context.mounted) return;
+                        }
+                        controller.saveBuild(name);
+                      },
+                      child: const Text('Save'),
+                    ),
+                    TextButton(
+                      onPressed:
+                          combat.journal.builds.containsKey(
+                            '${combat.activePath.id}:$name',
+                          )
+                          ? () {
+                              final ok = controller.restoreBuild(name);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    ok ? '$name equipped' : 'Cannot restore. Check missing gear, sockets and bag space.',
+                                  ),
+                                ),
+                              );
+                            }
+                          : null,
+                      child: const Text('Equip'),
+                    ),
+                  ],
+                ),
+            ],
+          ),
           // 3. Equipped 5-Piece Loadout
           Wrap(
             spacing: 6,
@@ -536,6 +604,9 @@ class _ArtifactDetailDialog extends ConsumerWidget {
           c.artifactBag,
           c.inkDust,
           c.reforgeStones,
+          c.activePathProgress,
+          c.cookRampStacks,
+          c.characterLevel,
           c.masteredCount,
           c.shrineLevels,
         );
@@ -584,6 +655,12 @@ class _ArtifactDetailDialog extends ConsumerWidget {
     }
 
     final item = found;
+    final currentDps = CombatEngine.estimateEffectiveDps(combat);
+    final projectedDps = isEquipped
+        ? currentDps
+        : CombatEngine.estimateEffectiveDps(
+            CombatEngine.equipArtifact(combat, item.id),
+          );
     final tierIdx = item.rarity.tierIndex;
     final highContrast = _isHighContrastCard(tierIdx);
     final accentColor = colors.rarityInkAt(tierIdx);
@@ -747,6 +824,14 @@ class _ArtifactDetailDialog extends ConsumerWidget {
                 ),
               ),
 
+              if (!isEquipped)
+                Text(
+                  'DPS  ${currentDps.formatCompact()} → ${projectedDps.formatCompact()}',
+                  style: TextStyle(
+                    color: primaryTextColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               // Section 4: Dedicated Actions Footer
               Padding(
                 padding: const EdgeInsets.only(top: 10, bottom: 10),

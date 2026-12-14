@@ -27,6 +27,8 @@ class UpgradesWindow extends ConsumerWidget {
           c.activeMaterialAmount,
           c.costMultiplier,
           c.gold,
+          c.equippedArtifacts,
+          c.sockets,
           c.bossSeals,
           c.baseStatLevels,
           c.shrineLevels,
@@ -38,6 +40,7 @@ class UpgradesWindow extends ConsumerWidget {
     final combat = ref.read(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
 
+    final recommended = CombatEngine.bestDamageUpgrade(combat);
     final activePath = combat.activePath;
     final pathColor = colors.pathColorFor(activePath);
     final buyMode = combat.specialtyBuyMode;
@@ -166,6 +169,11 @@ class UpgradesWindow extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 6),
+          if (recommended != null)
+            Text(
+              'Best DPS per gold now · ${recommended.displayName}',
+              style: TextStyle(color: colors.inkBody, fontSize: 12),
+            ),
           for (final stat in BaseStatType.values) ...[
             _BaseStatCard(
               stat: stat,

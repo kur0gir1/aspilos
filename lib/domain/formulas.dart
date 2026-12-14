@@ -24,7 +24,7 @@ bool isBossFloor(int floor) => floor >= 10 && floor % 10 == 0;
 
 /// Standard mob health:
 /// - Floors 1–50: $100 \times 1.14^F \times F^{1.25}$.
-/// - Floors 51+: steeper endgame wall anchored smoothly at F=50 (~$1.22^{F-50}$).
+/// - Floors 51+: ease in the extra growth over 10 floors, then retain the late-game slope.
 BigNum mobHealth(int floor) {
   assert(floor >= 1, 'Floor must be >= 1');
   if (floor < 1) return BigNum.fromInt(100);
@@ -33,7 +33,11 @@ BigNum mobHealth(int floor) {
       BigNum.powBase(1.14, floor) *
       BigNum.powBase(floor.toDouble(), 1.25);
   if (floor >= kExponentialScalingFloor) {
-    hp = hp * BigNum.powBase(1.07, floor - (kExponentialScalingFloor - 1));
+    final elapsed = floor - 50;
+    final ramp = math.min(elapsed, 10);
+    // Sum 1/10, 2/10, ... 10/10, then one full exponent per floor.
+    final exponent = ramp * (ramp + 1) / 20 + (elapsed - ramp);
+    hp = hp * BigNum.powBase(1.07, exponent);
   }
   return hp;
 }
@@ -93,7 +97,7 @@ int bossSealDrop(int floor) {
     1.03,
     floor - (kExponentialScalingFloor - 1),
   ).floor().toDouble();
-  return math.max(1, math.min(500000, boosted.round()));
+  return boosted >= 500000 ? 500000 : math.max(1, boosted.round());
 }
 
 /// Material dropped per kill on [floor].

@@ -656,6 +656,15 @@ class _SettingsSheetState extends ConsumerState<_SettingsSheet> {
                 style: TextStyle(fontSize: 13, color: colors.inkPrimary),
               ),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: combat.journal.sound,
+              onChanged: (_) => controller.toggleSound(),
+              title: const Text(
+                'Boss victory sound',
+                style: TextStyle(fontSize: 13),
+              ),
+            ),
             Divider(height: 24, color: colors.dividerSubtle),
             Text(
               'SAVE PORTABILITY (MOVED TO SCRIBE PROFILE)',

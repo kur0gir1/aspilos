@@ -6,6 +6,7 @@ import '../../domain/grand_trial.dart';
 import '../../state/game_controller.dart';
 import '../../theme/aspilos_colors.dart';
 import '../widgets/brush_frame.dart';
+import '../widgets/training_panel.dart';
 
 /// Unlimited 60-second background Monolith Grand Trials window.
 class GrandTrialsWindow extends ConsumerWidget {
@@ -16,6 +17,7 @@ class GrandTrialsWindow extends ConsumerWidget {
     final colors = Theme.of(context).extension<AspilosColors>()!;
     final combat = ref.watch(gameControllerProvider).combat;
     final controller = ref.read(gameControllerProvider.notifier);
+    final journal = combat.journal;
     final active = combat.activeGrandTrial;
     final lastResult = combat.lastGrandTrialResult;
 
@@ -52,6 +54,62 @@ class GrandTrialsWindow extends ConsumerWidget {
                     ],
                   ),
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          const TrainingPanel(),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text(
+              'DAILY SCROLL · ${journal.completed}/3',
+              style: TextStyle(
+                fontSize: 12,
+                color: colors.inkPrimary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            children: [
+              Text(
+                '10 Oracle Ink per goal · auto-awarded · resets at 00:00 UTC',
+                style: TextStyle(fontSize: 11, color: colors.inkMuted),
+              ),
+              for (final (label, n, target) in [
+                ('Defeats', journal.kills, journal.killGoal),
+                ('Ticks with a critical hit', journal.crits, journal.critGoal),
+                ('Paths with a kill', journal.pathCount, 2),
+              ])
+                ListTile(
+                  dense: true,
+                  title: Text(label),
+                  trailing: Text(n >= target ? 'Done' : '$n / $target'),
+                ),
+            ],
+          ),
+          DryBrushFrame(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'WEEKLY · ${journal.featured.displayName}',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: colors.inkPrimary,
+                  ),
+                ),
+                Text(
+                  journal.weekWon == journal.week
+                      ? 'Complete · +25 Relic Shards'
+                      : 'Finish a full Tier 1+ run for 25 Relic Shards. Rotates Monday UTC.',
+                  style: TextStyle(fontSize: 11, color: colors.inkBody),
+                ),
+                if (active == null && journal.weekWon != journal.week)
+                  TextButton(
+                    onPressed: () =>
+                        controller.startGrandTrial(journal.featured),
+                    child: const Text('Challenge'),
+                  ),
               ],
             ),
           ),

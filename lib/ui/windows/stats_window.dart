@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/artifact.dart';
+import '../../domain/journal.dart';
+import '../widgets/living_scroll.dart';
 import '../../domain/combat_engine.dart';
 import '../../state/game_controller.dart';
 import '../../theme/aspilos_colors.dart';
@@ -21,6 +23,10 @@ class StatsWindow extends ConsumerWidget {
         final c = s.combat;
         return (
           c.characterLevel,
+          c.journal.elites,
+          c.journal.bosses,
+          c.scribeProfile.hankoRadical,
+          c.scribeProfile.unlockedTitleCount,
           c.scribeProfile.username,
           c.activePath,
           c.activePathProgress,
@@ -215,6 +221,54 @@ class StatsWindow extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: 8),
+          DryBrushFrame(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'INK CODEX · LANDSCAPES',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: colors.inkPrimary,
+                  ),
+                ),
+                _StatRow('Elite victories', '${combat.journal.elites}', colors),
+                _StatRow('Boss victories', '${combat.journal.bosses}', colors),
+                _StatRow(
+                  '10 elites · +5% gold',
+                  combat.journal.eliteReward
+                      ? 'Earned'
+                      : '${combat.journal.elites}/10',
+                  colors,
+                ),
+                _StatRow(
+                  '10 bosses · +5% materials',
+                  combat.journal.bossReward
+                      ? 'Earned'
+                      : '${combat.journal.bosses}/10',
+                  colors,
+                ),
+                _StatRow(
+                  'Titles',
+                  '${combat.scribeProfile.unlockedTitleCount} / ${combat.scribeProfile.titles.length}',
+                  colors,
+                ),
+                const SizedBox(height: 8),
+                for (final entry in landscapes.indexed)
+                  _StatRow(
+                    'F${entry.$1 * 100 + 1}',
+                    combat.highestFloor > entry.$1 * 100
+                        ? entry.$2
+                        : 'Undiscovered',
+                    colors,
+                  ),
+              ],
+            ),
+          ),
+          LivingScroll(combat: combat),
           if (s.activeSetBonuses.isNotEmpty) ...[
             const SizedBox(height: 8),
             DryBrushFrame(
